@@ -1,0 +1,12 @@
+[
+  {
+    "lstemplateid": "template-001",
+    "lstemplatename": "Daily Production Log",
+    "revisionnumber": 1,
+    "instructions": "Fill out all required fields daily",
+    "headercontent": "Production Log Sheet",
+    "footercontent": "End of Log Sheet",
+    "templatetype": "Production"
+  }
+]
+

@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<manifest>
+  <control namespace="LogSheet" constructor="LogSheetFormPCFType3V2" version="0.0.1" display-name-key="LogSheetFormPCFType3V2" description-key="LogSheetFormPCFType3V2 - Dynamic column form with one label multiple inputs" control-type="standard" >
+    <external-service-usage enabled="false">
+    </external-service-usage>
+    
+    <!-- Input Properties -->
+    <!-- JSON inputs for templates, sections, and fieldMaps tables -->
+    <property name="templatesJson" display-name-key="TemplatesJson_Display" description-key="TemplatesJson_Desc" of-type="SingleLine.Text" usage="input" required="false" />
+    <property name="sectionsJson" display-name-key="SectionsJson_Display" description-key="SectionsJson_Desc" of-type="SingleLine.Text" usage="input" required="false" />
+    <property name="fieldMapsJson" display-name-key="FieldMapsJson_Display" description-key="FieldMapsJson_Desc" of-type="SingleLine.Text" usage="input" required="false" />
+    
+    <!-- Form Mode and Values -->
+    <property name="displayMode" display-name-key="DisplayMode_Display" description-key="DisplayMode_Desc" of-type="SingleLine.Text" usage="input" required="false" />
+    <property name="valuesJson" display-name-key="ValuesJson_Display" description-key="ValuesJson_Desc" of-type="SingleLine.Text" usage="input" required="false" />
+    <property name="masterItems" display-name-key="MasterItems_Display" description-key="MasterItems_Desc" of-type="SingleLine.Text" usage="input" required="false" />
+    
+    <!-- Theme Customization Properties -->
+    <property name="primaryButtonColor" display-name-key="PrimaryButtonColor_Display" description-key="PrimaryButtonColor_Desc" of-type="SingleLine.Text" usage="input" required="false" />
+    <property name="dangerButtonColor" display-name-key="DangerButtonColor_Display" description-key="DangerButtonColor_Desc" of-type="SingleLine.Text" usage="input" required="false" />
+    <property name="headerBackgroundColor" display-name-key="HeaderBackgroundColor_Display" description-key="HeaderBackgroundColor_Desc" of-type="SingleLine.Text" usage="input" required="false" />
+    
+    <!-- Control Properties -->
+    <property name="showAddRecordButton" display-name-key="ShowAddRecordButton_Display" description-key="ShowAddRecordButton_Desc" of-type="TwoOptions" usage="input" required="false" default-value="false" />
+    
+    <!-- Output Properties -->
+    <property name="outputData" display-name-key="OutputData_Display" description-key="OutputData_Desc" of-type="SingleLine.Text" usage="output" required="false" />
+    <property name="recordCount" display-name-key="RecordCount_Display" description-key="RecordCount_Desc" of-type="Whole.None" usage="output" required="false" />
+    <property name="isDirty" display-name-key="IsDirty_Display" description-key="IsDirty_Desc" of-type="TwoOptions" usage="output" required="false" />
+    
+    <resources>
+      <code path="index.ts" order="1"/>
+    </resources>
+  </control>
+</manifest>

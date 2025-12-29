@@ -1,0 +1,31 @@
+[
+  {
+    "sectionid": "section-001",
+    "sectionname": "Basic Information",
+    "templateid": "550e8400-e29b-41d4-a716-446655440000",
+    "parentsectionid": null,
+    "sortorder": 1
+  },
+  {
+    "sectionid": "section-002",
+    "sectionname": "Inspection Details",
+    "templateid": "550e8400-e29b-41d4-a716-446655440000",
+    "parentsectionid": null,
+    "sortorder": 2
+  },
+  {
+    "sectionid": "section-003",
+    "sectionname": "Measurements",
+    "templateid": "550e8400-e29b-41d4-a716-446655440000",
+    "parentsectionid": null,
+    "sortorder": 3
+  },
+  {
+    "sectionid": "section-004",
+    "sectionname": "Additional Notes",
+    "templateid": "550e8400-e29b-41d4-a716-446655440000",
+    "parentsectionid": null,
+    "sortorder": 4
+  }
+]
+

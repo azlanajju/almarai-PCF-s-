@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<manifest>
+  <control namespace="nov" constructor="TemplateCreationPCFType2V1" version="0.0.1" display-name-key="TemplateCreationPCFType2V1" description-key="TemplateCreationPCFType2V1 description" control-type="standard" >
+    <!--external-service-usage node declares whether this 3rd party PCF control is using external service or not, if yes, this control will be considered as premium and please also add the external domain it is using.
+    If it is not using any external service, please set the enabled="false" and DO NOT add any domain below. The "enabled" will be false by default.
+    Example1:
+      <external-service-usage enabled="true">
+        <domain>www.Microsoft.com</domain>
+      </external-service-usage>
+    Example2:
+      <external-service-usage enabled="false">
+      </external-service-usage>
+    -->
+    <external-service-usage enabled="false">
+      <!--UNCOMMENT TO ADD EXTERNAL DOMAINS
+      <domain></domain>
+      <domain></domain>
+      -->
+    </external-service-usage>
+    <!-- Input properties for edit mode -->
+    <property name="templatesJson" display-name-key="TemplatesJson_Display" description-key="Input JSON for templates (for edit mode)" of-type="SingleLine.Text" usage="input" required="false" />
+    <property name="sectionsJson" display-name-key="SectionsJson_Display" description-key="Input JSON for sections (for edit mode)" of-type="SingleLine.Text" usage="input" required="false" />
+    <property name="cellsJson" display-name-key="CellsJson_Display" description-key="Input JSON for cells (for edit mode)" of-type="SingleLine.Text" usage="input" required="false" />
+    <!-- Output properties for template data -->
+    <property name="templatesOutput" display-name-key="Templates_Output" description-key="Output JSON for templates table" of-type="SingleLine.Text" usage="output" required="false" />
+    <property name="sectionsOutput" display-name-key="Sections_Output" description-key="Output JSON for sections table" of-type="SingleLine.Text" usage="output" required="false" />
+    <property name="cellsOutput" display-name-key="Cells_Output" description-key="Output JSON for cells table" of-type="SingleLine.Text" usage="output" required="false" />
+    <!--
+      Property node's of-type attribute can be of-type-group attribute.
+      Example:
+      <type-group name="numbers">
+        <type>Whole.None</type>
+        <type>Currency</type>
+        <type>FP</type>
+        <type>Decimal</type>
+      </type-group>
+      <property name="sampleProperty" display-name-key="Property_Display_Key" description-key="Property_Desc_Key" of-type-group="numbers" usage="bound" required="true" />
+    -->
+    <resources>
+      <code path="index.ts" order="1"/>
+      <!-- UNCOMMENT TO ADD MORE RESOURCES
+      <css path="css/TemplateCreationPCFType2V1.css" order="1" />
+      <resx path="strings/TemplateCreationPCFType2V1.1033.resx" version="1.0.0" />
+      -->
+    </resources>
+    <!-- UNCOMMENT TO ENABLE THE SPECIFIED API
+    <feature-usage>
+      <uses-feature name="Device.captureAudio" required="true" />
+      <uses-feature name="Device.captureImage" required="true" />
+      <uses-feature name="Device.captureVideo" required="true" />
+      <uses-feature name="Device.getBarcodeValue" required="true" />
+      <uses-feature name="Device.getCurrentPosition" required="true" />
+      <uses-feature name="Device.pickFile" required="true" />
+      <uses-feature name="Utility" required="true" />
+      <uses-feature name="WebAPI" required="true" />
+    </feature-usage>
+    -->
+  </control>
+</manifest>

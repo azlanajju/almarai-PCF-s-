@@ -1,0 +1,71 @@
+    [
+    {
+        "sectionid": "section-001",
+        "sectionname": "Production Details",
+        "templateid": "template-001",
+        "parentsectionid": null,
+        "sortorder": 1
+    },
+    {
+        "sectionid": "section-002",
+        "sectionname": "Quality Check",
+        "templateid": "template-001",
+        "parentsectionid": "section-004",
+        "sortorder": 2
+    },
+    {
+        "sectionid": "section-003",
+        "sectionname": "Temperature Readings",
+        "templateid": "template-001",
+        "parentsectionid": "section-001",
+        "sortorder": 1
+    },
+    {
+        "sectionid": "section-004",
+        "sectionname": "Pressure Readings",
+        "templateid": "template-001",
+        "parentsectionid": "section-003",
+        "sortorder": 2
+    }, 
+    
+  
+
+    {
+        "sectionid": "section-005",
+        "sectionname": "Material Details",
+        "templateid": "template-001",
+        "parentsectionid": "section-001",
+        "sortorder": 4
+      },
+      {
+        "sectionid": "section-006",
+        "sectionname": "Machine Settings",
+        "templateid": "template-001",
+        "parentsectionid": null,
+        "sortorder": 3
+      },
+      {
+        "sectionid": "section-007",
+        "sectionname": "Operator Details",
+        "templateid": "template-001",
+        "parentsectionid": "section-006",
+        "sortorder": 1
+      },
+      {
+        "sectionid": "section-008",
+        "sectionname": "Maintenance Check",
+        "templateid": "template-001",
+        "parentsectionid": "section-006",
+        "sortorder": 2
+      },
+      {
+        "sectionid": "section-009",
+        "sectionname": "Energy Consumption",
+        "templateid": "template-001",
+        "parentsectionid": "section-005",
+        "sortorder": 1
+      }
+    
+  
+    ]
+

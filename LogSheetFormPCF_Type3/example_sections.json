@@ -1,0 +1,45 @@
+[
+  {
+    "sectionid": "section-hourly",
+    "sectionname": "Hourly",
+    "templateid": "template-001",
+    "parentsectionid": null,
+    "sortorder": 1
+  },
+  {
+    "sectionid": "section-4hours",
+    "sectionname": "Every 4 Hours",
+    "templateid": "template-001",
+    "parentsectionid": null,
+    "sortorder": 2
+  },
+  {
+    "sectionid": "section-product-details-hourly",
+    "sectionname": "Product Details",
+    "templateid": "template-001",
+    "parentsectionid": "section-hourly",
+    "sortorder": 1
+  },
+  {
+    "sectionid": "section-packing-details-hourly",
+    "sectionname": "Packing Details",
+    "templateid": "template-001",
+    "parentsectionid": "section-hourly",
+    "sortorder": 2
+  },
+  {
+    "sectionid": "section-product-details-4hours",
+    "sectionname": "Product Details",
+    "templateid": "template-001",
+    "parentsectionid": "section-4hours",
+    "sortorder": 1
+  },
+  {
+    "sectionid": "section-quality-checks-4hours",
+    "sectionname": "Quality Checks",
+    "templateid": "template-001",
+    "parentsectionid": "section-4hours",
+    "sortorder": 2
+  }
+]
+

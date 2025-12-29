@@ -1,0 +1,164 @@
+[
+  {
+    "entryid": "entry-001",
+    "templatename": "Daily Production Log",
+    "submittedat": "2024-01-15T10:30:00Z",
+    "submittedby": "John Doe",
+    "remarks": "All production targets met",
+    "values": [
+      {
+        "sectionname": "Production Details",
+        "fieldlabel": "Production Date",
+        "value": "2024-01-15"
+      },
+      {
+        "sectionname": "Production Details",
+        "fieldlabel": "Shift",
+        "value": "Morning"
+      },
+      {
+        "sectionname": "Production Details",
+        "fieldlabel": "Production Quantity",
+        "value": "1500"
+      },
+      {
+        "sectionname": "Temperature Readings",
+        "fieldlabel": "Temperature 1",
+        "value": "25.5"
+      },
+      {
+        "sectionname": "Temperature Readings",
+        "fieldlabel": "Temperature 2",
+        "value": "26.2"
+      },
+      {
+        "sectionname": "Pressure Readings",
+        "fieldlabel": "Pressure Reading",
+        "value": "120"
+      },
+      {
+        "sectionname": "Quality Check",
+        "fieldlabel": "Quality Status",
+        "value": "Pass"
+      },
+      {
+        "sectionname": "Quality Check",
+        "fieldlabel": "Inspector Name",
+        "value": "550e8400-e29b-41d4-a716-446655440000"
+      },
+      {
+        "sectionname": "Quality Check",
+        "fieldlabel": "Remarks",
+        "value": "All quality checks passed successfully"
+      }
+    ]
+  },
+  {
+    "entryid": "entry-002",
+    "templatename": "Daily Production Log",
+    "submittedat": "2024-01-16T14:45:00Z",
+    "submittedby": "John Doe",
+    "remarks": "Minor issues with temperature control",
+    "values": [
+      {
+        "sectionname": "Production Details",
+        "fieldlabel": "Production Date",
+        "value": "2024-01-16"
+      },
+      {
+        "sectionname": "Production Details",
+        "fieldlabel": "Shift",
+        "value": "Afternoon"
+      },
+      {
+        "sectionname": "Production Details",
+        "fieldlabel": "Production Quantity",
+        "value": "1450"
+      },
+      {
+        "sectionname": "Temperature Readings",
+        "fieldlabel": "Temperature 1",
+        "value": "27.1"
+      },
+      {
+        "sectionname": "Temperature Readings",
+        "fieldlabel": "Temperature 2",
+        "value": "27.8"
+      },
+      {
+        "sectionname": "Pressure Readings",
+        "fieldlabel": "Pressure Reading",
+        "value": "118"
+      },
+      {
+        "sectionname": "Quality Check",
+        "fieldlabel": "Quality Status",
+        "value": "Under Review"
+      },
+      {
+        "sectionname": "Quality Check",
+        "fieldlabel": "Inspector Name",
+        "value": "6ba7b810-9dad-11d1-80b4-00c04fd430c8"
+      },
+      {
+        "sectionname": "Quality Check",
+        "fieldlabel": "Remarks",
+        "value": "Temperature slightly above normal, monitoring required"
+      }
+    ]
+  },
+  {
+    "entryid": "entry-003",
+    "templatename": "Daily Production Log",
+    "submittedat": "2024-01-17T09:15:00Z",
+    "submittedby": "Jane Smith",
+    "remarks": "New record with attachment example",
+    "values": [
+      {
+        "sectionname": "Production Details",
+        "fieldlabel": "Production Date",
+        "value": "2024-01-17"
+      },
+      {
+        "sectionname": "Production Details",
+        "fieldlabel": "Shift",
+        "value": "Night"
+      },
+      {
+        "sectionname": "Production Details",
+        "fieldlabel": "Production Quantity",
+        "value": "1600"
+      },
+      {
+        "sectionname": "Temperature Readings",
+        "fieldlabel": "Temperature 1",
+        "value": "24.8"
+      },
+      {
+        "sectionname": "Temperature Readings",
+        "fieldlabel": "Temperature 2",
+        "value": "25.1"
+      },
+      {
+        "sectionname": "Pressure Readings",
+        "fieldlabel": "Pressure Reading",
+        "value": "125"
+      },
+      {
+        "sectionname": "Quality Check",
+        "fieldlabel": "Quality Status",
+        "value": "Pass"
+      },
+      {
+        "sectionname": "Quality Check",
+        "fieldlabel": "Inspector Name",
+        "value": null
+      },
+      {
+        "sectionname": "Quality Check",
+        "fieldlabel": "Remarks",
+        "value": "Example record showing null attachment value"
+      }
+    ]
+  }
+]

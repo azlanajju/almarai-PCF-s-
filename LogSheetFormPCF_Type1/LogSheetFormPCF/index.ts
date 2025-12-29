@@ -1,0 +1,2057 @@
+import { IInputs, IOutputs } from "./generated/ManifestTypes";
+
+// Interfaces
+interface FormStructure {
+    templateId: string;
+    templateName: string;
+    description?: string;
+    sections: Section[];
+}
+
+interface Section {
+    sectionId: string;
+    sectionName: string;
+    parentSectionId: string | null;
+    parentSectionName: string | null;
+    sortOrder: number;
+    fields: Field[];
+    children?: Section[];
+}
+
+interface Field {
+    fieldId: string;
+    fieldLabel: string;
+    fieldType: string;
+    options?: string;
+    placeholderText?: string;
+    unit?: string;
+    isRequired: boolean;
+    minValue?: string;
+    maxValue?: string;
+    sortOrder: number;
+}
+
+interface FieldValue {
+    sectionName: string;
+    sectionSortOrder: number;
+    parentSectionName: string | null;
+    fieldLabel: string;
+    fieldType: string;
+    fieldSortOrder: number;
+    value: string | number | null;
+    // For attachments: store full file data temporarily for new uploads
+    _fileData?: {
+        fileId: string;
+        fileName: string;
+        fileSize: number;
+        fileType: string;
+        base64: string;
+    };
+}
+
+interface FormRecord {
+    entryId: string | null;
+    templateName: string;
+    submittedAt: string;
+    submittedBy?: string;
+    remarks?: string;
+    values: FieldValue[];
+    isDirty: boolean;
+}
+
+interface OutputData {
+    templateId: string;
+    templateName: string;
+    records: FormRecord[];
+    recordCount: number;
+    isDirty: boolean;
+}
+
+// JSON Input Structure for new 3-table structure
+interface FieldMap {
+    fieldid: string;
+    sectionid: string;
+    fieldlabel: string;
+    fieldtype: string;
+    options?: string | null;
+    hinttexts?: string | null;
+    unit?: string | null;
+    minvalue?: string | null;
+    maxvalue?: string | null;
+    isrequired?: boolean | number | null;
+    sortorder: number;
+}
+
+export class LogSheetFormPCFType1V10 implements ComponentFramework.StandardControl<IInputs, IOutputs> {
+    private context: ComponentFramework.Context<IInputs>;
+    private notifyOutputChanged: () => void;
+    private container: HTMLDivElement;
+    
+    // State
+    private formStructure: FormStructure | null = null;
+    private records: FormRecord[] = [];
+    private currentRecordIndex = 0;
+    private isInitialized = false;
+    private updateTimer: number | null = null;
+    private lastTemplatesJson: string = "";
+    private lastSectionsJson: string = "";
+    private lastFieldmapsJson: string = "";
+    private lastShowRequiredBorders: boolean | null = null;
+    
+    // Theme colors (with defaults)
+    private get primaryButtonColor(): string {
+        return this.context.parameters.primaryButtonColor?.raw?.trim() || "#0078d4";
+    }
+    
+    private get dangerButtonColor(): string {
+        return this.context.parameters.dangerButtonColor?.raw?.trim() || "#d13438";
+    }
+    
+    private get underlineColor(): string {
+        return this.context.parameters.underlineColor?.raw?.trim() || "#0078d4";
+    }
+    
+    private get tabActiveColor(): string {
+        return this.context.parameters.tabActiveColor?.raw?.trim() || "#0078d4";
+    }
+    
+    private get sectionBackgroundColor(): string {
+        return this.context.parameters.sectionBackgroundColor?.raw?.trim() || "linear-gradient(135deg, #667eea 0%, #764ba2 100%)";
+    }
+    
+    private get displayMode(): "edit" | "view" {
+        const mode = this.context.parameters.displayMode?.raw?.trim().toLowerCase() || "edit";
+        return mode === "view" ? "view" : "edit";
+    }
+    
+    private get isViewMode(): boolean {
+        return this.displayMode === "view";
+    }
+
+    private get showRequiredBorders(): boolean {
+        return this.context.parameters.showRequiredBorders?.raw || false;
+    }
+    
+    // Master items data structure
+    private get masterItemsData(): { [category: string]: { Items: string[] | Array<{ key: string; link: string }> } } | null {
+        const masterItemsJson = this.context.parameters.masterItems?.raw?.trim() || "";
+        if (!masterItemsJson) {
+            return null;
+        }
+        try {
+            return JSON.parse(masterItemsJson);
+        } catch (error) {
+            console.error("Error parsing MasterItems JSON:", error);
+            return null;
+        }
+    }
+
+    // Generate a unique GUID
+    private generateGuid(): string {
+        return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c) {
+            const r = Math.random() * 16 | 0;
+            const v = c === 'x' ? r : (r & 0x3 | 0x8);
+            return v.toString(16);
+        });
+    }
+
+    // Get file link from master data by fileId
+    // Always uses "Attachments" category, ignores fieldLabel parameter
+    private getFileLinkFromMaster(fieldLabel: string, fileId: string): string | null {
+        const masterData = this.masterItemsData;
+        if (!masterData || !fileId) {
+            return null;
+        }
+
+        // Always use "Attachments" category for all attachment fields
+        const categoryKey = "Attachments";
+
+        if (masterData[categoryKey] && masterData[categoryKey].Items) {
+            const items = masterData[categoryKey].Items;
+            // Check if items are objects with key and link
+            if (items.length > 0 && typeof items[0] === 'object' && items[0] !== null && !Array.isArray(items[0])) {
+                const fileItem = items.find((item: any) => {
+                    return item && typeof item === 'object' && 'key' in item && item.key === fileId;
+                }) as { key: string; link: string } | undefined;
+                if (fileItem && 'link' in fileItem && typeof fileItem.link === 'string') {
+                    return String(fileItem.link);
+                }
+            }
+        }
+
+        return null;
+    }
+
+    constructor() {
+        // Empty
+    }
+
+    public init(
+        context: ComponentFramework.Context<IInputs>,
+        notifyOutputChanged: () => void,
+        state: ComponentFramework.Dictionary,
+        container: HTMLDivElement
+    ): void {
+        this.context = context;
+        this.notifyOutputChanged = notifyOutputChanged;
+        this.container = container;
+        
+        // Set container to fill available height and enable scrolling
+        this.container.style.cssText = `
+            height: 100%;
+            width: 100%;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        `;
+        
+        // Initialize with empty output
+        this.updateOutput();
+        
+        // Load template structure
+        this.loadTemplateStructure();
+    }
+
+    public updateView(context: ComponentFramework.Context<IInputs>): void {
+        this.context = context;
+        
+        // Check if showRequiredBorders changed
+        const currentShowRequiredBorders = this.showRequiredBorders;
+        const showRequiredBordersChanged = this.lastShowRequiredBorders !== null && 
+                                           this.lastShowRequiredBorders !== currentShowRequiredBorders;
+        
+        // Reload if form data JSON changed
+        const formDataChanged = this.hasFormDataChanged();
+        if (!this.isInitialized || formDataChanged) {
+            this.loadTemplateStructure();
+        } else if (showRequiredBordersChanged) {
+            // If only showRequiredBorders changed, re-render to update border colors
+            this.renderForm();
+        }
+        
+        // Update lastShowRequiredBorders
+        this.lastShowRequiredBorders = currentShowRequiredBorders;
+    }
+
+    public getOutputs(): IOutputs {
+        const templateId = this.formStructure?.templateId || "";
+        
+        // Serialize records with special handling for attachment fields
+        const serializedRecords = this.records.map(record => {
+            const serializedValues = record.values.map(fieldValue => {
+                // For attachment fields, output full JSON with fileId if available
+                if (fieldValue.fieldType.toLowerCase() === "attachment" || 
+                    fieldValue.fieldType.toLowerCase() === "file") {
+                    if (fieldValue._fileData) {
+                        // New upload: output full file data with fileId
+                        return {
+                            sectionName: fieldValue.sectionName,
+                            sectionSortOrder: fieldValue.sectionSortOrder,
+                            parentSectionName: fieldValue.parentSectionName,
+                            fieldLabel: fieldValue.fieldLabel,
+                            fieldType: fieldValue.fieldType,
+                            fieldSortOrder: fieldValue.fieldSortOrder,
+                            value: JSON.stringify(fieldValue._fileData)
+                        };
+                    } else if (fieldValue.value) {
+                        // Existing file: output just the fileId (or could include link from master if needed)
+                        return {
+                            sectionName: fieldValue.sectionName,
+                            sectionSortOrder: fieldValue.sectionSortOrder,
+                            parentSectionName: fieldValue.parentSectionName,
+                            fieldLabel: fieldValue.fieldLabel,
+                            fieldType: fieldValue.fieldType,
+                            fieldSortOrder: fieldValue.fieldSortOrder,
+                            value: fieldValue.value
+                        };
+                    }
+                }
+                // For non-attachment fields, return as-is
+                return {
+                    sectionName: fieldValue.sectionName,
+                    sectionSortOrder: fieldValue.sectionSortOrder,
+                    parentSectionName: fieldValue.parentSectionName,
+                    fieldLabel: fieldValue.fieldLabel,
+                    fieldType: fieldValue.fieldType,
+                    fieldSortOrder: fieldValue.fieldSortOrder,
+                    value: fieldValue.value
+                };
+            });
+            
+            return {
+                entryId: record.entryId,
+                templateName: record.templateName,
+                submittedAt: record.submittedAt,
+                submittedBy: record.submittedBy,
+                remarks: record.remarks,
+                values: serializedValues,
+                isDirty: record.isDirty
+            };
+        });
+            
+        const output: OutputData = {
+            templateId: templateId,
+            templateName: this.formStructure?.templateName || "",
+            records: serializedRecords as FormRecord[],
+            recordCount: this.records.length,
+            isDirty: this.records.some(r => r.isDirty)
+        };
+
+        // Check if all required fields are filled
+        const allRequiredFieldsFilled = this.checkAllRequiredFieldsFilled();
+        
+        return {
+            outputData: JSON.stringify(output),
+            recordCount: this.records.length,
+            isDirty: this.records.some(r => r.isDirty),
+            allRequiredFieldsFilled: allRequiredFieldsFilled
+        };
+    }
+
+    // Check if all required fields are filled
+    private checkAllRequiredFieldsFilled(): boolean {
+        if (!this.formStructure || this.records.length === 0) {
+            return false;
+        }
+
+        // Get all required fields from form structure
+        const requiredFields: Field[] = [];
+        const collectRequiredFields = (sections: Section[]) => {
+            sections.forEach(section => {
+                section.fields.forEach(field => {
+                    if (field.isRequired) {
+                        requiredFields.push(field);
+                    }
+                });
+                if (section.children) {
+                    collectRequiredFields(section.children);
+                }
+            });
+        };
+
+        if (this.formStructure.sections) {
+            collectRequiredFields(this.formStructure.sections);
+        }
+
+        if (requiredFields.length === 0) {
+            return true; // No required fields, so all are "filled"
+        }
+
+        // Check each record
+        for (const record of this.records) {
+            // Check each required field
+            for (const requiredField of requiredFields) {
+                // Find the value for this required field
+                const matchingValue = record.values.find(value => 
+                    value.fieldLabel === requiredField.fieldLabel
+                );
+                
+                // If no value found, field is not filled
+                if (!matchingValue) {
+                    return false;
+                }
+                
+                // Check if this specific value is actually filled (not default/empty)
+                // Use the same logic as fieldHasValue for consistency
+                const isFilled = this.fieldHasValue(requiredField, matchingValue);
+
+                // If this field is not filled, return false
+                if (!isFilled) {
+                    return false;
+                }
+            }
+        }
+
+        return true; // All required fields are filled
+    }
+
+    public destroy(): void {
+        if (this.updateTimer) {
+            clearTimeout(this.updateTimer);
+        }
+    }
+
+    // Check if any JSON input changed
+    private hasFormDataChanged(): boolean {
+        const currentTemplatesJson = this.context.parameters.templatesJson?.raw?.trim() || "";
+        const currentSectionsJson = this.context.parameters.sectionsJson?.raw?.trim() || "";
+        const currentFieldmapsJson = this.context.parameters.fieldmapsJson?.raw?.trim() || "";
+        
+        // Check if any input changed
+        return currentTemplatesJson !== this.lastTemplatesJson ||
+               currentSectionsJson !== this.lastSectionsJson ||
+               currentFieldmapsJson !== this.lastFieldmapsJson;
+    }
+
+
+
+    // Load template structure from separate JSON inputs (3-table structure)
+    private loadTemplateStructure(): void {
+        try {
+            this.showLoading();
+
+            const templatesJson = this.context.parameters.templatesJson?.raw?.trim() || "";
+            const sectionsJson = this.context.parameters.sectionsJson?.raw?.trim() || "";
+            const fieldmapsJson = this.context.parameters.fieldmapsJson?.raw?.trim() || "";
+
+            // If no JSON provided, show error
+            if (!templatesJson && !sectionsJson && !fieldmapsJson) {
+                this.showError("No JSON inputs provided. Please provide Templates, Sections, and FieldMaps JSON.");
+                return;
+            }
+
+            // Parse each JSON separately
+            let template: ComponentFramework.WebApi.Entity;
+            let sections: ComponentFramework.WebApi.Entity[] = [];
+            let fieldmaps: FieldMap[] = [];
+
+            // Parse templates JSON
+            if (templatesJson) {
+                try {
+                    const templatesData = JSON.parse(templatesJson);
+                    // Handle both single object and array
+                    const templateObj = Array.isArray(templatesData) ? templatesData[0] : templatesData;
+                    template = {
+                        lstemplateid: templateObj.lstemplateid || templateObj.templateid || "json-template-001",
+                        lstemplatename: templateObj.lstemplatename || templateObj.templatename || "",
+                        revisionnumber: templateObj.revisionnumber || undefined,
+                        instructions: templateObj.instructions || undefined,
+                        headercontent: templateObj.headercontent || undefined,
+                        footercontent: templateObj.footercontent || undefined,
+                        templatetype: templateObj.templatetype || undefined
+                    };
+                } catch (parseError) {
+                    console.error("Invalid templates JSON:", parseError);
+                    this.showError(`Invalid templates JSON format: ${parseError instanceof Error ? parseError.message : String(parseError)}`);
+                    return;
+                }
+            } else {
+                this.showError("Templates JSON is required.");
+                return;
+            }
+
+            // Parse sections JSON
+            if (sectionsJson) {
+                try {
+                    const sectionsData = JSON.parse(sectionsJson);
+                    sections = (Array.isArray(sectionsData) ? sectionsData : [sectionsData]).map((s: {
+                        sectionid?: string;
+                        sectionname: string;
+                        templateid?: string;
+                        parentsectionid?: string | null;
+                        sortorder: number;
+                    }) => ({
+                        sectionid: s.sectionid || "",
+                        sectionname: s.sectionname,
+                        templateid: s.templateid || template.lstemplateid || "json-template-001",
+                        parentsectionid: s.parentsectionid || null,
+                        sortorder: s.sortorder || 0
+                    }));
+                } catch (parseError) {
+                    console.error("Invalid sections JSON:", parseError);
+                    this.showError(`Invalid sections JSON format: ${parseError instanceof Error ? parseError.message : String(parseError)}`);
+                    return;
+                }
+            }
+
+            // Parse fieldmaps JSON (contains both section mapping and field properties)
+            if (fieldmapsJson) {
+                try {
+                    const fieldmapsData = JSON.parse(fieldmapsJson);
+                    const fieldmapsArray = Array.isArray(fieldmapsData) ? fieldmapsData : [fieldmapsData];
+                    
+                    fieldmaps = fieldmapsArray.map((fm: {
+                        fieldid: string;
+                        sectionid: string;
+                        fieldlabel: string;
+                        fieldtype: string;
+                        options?: string | null;
+                        hinttexts?: string | null;
+                        unit?: string | null;
+                        minvalue?: string | null;
+                        maxvalue?: string | null;
+                        isrequired?: boolean | number | null;
+                        sortorder: number;
+                    }) => ({
+                        fieldid: fm.fieldid || "",
+                        sectionid: fm.sectionid || "",
+                        fieldlabel: fm.fieldlabel || "",
+                        fieldtype: fm.fieldtype || "text",
+                        options: fm.options || null,
+                        hinttexts: fm.hinttexts || null,
+                        unit: fm.unit || null,
+                        minvalue: fm.minvalue || null,
+                        maxvalue: fm.maxvalue || null,
+                        isrequired: fm.isrequired === true || fm.isrequired === 1 || String(fm.isrequired) === "1",
+                        sortorder: fm.sortorder || 0
+                    }));
+                } catch (parseError) {
+                    console.error("Invalid fieldmaps JSON:", parseError);
+                    this.showError(`Invalid fieldmaps JSON format: ${parseError instanceof Error ? parseError.message : String(parseError)}`);
+                    return;
+                }
+            }
+
+            // Store parsed JSONs for change detection
+            this.lastTemplatesJson = templatesJson;
+            this.lastSectionsJson = sectionsJson;
+            this.lastFieldmapsJson = fieldmapsJson;
+
+            // Build form structure
+            this.formStructure = this.buildFormStructure(
+                template,
+                sections,
+                fieldmaps
+            );
+
+            // Load values if provided
+            const valuesJson = this.context.parameters.valuesJson?.raw?.trim() || "";
+            if (valuesJson) {
+                try {
+                    this.loadValuesFromJson(valuesJson);
+                } catch (error) {
+                    console.error("Error loading values:", error);
+                    // Continue with empty records if values fail to load
+                    if (this.records.length === 0) {
+                        this.createNewRecord();
+                    }
+                }
+            } else {
+                // Initialize with one empty record if no values provided
+                if (this.records.length === 0) {
+                    this.createNewRecord();
+                }
+            }
+
+            // Render form
+            this.renderForm();
+            this.isInitialized = true;
+
+        } catch (error: unknown) {
+            const errorMessage = error instanceof Error ? error.message : String(error);
+            console.error("Error loading template from JSON:", error);
+            this.showError(`Error loading template: ${errorMessage}`);
+        }
+    }
+
+    // Build hierarchical form structure from new 3-table structure
+    private buildFormStructure(
+        template: ComponentFramework.WebApi.Entity,
+        sections: ComponentFramework.WebApi.Entity[],
+        fieldmaps: FieldMap[]
+    ): FormStructure {
+        // Group sections by parent
+        const sectionsByParent = new Map<string | null, ComponentFramework.WebApi.Entity[]>();
+        sections.forEach(section => {
+            const parentId = section.parentsectionid || null;
+            if (!sectionsByParent.has(parentId)) {
+                sectionsByParent.set(parentId, []);
+            }
+            sectionsByParent.get(parentId)!.push(section);
+        });
+
+        // Build tree recursively
+        const buildTree = (parentId: string | null): Section[] => {
+            const children = sectionsByParent.get(parentId) || [];
+            
+            return children
+                .sort((a, b) => (a.sortorder || 0) - (b.sortorder || 0))
+                .map(section => {
+                    // Get fields for this section from fieldmaps
+                    const currentSectionId = String(section.sectionid || "");
+                    
+                    const sectionFields = fieldmaps
+                        .filter((fm) => {
+                            const fieldmapSectionId = String(fm.sectionid || "");
+                            return fieldmapSectionId === currentSectionId;
+                        })
+                        .sort((a, b) => (Number(a.sortorder) || 0) - (Number(b.sortorder) || 0))
+                        .map((fm) => {
+                            return {
+                                fieldId: String(fm.fieldid || ""),
+                                fieldLabel: String(fm.fieldlabel || ""),
+                                fieldType: String(fm.fieldtype || "text"),
+                                options: fm.options ? String(fm.options) : undefined,
+                                placeholderText: fm.hinttexts ? String(fm.hinttexts) : undefined,
+                                unit: fm.unit ? String(fm.unit) : undefined,
+                                isRequired: fm.isrequired === true || fm.isrequired === 1 || String(fm.isrequired) === "1",
+                                minValue: fm.minvalue ? String(fm.minvalue) : undefined,
+                                maxValue: fm.maxvalue ? String(fm.maxvalue) : undefined,
+                                sortOrder: Number(fm.sortorder || 0)
+                            } as Field;
+                        });
+
+                    const parentSection = parentId 
+                        ? sections.find(s => {
+                            const sId = String(s.sectionid || "");
+                            return sId === String(parentId);
+                        })
+                        : null;
+                    
+                    return {
+                        sectionId: String(section.sectionid || ""),
+                        sectionName: String(section.sectionname || ""),
+                        parentSectionId: section.parentsectionid ? String(section.parentsectionid) : null,
+                        parentSectionName: parentSection ? String(parentSection.sectionname || "") : null,
+                        sortOrder: Number(section.sortorder || 0),
+                        fields: sectionFields,
+                        children: buildTree(String(section.sectionid || ""))
+                    } as Section;
+                });
+        };
+
+        const rootSections = buildTree(null);
+
+        // Extract template info
+        const templateId = template.lstemplateid || template.templateid || "";
+        const templateName = template.lstemplatename || template.templatename || "";
+        const templateDescription = template.instructions || template.description || undefined;
+        
+        return {
+            templateId: String(templateId),
+            templateName: String(templateName),
+            description: templateDescription ? String(templateDescription) : undefined,
+            sections: rootSections
+        };
+    }
+
+    // Create new record
+    private createNewRecord(): void {
+        const newRecord: FormRecord = {
+            entryId: null,
+            templateName: this.formStructure?.templateName || "",
+            submittedAt: new Date().toISOString(),
+            submittedBy: this.context.userSettings.userName,
+            remarks: "",
+            values: this.initializeEmptyValues(),
+            isDirty: false
+        };
+
+        this.records.push(newRecord);
+        this.currentRecordIndex = this.records.length - 1;
+    }
+
+    // Initialize empty values for all fields
+    private initializeEmptyValues(): FieldValue[] {
+        const values: FieldValue[] = [];
+
+        const collectFields = (sections: Section[], parentSectionName: string | null = null) => {
+            sections.forEach(section => {
+                section.fields.forEach(field => {
+                    values.push({
+                        sectionName: section.sectionName,
+                        sectionSortOrder: section.sortOrder,
+                        parentSectionName: parentSectionName,
+                        fieldLabel: field.fieldLabel,
+                        fieldType: field.fieldType,
+                        fieldSortOrder: field.sortOrder,
+                        value: this.getDefaultValue(field.fieldType)
+                    });
+                });
+
+                if (section.children) {
+                    collectFields(section.children, section.sectionName);
+                }
+            });
+        };
+
+        if (this.formStructure) {
+            collectFields(this.formStructure.sections);
+        }
+
+        return values.sort((a, b) => {
+            if (a.sectionSortOrder !== b.sectionSortOrder) {
+                return a.sectionSortOrder - b.sectionSortOrder;
+            }
+            return a.fieldSortOrder - b.fieldSortOrder;
+        });
+    }
+
+    // Get default value based on field type
+    private getDefaultValue(fieldType: string): string | number | null {
+        const type = fieldType.toLowerCase();
+        if (type === "number") {
+            return 0;
+        }
+        if (type === "attachment" || type === "file") {
+            return null; // No default for attachments
+        }
+        return null;
+    }
+
+    // Check if a field has a value
+    private fieldHasValue(field: Field, fieldValue: FieldValue | undefined): boolean {
+        if (!fieldValue) {
+            return false;
+        }
+
+        // Special handling for attachment fields
+        if (field.fieldType.toLowerCase() === "attachment" || 
+            field.fieldType.toLowerCase() === "file") {
+            // Check if there's a fileId or _fileData
+            if (fieldValue._fileData) {
+                return true;
+            }
+            if (fieldValue.value && typeof fieldValue.value === "string") {
+                const fileIdStr = String(fieldValue.value).trim();
+                if (fileIdStr.length > 20 && fileIdStr.includes("-")) {
+                    return true; // Has fileId (GUID)
+                }
+            }
+            return false;
+        }
+
+        // For other field types
+        if (fieldValue.value === null || fieldValue.value === undefined || fieldValue.value === "") {
+            return false;
+        }
+        
+        // For boolean fields, any value is considered filled
+        if (typeof fieldValue.value === "boolean") {
+            return true;
+        }
+        
+        // For string/number, check if not empty
+        return String(fieldValue.value).trim() !== "";
+    }
+
+    // Load values from JSON input
+    private loadValuesFromJson(valuesJson: string): void {
+        const valuesData = JSON.parse(valuesJson);
+        
+        // Handle both single record and array of records
+        const recordsData = Array.isArray(valuesData) ? valuesData : [valuesData];
+        
+        this.records = [];
+        
+        recordsData.forEach((recordData: {
+            entryid?: string;
+            templatename?: string;
+            submittedat?: string;
+            submittedby?: string;
+            remarks?: string;
+            values?: Array<{
+                sectionname: string;
+                fieldlabel: string;
+                value: string | number | null;
+            }>;
+        }) => {
+            const record: FormRecord = {
+                entryId: recordData.entryid || null,
+                templateName: recordData.templatename || this.formStructure?.templateName || "",
+                submittedAt: recordData.submittedat || new Date().toISOString(),
+                submittedBy: recordData.submittedby || undefined,
+                remarks: recordData.remarks || "",
+                values: this.initializeEmptyValues(),
+                isDirty: false
+            };
+            
+            // Populate field values
+            if (recordData.values && Array.isArray(recordData.values)) {
+                recordData.values.forEach((val: {
+                    sectionname: string;
+                    fieldlabel: string;
+                    value: string | number | null;
+                }) => {
+                    const fieldValue = record.values.find(
+                        v => v.sectionName === val.sectionname && v.fieldLabel === val.fieldlabel
+                    );
+                    if (fieldValue) {
+                        // Handle attachment fields specially
+                        if (fieldValue.fieldType.toLowerCase() === "attachment" || 
+                            fieldValue.fieldType.toLowerCase() === "file") {
+                            if (val.value && typeof val.value === "string") {
+                                try {
+                                    // Check if it's a JSON string with file data
+                                    if (val.value.startsWith("{")) {
+                                        const fileData = JSON.parse(val.value);
+                                        if (fileData.fileId) {
+                                            // Store fileId as value
+                                            fieldValue.value = fileData.fileId;
+                                            // Keep full file data if it has base64 (new upload)
+                                            if (fileData.base64) {
+                                                fieldValue._fileData = fileData;
+                                            }
+                                        } else {
+                                            // Legacy: no fileId, generate one
+                                            const newFileId = this.generateGuid();
+                                            fieldValue.value = newFileId;
+                                            if (fileData.base64) {
+                                                fieldValue._fileData = {
+                                                    fileId: newFileId,
+                                                    fileName: fileData.fileName || "file",
+                                                    fileSize: fileData.fileSize || 0,
+                                                    fileType: fileData.fileType || "application/octet-stream",
+                                                    base64: fileData.base64
+                                                };
+                                            }
+                                        }
+                                    } else {
+                                        // Assume it's just a fileId (GUID)
+                                        fieldValue.value = val.value;
+                                    }
+                                } catch {
+                                    // Not JSON, treat as fileId
+                                    fieldValue.value = val.value;
+                                }
+                            } else {
+                                fieldValue.value = val.value;
+                            }
+                        } else {
+                            // Non-attachment field
+                            fieldValue.value = val.value;
+                        }
+                    }
+                });
+            }
+            
+            this.records.push(record);
+        });
+        
+        // Set current record to first one
+        if (this.records.length > 0) {
+            this.currentRecordIndex = 0;
+        }
+    }
+
+
+    // Render form
+    private renderForm(): void {
+        if (!this.formStructure) {
+            return;
+        }
+
+        this.container.innerHTML = "";
+
+        // Create main container with scrollable content
+        const mainDiv = document.createElement("div");
+        mainDiv.style.cssText = `
+            height: 100%;
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
+            background: #f5f5f7;
+        `;
+
+        // Control buttons section (fixed)
+        const controlsDiv = document.createElement("div");
+        controlsDiv.style.cssText = `
+            flex-shrink: 0;
+            padding: 16px 24px;
+            border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+            background: white;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+        `;
+
+        // Tabs for records
+        if (this.records.length > 1) {
+            const tabsDiv = this.createTabs();
+            controlsDiv.appendChild(tabsDiv);
+        }
+
+        // Button container (only show in edit mode)
+        if (!this.isViewMode) {
+            const buttonContainer = document.createElement("div");
+            buttonContainer.style.cssText = "display: flex; gap: 12px; align-items: center; flex-wrap: wrap;";
+            
+            // Add Record button
+            const addButton = document.createElement("button");
+            addButton.textContent = "+ Add Record";
+            addButton.style.cssText = `
+                padding: 10px 20px;
+                background: ${this.primaryButtonColor};
+                color: white;
+                border: none;
+                border-radius: 8px;
+                cursor: pointer;
+                font-size: 14px;
+                font-weight: 500;
+                transition: all 0.2s ease;
+                box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+            `;
+            addButton.onmouseenter = () => {
+                addButton.style.transform = "translateY(-1px)";
+                addButton.style.boxShadow = "0 4px 8px rgba(0, 0, 0, 0.15)";
+            };
+            addButton.onmouseleave = () => {
+                addButton.style.transform = "translateY(0)";
+                addButton.style.boxShadow = "0 2px 4px rgba(0, 0, 0, 0.1)";
+            };
+            addButton.onclick = () => {
+                this.createNewRecord();
+                this.renderForm();
+                this.updateOutput();
+            };
+            buttonContainer.appendChild(addButton);
+
+            // Delete current record button (if more than one)
+            if (this.records.length > 1) {
+                const deleteButton = document.createElement("button");
+                deleteButton.textContent = "Delete Current Record";
+                deleteButton.style.cssText = `
+                    padding: 10px 20px;
+                    background: ${this.dangerButtonColor};
+                    color: white;
+                    border: none;
+                    border-radius: 8px;
+                    cursor: pointer;
+                    font-size: 14px;
+                    font-weight: 500;
+                    transition: all 0.2s ease;
+                    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+                `;
+                deleteButton.onmouseenter = () => {
+                    deleteButton.style.transform = "translateY(-1px)";
+                    deleteButton.style.boxShadow = "0 4px 8px rgba(0, 0, 0, 0.15)";
+                };
+                deleteButton.onmouseleave = () => {
+                    deleteButton.style.transform = "translateY(0)";
+                    deleteButton.style.boxShadow = "0 2px 4px rgba(0, 0, 0, 0.1)";
+                };
+                deleteButton.onclick = () => {
+                    if (confirm("Are you sure you want to delete this record?")) {
+                        this.records.splice(this.currentRecordIndex, 1);
+                        if (this.currentRecordIndex >= this.records.length) {
+                            this.currentRecordIndex = this.records.length - 1;
+                        }
+                        this.renderForm();
+                        this.updateOutput();
+                    }
+                };
+                buttonContainer.appendChild(deleteButton);
+            }
+            
+            controlsDiv.appendChild(buttonContainer);
+        }
+
+        mainDiv.appendChild(controlsDiv);
+
+        // Scrollable form content area
+        const formDiv = document.createElement("div");
+        formDiv.id = "form-content";
+        formDiv.style.cssText = `
+            flex: 1;
+            overflow-y: auto;
+            overflow-x: hidden;
+            padding: 24px;
+            background: #f5f5f7;
+            position: relative;
+        `;
+        this.renderRecordForm(formDiv, this.records[this.currentRecordIndex]);
+        mainDiv.appendChild(formDiv);
+
+        this.container.appendChild(mainDiv);
+    }
+
+    // Create tabs
+    private createTabs(): HTMLDivElement {
+        const tabsDiv = document.createElement("div");
+        tabsDiv.style.cssText = `
+            display: flex;
+            gap: 8px;
+            margin-bottom: 16px;
+            padding-bottom: 0;
+            overflow-x: auto;
+            overflow-y: hidden;
+            scrollbar-width: thin;
+            scrollbar-color: #c1c1c1 transparent;
+            -webkit-overflow-scrolling: touch;
+        `;
+        
+        // Add custom scrollbar styling for webkit browsers
+        const style = document.createElement("style");
+        style.textContent = `
+            div::-webkit-scrollbar {
+                height: 6px;
+            }
+            div::-webkit-scrollbar-track {
+                background: transparent;
+            }
+            div::-webkit-scrollbar-thumb {
+                background: #c1c1c1;
+                border-radius: 3px;
+            }
+            div::-webkit-scrollbar-thumb:hover {
+                background: #a1a1a1;
+            }
+        `;
+        if (!document.head.querySelector("style[data-tabs-scrollbar]")) {
+            style.setAttribute("data-tabs-scrollbar", "true");
+            document.head.appendChild(style);
+        }
+
+        this.records.forEach((record, index) => {
+            const tab = document.createElement("button");
+            tab.textContent = `Record ${index + 1}`;
+            const isActive = index === this.currentRecordIndex;
+            tab.style.cssText = `
+                padding: 10px 20px;
+                background: ${isActive ? this.tabActiveColor : "#f3f2f1"};
+                color: ${isActive ? "white" : "#323130"};
+                border: none;
+                border-radius: 8px 8px 0 0;
+                cursor: pointer;
+                font-size: 14px;
+                font-weight: ${isActive ? "600" : "500"};
+                transition: all 0.2s ease;
+                position: relative;
+                box-shadow: ${isActive ? "0 2px 4px rgba(0, 0, 0, 0.1)" : "none"};
+                flex-shrink: 0;
+                white-space: nowrap;
+            `;
+            tab.onmouseenter = () => {
+                if (!isActive) {
+                    tab.style.background = "#e8e8e8";
+                }
+            };
+            tab.onmouseleave = () => {
+                if (!isActive) {
+                    tab.style.background = "#f3f2f1";
+                }
+            };
+            tab.onclick = () => {
+                this.currentRecordIndex = index;
+                this.renderForm();
+            };
+            tabsDiv.appendChild(tab);
+        });
+
+        return tabsDiv;
+    }
+
+    // Render record form
+    private renderRecordForm(container: HTMLDivElement, record: FormRecord): void {
+        container.innerHTML = "";
+
+        // Render sections
+        if (this.formStructure) {
+            this.renderSections(container, this.formStructure.sections, record, 0);
+        }
+    }
+
+    // Render sections recursively
+    private renderSections(
+        container: HTMLDivElement,
+        sections: Section[],
+        record: FormRecord,
+        level: number
+    ): void {
+        sections.forEach(section => {
+            const sectionDiv = document.createElement("div");
+            const leftMargin = level * 24;
+            sectionDiv.style.cssText = `
+                margin-left: ${leftMargin}px;
+                margin-right: 0;
+                margin-bottom: 24px;
+                width: calc(100% - ${leftMargin}px);
+                display: block;
+                overflow: visible;
+            `;
+
+            // Section container with card style
+            const sectionCard = document.createElement("div");
+            sectionCard.style.cssText = `
+                background: white;
+                border-radius: 12px;
+                box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+                overflow: visible;
+                transition: box-shadow 0.2s ease;
+                position: relative;
+            `;
+            
+            // Section header (collapsible)
+            const sectionHeader = document.createElement("div");
+            const sectionBg = this.sectionBackgroundColor;
+            sectionHeader.style.cssText = `
+                background: ${sectionBg};
+                padding: 16px 20px;
+                cursor: pointer;
+                font-weight: 600;
+                color: white;
+                display: flex;
+                align-items: center;
+                gap: 12px;
+                transition: all 0.2s ease;
+                border-radius: 12px 12px 0 0;
+            `;
+            
+            // Chevron icon
+            const chevronIcon = document.createElement("span");
+            chevronIcon.style.cssText = `
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                transition: transform 0.3s ease;
+                font-size: 12px;
+                color: white;
+                flex-shrink: 0;
+                width: 20px;
+                height: 20px;
+            `;
+            chevronIcon.textContent = "▼"; // Down chevron (expanded state)
+            
+            // Section name
+            const sectionNameSpan = document.createElement("span");
+            sectionNameSpan.textContent = section.sectionName;
+            sectionNameSpan.style.cssText = "flex: 1; font-size: 16px;";
+            
+            sectionHeader.appendChild(chevronIcon);
+            sectionHeader.appendChild(sectionNameSpan);
+            
+            sectionHeader.onmouseenter = () => {
+                sectionHeader.style.opacity = "0.95";
+            };
+            sectionHeader.onmouseleave = () => {
+                sectionHeader.style.opacity = "1";
+            };
+            
+            const sectionContent = document.createElement("div");
+            sectionContent.style.cssText = `
+                display: grid;
+                grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+                gap: 20px;
+                padding: 20px;
+                align-items: start;
+                position: relative;
+                overflow: visible;
+                z-index: 1;
+            `;
+            
+            let isExpanded = true; // Expanded by default
+            sectionHeader.onclick = () => {
+                isExpanded = !isExpanded;
+                sectionContent.style.display = isExpanded ? "grid" : "none";
+                chevronIcon.style.transform = isExpanded ? "rotate(0deg)" : "rotate(-90deg)";
+            };
+
+            // Render fields
+            section.fields.forEach(field => {
+                const fieldValue = record.values.find(
+                    v => v.sectionName === section.sectionName && 
+                         v.fieldLabel === field.fieldLabel
+                );
+
+                if (fieldValue) {
+                    const fieldDiv = this.renderField(field, fieldValue, record);
+                    if (fieldDiv) {
+                        sectionContent.appendChild(fieldDiv);
+                    }
+                }
+            });
+
+            // Render child sections (in a separate container to keep them stacked)
+            if (section.children && section.children.length > 0) {
+                const childSectionsContainer = document.createElement("div");
+                childSectionsContainer.style.cssText = `
+                    grid-column: 1 / -1;
+                    width: 100%;
+                    display: block;
+                `;
+                this.renderSections(childSectionsContainer, section.children, record, level + 1);
+                sectionContent.appendChild(childSectionsContainer);
+            }
+
+            sectionCard.appendChild(sectionHeader);
+            sectionCard.appendChild(sectionContent);
+            sectionDiv.appendChild(sectionCard);
+            container.appendChild(sectionDiv);
+        });
+    }
+
+    // Render field
+    private renderField(field: Field, fieldValue: FieldValue, record: FormRecord): HTMLDivElement {
+        const fieldDiv = document.createElement("div");
+        fieldDiv.style.cssText = `
+            display: flex;
+            flex-direction: column;
+            width: 100%;
+            min-width: 0;
+        `;
+
+        const label = document.createElement("label");
+        label.textContent = field.fieldLabel;
+        if (field.isRequired) {
+            const asterisk = document.createElement("span");
+            asterisk.textContent = " *";
+            asterisk.style.cssText = "color: #e81123; font-weight: 600;";
+            label.appendChild(asterisk);
+        }
+        label.style.cssText = `
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #1d1d1f;
+            font-size: 14px;
+            text-align: left;
+        `;
+
+        // Declare fieldTypeLower once at the top
+        const fieldTypeLower = field.fieldType.toLowerCase();
+        let input: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
+
+        switch (fieldTypeLower) {
+            case "text":
+                input = document.createElement("input");
+                (input as HTMLInputElement).type = "text";
+                (input as HTMLInputElement).placeholder = field.placeholderText || "";
+                break;
+
+            case "number":
+                input = document.createElement("input");
+                (input as HTMLInputElement).type = "number";
+                if (field.minValue) (input as HTMLInputElement).min = field.minValue;
+                if (field.maxValue) (input as HTMLInputElement).max = field.maxValue;
+                break;
+
+            case "date":
+                input = document.createElement("input");
+                (input as HTMLInputElement).type = "date";
+                break;
+
+            case "time":
+                input = document.createElement("input");
+                (input as HTMLInputElement).type = "time";
+                break;
+
+            case "dropdown": {
+                input = document.createElement("select");
+                const options = field.options?.split(",") || [];
+                options.forEach(opt => {
+                    const option = document.createElement("option");
+                    option.value = opt.trim();
+                    option.textContent = opt.trim();
+                    (input as HTMLSelectElement).appendChild(option);
+                });
+                break;
+            }
+
+            case "yesno": {
+                input = document.createElement("select");
+                const yesOption = document.createElement("option");
+                yesOption.value = "Yes";
+                yesOption.textContent = "Yes";
+                const noOption = document.createElement("option");
+                noOption.value = "No";
+                noOption.textContent = "No";
+                (input as HTMLSelectElement).appendChild(yesOption);
+                (input as HTMLSelectElement).appendChild(noOption);
+                break;
+            }
+
+            case "master": {
+                // Create searchable dropdown for master items
+                const masterContainer = this.createMasterDropdown(field, fieldValue, record);
+                // Return the container directly, it will be appended to fieldDiv
+                const masterFieldDiv = document.createElement("div");
+                masterFieldDiv.style.cssText = `
+                    display: flex;
+                    flex-direction: column;
+                    width: 100%;
+                    min-width: 0;
+                `;
+                const masterLabel = document.createElement("label");
+                masterLabel.textContent = field.fieldLabel;
+                if (field.isRequired) {
+                    const asterisk = document.createElement("span");
+                    asterisk.textContent = " *";
+                    asterisk.style.cssText = "color: #e81123; font-weight: 600;";
+                    masterLabel.appendChild(asterisk);
+                }
+                masterLabel.style.cssText = `
+                    display: block;
+                    margin-bottom: 8px;
+                    font-weight: 600;
+                    color: #1d1d1f;
+                    font-size: 14px;
+                    text-align: left;
+                `;
+                masterFieldDiv.appendChild(masterLabel);
+                masterFieldDiv.appendChild(masterContainer);
+                
+                // Add hint text if available
+                if (field.placeholderText) {
+                    const hintDiv = document.createElement("div");
+                    hintDiv.textContent = field.placeholderText;
+                    hintDiv.style.cssText = "margin-top: 6px; color: #86868b; font-size: 12px; font-style: italic; text-align: left;";
+                    masterFieldDiv.appendChild(hintDiv);
+                }
+                
+                return masterFieldDiv;
+            }
+
+            case "attachment":
+            case "file": {
+                // Create attachment input
+                const attachmentContainer = this.createAttachmentInput(field, fieldValue, record);
+                const attachmentFieldDiv = document.createElement("div");
+                attachmentFieldDiv.style.cssText = `
+                    display: flex;
+                    flex-direction: column;
+                    width: 100%;
+                    min-width: 0;
+                `;
+                attachmentFieldDiv.appendChild(label);
+                attachmentFieldDiv.appendChild(attachmentContainer);
+                
+                // Add hint text if available
+                if (field.placeholderText) {
+                    const hintDiv = document.createElement("div");
+                    hintDiv.textContent = field.placeholderText;
+                    hintDiv.style.cssText = "margin-top: 6px; color: #86868b; font-size: 12px; font-style: italic; text-align: left;";
+                    attachmentFieldDiv.appendChild(hintDiv);
+                }
+                
+                return attachmentFieldDiv;
+            }
+
+            default:
+                input = document.createElement("input");
+                (input as HTMLInputElement).type = "text";
+        }
+
+        input.style.cssText = `
+            width: 100%;
+            padding: 12px 16px;
+            border: 2px solid #e5e5e7;
+            border-radius: 8px;
+            font-size: 14px;
+            box-sizing: border-box;
+            font-family: inherit;
+            transition: all 0.2s ease;
+            background: white;
+            text-align: left;
+        `;
+        
+        // Make input read-only in view mode
+        const isReadOnlyField = this.isViewMode;
+        if (isReadOnlyField) {
+            (input as HTMLInputElement).readOnly = true;
+            (input as HTMLSelectElement).disabled = true;
+        }
+        
+        // Check if field has a value
+        const hasValue = this.fieldHasValue(field, fieldValue);
+        // Border is red only if required, showRequiredBorders is true, AND no value
+        const borderColor = (field.isRequired && this.showRequiredBorders && !hasValue) ? "#ff4444" : "#e5e5e7";
+        
+        input.style.cssText = `
+            width: 100%;
+            padding: 12px 16px;
+            border: 2px solid ${borderColor};
+            border-radius: 8px;
+            font-size: 14px;
+            box-sizing: border-box;
+            font-family: inherit;
+            transition: all 0.2s ease;
+            background: ${isReadOnlyField ? "#f5f5f7" : "white"};
+            text-align: left;
+            ${isReadOnlyField ? "cursor: not-allowed; color: #605e5c;" : ""}
+        `;
+        
+        // Add focus styles (only in edit mode)
+        if (!isReadOnlyField) {
+            input.onfocus = () => {
+                (input as HTMLElement).style.borderColor = this.primaryButtonColor;
+                (input as HTMLElement).style.boxShadow = `0 0 0 3px ${this.primaryButtonColor}20`;
+                (input as HTMLElement).style.outline = "none";
+            };
+            input.onblur = () => {
+                // Update border color based on whether field has value
+                const hasValueNow = this.fieldHasValue(field, fieldValue);
+                const borderColorNow = (field.isRequired && this.showRequiredBorders && !hasValueNow) ? "#ff4444" : "#e5e5e7";
+                (input as HTMLElement).style.borderColor = borderColorNow;
+                (input as HTMLElement).style.boxShadow = "none";
+            };
+        }
+
+        // Set value
+        if (fieldTypeLower === "date" && fieldValue.value) {
+            const dateValue = typeof fieldValue.value === "string" ? fieldValue.value : String(fieldValue.value);
+            (input as HTMLInputElement).value = dateValue.split("T")[0];
+        } else if (fieldTypeLower === "time" && fieldValue.value) {
+            const timeValue = typeof fieldValue.value === "string" ? fieldValue.value : String(fieldValue.value);
+            // Extract time part from ISO string (HH:MM:SS or HH:MM)
+            const timeMatch = timeValue.match(/(\d{2}:\d{2}(?::\d{2})?)/);
+            if (timeMatch) {
+                (input as HTMLInputElement).value = timeMatch[1].substring(0, 5); // HH:MM format
+            } else {
+                // If it's already in HH:MM format, use it directly
+                (input as HTMLInputElement).value = timeValue.substring(0, 5);
+            }
+        } else {
+            input.value = fieldValue.value ? String(fieldValue.value) : "";
+        }
+
+        // Update on change (only in edit mode)
+        if (!isReadOnlyField) {
+            input.oninput = () => {
+                const fieldTypeLower = field.fieldType.toLowerCase();
+                if (fieldTypeLower === "date") {
+                    fieldValue.value = (input as HTMLInputElement).value ? new Date((input as HTMLInputElement).value).toISOString() : "";
+                } else if (fieldTypeLower === "time") {
+                    // Store time value in HH:MM format
+                    fieldValue.value = (input as HTMLInputElement).value || "";
+                } else {
+                    fieldValue.value = input.value;
+                }
+                
+                // Update border color based on whether field has value
+                const hasValueNow = this.fieldHasValue(field, fieldValue);
+                const borderColorNow = (field.isRequired && this.showRequiredBorders && !hasValueNow) ? "#ff4444" : "#e5e5e7";
+                (input as HTMLElement).style.borderColor = borderColorNow;
+                
+                record.isDirty = true;
+                this.updateOutput();
+            };
+        }
+
+        fieldDiv.appendChild(label);
+        // For master and attachment types, the container is already returned, so don't append input
+        if (fieldTypeLower !== "master" && fieldTypeLower !== "attachment" && fieldTypeLower !== "file") {
+            fieldDiv.appendChild(input);
+        }
+
+        if (field.unit) {
+            const unitSpan = document.createElement("span");
+            unitSpan.textContent = ` (${field.unit})`;
+            unitSpan.style.cssText = "color: #86868b; font-size: 13px; font-weight: 400; margin-left: 4px;";
+            label.appendChild(unitSpan);
+        }
+        
+        // Add hint text if available
+        if (field.placeholderText) {
+            const hintDiv = document.createElement("div");
+            hintDiv.textContent = field.placeholderText;
+            hintDiv.style.cssText = "margin-top: 6px; color: #86868b; font-size: 12px; font-style: italic; text-align: left;";
+            fieldDiv.appendChild(hintDiv);
+        }
+        
+        // Add responsive styles for smaller screens
+        const style = document.createElement("style");
+        style.textContent = `
+            @media (max-width: 600px) {
+                div[style*="grid-template-columns"] {
+                    grid-template-columns: 1fr !important;
+                }
+            }
+            @media (min-width: 601px) and (max-width: 900px) {
+                div[style*="grid-template-columns"] {
+                    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)) !important;
+                }
+            }
+        `;
+        if (!document.head.querySelector("style[data-responsive-fields]")) {
+            style.setAttribute("data-responsive-fields", "true");
+            document.head.appendChild(style);
+        }
+
+        return fieldDiv;
+    }
+
+    // Create searchable master dropdown
+    private createMasterDropdown(field: Field, fieldValue: FieldValue, record: FormRecord): HTMLDivElement {
+        const container = document.createElement("div");
+        container.style.cssText = "position: relative; width: 100%; z-index: 10001; isolation: isolate;";
+        
+        // Get master items for this field based on field label
+        const masterData = this.masterItemsData;
+        let items: string[] = [];
+        
+        if (masterData) {
+            // Try to find category matching field label
+            const categoryKey = Object.keys(masterData).find(
+                key => key.toLowerCase() === field.fieldLabel.toLowerCase()
+            );
+            if (categoryKey && masterData[categoryKey] && masterData[categoryKey].Items) {
+                const masterItems = masterData[categoryKey].Items;
+                // Filter to only string items (not attachment objects)
+                if (masterItems.length > 0 && typeof masterItems[0] === 'string') {
+                    items = masterItems as string[];
+                }
+            }
+        }
+        
+        // Create input field for search
+        const searchInput = document.createElement("input");
+        const isReadOnlyField = this.isViewMode;
+        searchInput.type = "text";
+        searchInput.value = fieldValue.value ? String(fieldValue.value) : "";
+        searchInput.readOnly = isReadOnlyField;
+        searchInput.placeholder = field.placeholderText || "Type to search...";
+        
+        // Check if field has a value for border color
+        const hasValue = this.fieldHasValue(field, fieldValue);
+        const borderColor = (field.isRequired && this.showRequiredBorders && !hasValue) ? "#ff4444" : "#e5e5e7";
+        
+        searchInput.style.cssText = `
+            width: 100%;
+            padding: 12px 16px;
+            padding-right: 40px;
+            border: 2px solid ${borderColor};
+            border-radius: 8px;
+            font-size: 14px;
+            box-sizing: border-box;
+            font-family: inherit;
+            transition: all 0.2s ease;
+            background: ${isReadOnlyField ? "#f5f5f7" : "white"};
+            text-align: left;
+            ${isReadOnlyField ? "cursor: not-allowed; color: #605e5c;" : ""}
+        `;
+        
+        // Dropdown arrow icon
+        const arrowIcon = document.createElement("div");
+        arrowIcon.innerHTML = "▼";
+        arrowIcon.style.cssText = `
+            position: absolute;
+            right: 12px;
+            top: 50%;
+            transform: translateY(-50%);
+            pointer-events: none;
+            color: #605e5c;
+            font-size: 12px;
+            ${isReadOnlyField ? "opacity: 0.5;" : ""}
+        `;
+        
+        // Dropdown list container
+        const dropdownList = document.createElement("div");
+        dropdownList.style.cssText = `
+            position: absolute;
+            top: calc(100% + 2px);
+            left: 0;
+            right: 0;
+            background: white;
+            border: 2px solid #e5e5e7;
+            border-radius: 8px;
+            max-height: 200px;
+            overflow-y: auto;
+            overflow-x: hidden;
+            z-index: 10002;
+            display: none;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+        `;
+        
+        let isDropdownOpen = false;
+        let filteredItems = [...items];
+        
+        // Function to render dropdown items
+        const renderDropdownItems = (itemsToShow: string[]) => {
+            dropdownList.innerHTML = "";
+            if (itemsToShow.length === 0) {
+                const noResults = document.createElement("div");
+                noResults.textContent = "No results found";
+                noResults.style.cssText = "padding: 12px; color: #86868b; text-align: center;";
+                dropdownList.appendChild(noResults);
+            } else {
+                itemsToShow.forEach(item => {
+                    const itemDiv = document.createElement("div");
+                    itemDiv.textContent = item;
+                    itemDiv.style.cssText = `
+                        padding: 10px 16px;
+                        cursor: pointer;
+                        transition: background 0.2s ease;
+                        min-height: 44px;
+                        display: flex;
+                        align-items: center;
+                    `;
+                    itemDiv.onmouseenter = () => {
+                        itemDiv.style.background = "#f5f5f7";
+                    };
+                    itemDiv.onmouseleave = () => {
+                        itemDiv.style.background = "white";
+                    };
+                    itemDiv.onclick = () => {
+                        if (!isReadOnlyField) {
+                            searchInput.value = item;
+                            fieldValue.value = item;
+                            
+                            // Update border color based on whether field has value
+                            const hasValueNow = this.fieldHasValue(field, fieldValue);
+                            const borderColorNow = (field.isRequired && this.showRequiredBorders && !hasValueNow) ? "#ff4444" : "#e5e5e7";
+                            searchInput.style.borderColor = borderColorNow;
+                            
+                            record.isDirty = true;
+                            this.updateOutput();
+                            dropdownList.style.display = "none";
+                            isDropdownOpen = false;
+                        }
+                    };
+                    dropdownList.appendChild(itemDiv);
+                });
+            }
+        };
+        
+        // Initial render
+        renderDropdownItems(items);
+        
+        // Search functionality
+        if (!isReadOnlyField) {
+            searchInput.oninput = () => {
+                const searchTerm = searchInput.value.toLowerCase();
+                filteredItems = items.filter(item => 
+                    item.toLowerCase().includes(searchTerm)
+                );
+                renderDropdownItems(filteredItems);
+                
+                // Show dropdown when typing
+                if (searchTerm.length > 0) {
+                    dropdownList.style.display = "block";
+                    isDropdownOpen = true;
+                } else {
+                    dropdownList.style.display = "none";
+                    isDropdownOpen = false;
+                }
+            };
+            
+            // Toggle dropdown on click
+            searchInput.onclick = () => {
+                if (!isDropdownOpen) {
+                    dropdownList.style.display = "block";
+                    isDropdownOpen = true;
+                    renderDropdownItems(items);
+                }
+            };
+            
+            // Focus styles
+            searchInput.onfocus = () => {
+                searchInput.style.borderColor = this.primaryButtonColor;
+                searchInput.style.boxShadow = `0 0 0 3px ${this.primaryButtonColor}20`;
+                searchInput.style.outline = "none";
+                if (searchInput.value === "") {
+                    dropdownList.style.display = "block";
+                    isDropdownOpen = true;
+                    renderDropdownItems(items);
+                }
+            };
+            
+            searchInput.onblur = () => {
+                // Delay to allow click on dropdown item
+                setTimeout(() => {
+                    // Update border color based on whether field has value
+                    const hasValue = this.fieldHasValue(field, fieldValue);
+                    const borderColor = (field.isRequired && this.showRequiredBorders && !hasValue) ? "#ff4444" : "#e5e5e7";
+                    searchInput.style.borderColor = borderColor;
+                    searchInput.style.boxShadow = "none";
+                    dropdownList.style.display = "none";
+                    isDropdownOpen = false;
+                }, 200);
+            };
+        }
+        
+        container.appendChild(searchInput);
+        container.appendChild(arrowIcon);
+        container.appendChild(dropdownList);
+        
+        return container;
+    }
+
+    // Create attachment input with fileId (GUID) and master data lookup
+    private createAttachmentInput(field: Field, fieldValue: FieldValue, record: FormRecord): HTMLDivElement {
+        const container = document.createElement("div");
+        container.style.cssText = "position: relative; width: 100%;";
+        
+        const isReadOnly = this.isViewMode;
+        
+        // Parse existing value - should be a fileId (GUID) string
+        let existingFileId: string | null = null;
+        let existingFileLink: string | null = null;
+        let existingFileName = "";
+        
+        if (fieldValue?.value) {
+            const valueStr = String(fieldValue.value).trim();
+            // Check if it's a GUID (simple check: contains hyphens and is reasonably long)
+            if (valueStr.length > 20 && valueStr.includes("-")) {
+                existingFileId = valueStr;
+                // Try to get file link from master data
+                existingFileLink = this.getFileLinkFromMaster(field.fieldLabel, existingFileId);
+                if (existingFileLink) {
+                    // Extract filename from URL if possible
+                    try {
+                        const urlParts = existingFileLink.split("/");
+                        existingFileName = urlParts[urlParts.length - 1] || "Attached File";
+                    } catch {
+                        existingFileName = "Attached File";
+                    }
+                } else {
+                    existingFileName = "File (ID: " + existingFileId.substring(0, 8) + "...)";
+                }
+            } else {
+                // Legacy: might be JSON with file data
+                    try {
+                        if (valueStr.startsWith("{")) {
+                            const fileData = JSON.parse(valueStr);
+                            existingFileName = fileData.fileName || "Attached File";
+                            // If it has a fileId, use it; otherwise generate one
+                        if (fileData.fileId && typeof fileData.fileId === 'string') {
+                            existingFileId = fileData.fileId;
+                            if (existingFileId) {
+                                existingFileLink = this.getFileLinkFromMaster(field.fieldLabel, existingFileId);
+                            }
+                        }
+                        }
+                    } catch {
+                        // Not JSON, treat as legacy base64 or ignore
+                    }
+            }
+        }
+        
+        // File input (hidden)
+        const fileInput = document.createElement("input");
+        fileInput.type = "file";
+        fileInput.style.cssText = "display: none;";
+        fileInput.accept = "*/*"; // Accept all file types
+        
+        // Display area
+        // Border is red only if required, showRequiredBorders is true, AND no file is attached
+        const borderColor = (field.isRequired && this.showRequiredBorders && !existingFileId) ? "#ff4444" : "#e5e5e7";
+        const displayArea = document.createElement("div");
+        displayArea.style.cssText = `
+            width: 100%;
+            min-height: 44px;
+            padding: 12px 16px;
+            border: 2px solid ${borderColor};
+            border-radius: 8px;
+            background: ${isReadOnly ? "#f5f5f7" : "white"};
+            box-sizing: border-box;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            cursor: ${isReadOnly ? "default" : "pointer"};
+            transition: all 0.2s ease;
+        `;
+        
+        // File info display
+        const fileInfo = document.createElement("div");
+        fileInfo.style.cssText = `
+            flex: 1;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            overflow: hidden;
+        `;
+        
+        const fileIcon = document.createElement("span");
+        fileIcon.innerHTML = "📎";
+        fileIcon.style.cssText = "font-size: 18px; flex-shrink: 0;";
+        
+        const fileNameText = document.createElement("span");
+        fileNameText.style.cssText = `
+            font-size: 14px;
+            color: ${existingFileId ? "#1d1d1f" : "#86868b"};
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        `;
+        fileNameText.textContent = existingFileId ? existingFileName : (isReadOnly ? "No file attached" : "Click to attach file");
+        
+        fileInfo.appendChild(fileIcon);
+        fileInfo.appendChild(fileNameText);
+        displayArea.appendChild(fileInfo);
+        
+        // Button container for view and remove buttons
+        const buttonContainer = document.createElement("div");
+        buttonContainer.style.cssText = `
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-shrink: 0;
+        `;
+        
+        // View/Download button (if file exists)
+        let viewButton: HTMLButtonElement | null = null;
+        if (existingFileId && existingFileLink) {
+            viewButton = document.createElement("button");
+            viewButton.textContent = "View";
+            viewButton.style.cssText = `
+                padding: 6px 12px;
+                border: none;
+                background: ${this.primaryButtonColor};
+                color: white;
+                border-radius: 6px;
+                cursor: pointer;
+                font-size: 13px;
+                font-weight: 500;
+                transition: all 0.2s ease;
+                white-space: nowrap;
+            `;
+            viewButton.onmouseenter = () => {
+                if (viewButton) {
+                    viewButton.style.opacity = "0.9";
+                    viewButton.style.transform = "translateY(-1px)";
+                }
+            };
+            viewButton.onmouseleave = () => {
+                if (viewButton) {
+                    viewButton.style.opacity = "1";
+                    viewButton.style.transform = "translateY(0)";
+                }
+            };
+            viewButton.onclick = (e) => {
+                e.stopPropagation();
+                if (existingFileLink) {
+                    window.open(existingFileLink, "_blank");
+                }
+            };
+            buttonContainer.appendChild(viewButton);
+        }
+        
+        // Remove button (if file exists and in edit mode)
+        let removeButton: HTMLButtonElement | null = null;
+        if (existingFileId && !isReadOnly) {
+            removeButton = document.createElement("button");
+            removeButton.textContent = "✕";
+            removeButton.title = "Remove attached document";
+            removeButton.style.cssText = `
+                width: 28px;
+                height: 28px;
+                border: none;
+                background: ${this.dangerButtonColor};
+                color: white;
+                border-radius: 6px;
+                cursor: pointer;
+                font-size: 16px;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                flex-shrink: 0;
+                transition: all 0.2s ease;
+            `;
+            removeButton.onmouseenter = () => {
+                if (removeButton) removeButton.style.opacity = "0.9";
+            };
+            removeButton.onmouseleave = () => {
+                if (removeButton) removeButton.style.opacity = "1";
+            };
+            removeButton.onclick = (e) => {
+                e.stopPropagation();
+                fileInput.value = "";
+                fileNameText.textContent = "Click to attach file";
+                fileNameText.style.color = "#86868b";
+                if (viewButton) {
+                    viewButton.remove();
+                    viewButton = null;
+                }
+                if (removeButton) {
+                    removeButton.remove();
+                    removeButton = null;
+                }
+                
+                // Clear the value (fileId) and file data
+                fieldValue.value = null;
+                fieldValue._fileData = undefined;
+                
+                // Update border color - now required again (no value)
+                if (field.isRequired && this.showRequiredBorders) {
+                    displayArea.style.borderColor = "#ff4444";
+                }
+                
+                record.isDirty = true;
+                this.updateOutput();
+            };
+            buttonContainer.appendChild(removeButton);
+        }
+        
+        if (buttonContainer.children.length > 0) {
+            displayArea.appendChild(buttonContainer);
+        }
+        
+        // File input change handler
+        if (!isReadOnly) {
+            fileInput.onchange = (e) => {
+                const target = e.target as HTMLInputElement;
+                const file = target.files?.[0];
+                
+                if (file) {
+                    // Show loading state
+                    fileNameText.textContent = "Processing...";
+                    fileNameText.style.color = "#86868b";
+                    
+                    // Read file as base64
+                    const reader = new FileReader();
+                    reader.onload = () => {
+                        const base64String = reader.result as string;
+                        // Remove data URL prefix if present
+                        const base64 = base64String.includes(",") 
+                            ? base64String.split(",")[1] 
+                            : base64String;
+                        
+                        // Generate new GUID for fileId
+                        const newFileId = this.generateGuid();
+                        
+                        // Store file data with fileId (for output, but value will only be fileId)
+                        // Note: In production, you would upload the file to Dataverse/storage
+                        // and get the link, then store only the fileId as the value
+                        const fileData = {
+                            fileId: newFileId,
+                            fileName: file.name,
+                            fileSize: file.size,
+                            fileType: file.type,
+                            base64: base64
+                        };
+                        
+                        // Store full file data temporarily for output serialization
+                        fieldValue._fileData = fileData;
+                        
+                        // Update display
+                        fileNameText.textContent = file.name;
+                        fileNameText.style.color = "#1d1d1f";
+                        
+                        // Update border color - no longer required (has value)
+                        if (field.isRequired && this.showRequiredBorders) {
+                            displayArea.style.borderColor = "#e5e5e7";
+                        }
+                        
+                        // Store only the fileId as the value
+                        fieldValue.value = newFileId;
+                        
+                        // Update buttons
+                        // Remove old buttons
+                        if (viewButton) {
+                            viewButton.remove();
+                            viewButton = null;
+                        }
+                        if (removeButton) {
+                            removeButton.remove();
+                            removeButton = null;
+                        }
+                        
+                        // Add remove button for new file
+                        removeButton = document.createElement("button");
+                        removeButton.textContent = "✕";
+                        removeButton.title = "Remove attached document";
+                        removeButton.style.cssText = `
+                            width: 28px;
+                            height: 28px;
+                            border: none;
+                            background: ${this.dangerButtonColor};
+                            color: white;
+                            border-radius: 6px;
+                            cursor: pointer;
+                            font-size: 16px;
+                            display: flex;
+                            align-items: center;
+                            justify-content: center;
+                            flex-shrink: 0;
+                            transition: all 0.2s ease;
+                        `;
+                        removeButton.onmouseenter = () => {
+                            if (removeButton) removeButton.style.opacity = "0.9";
+                        };
+                        removeButton.onmouseleave = () => {
+                            if (removeButton) removeButton.style.opacity = "1";
+                        };
+                        removeButton.onclick = (ev) => {
+                            ev.stopPropagation();
+                            fileInput.value = "";
+                            fileNameText.textContent = "Click to attach file";
+                            fileNameText.style.color = "#86868b";
+                            if (viewButton) {
+                                viewButton.remove();
+                                viewButton = null;
+                            }
+                            if (removeButton) {
+                                removeButton.remove();
+                                removeButton = null;
+                            }
+                            
+                            // Clear the value (fileId) and file data
+                            fieldValue.value = null;
+                            fieldValue._fileData = undefined;
+                            
+                            // Update border color - now required again (no value)
+                            if (field.isRequired && this.showRequiredBorders) {
+                                displayArea.style.borderColor = "#ff4444";
+                            }
+                            
+                            record.isDirty = true;
+                            this.updateOutput();
+                        };
+                        
+                        // Update button container
+                        buttonContainer.innerHTML = "";
+                        buttonContainer.appendChild(removeButton);
+                        displayArea.appendChild(buttonContainer);
+                        
+                        record.isDirty = true;
+                        this.updateOutput();
+                    };
+                    reader.onerror = () => {
+                        fileNameText.textContent = "Error reading file";
+                        fileNameText.style.color = "#ff4444";
+                    };
+                    reader.readAsDataURL(file);
+                }
+            };
+            
+            // Click display area to trigger file input
+            displayArea.onclick = () => {
+                if (!isReadOnly) {
+                    fileInput.click();
+                }
+            };
+            
+            displayArea.onmouseenter = () => {
+                if (!isReadOnly) {
+                    displayArea.style.borderColor = this.primaryButtonColor;
+                    displayArea.style.boxShadow = `0 0 0 3px ${this.primaryButtonColor}20`;
+                }
+            };
+            displayArea.onmouseleave = () => {
+                if (!isReadOnly) {
+                    const borderColor = (field.isRequired && this.showRequiredBorders) ? "#ff4444" : "#e5e5e7";
+                    displayArea.style.borderColor = borderColor;
+                    displayArea.style.boxShadow = "none";
+                }
+            };
+        }
+        
+        container.appendChild(fileInput);
+        container.appendChild(displayArea);
+        
+        return container;
+    }
+
+    // Update output (with debouncing)
+    private updateOutput(): void {
+        if (this.updateTimer) {
+            clearTimeout(this.updateTimer);
+        }
+
+        this.updateTimer = window.setTimeout(() => {
+            this.notifyOutputChanged();
+            this.updateTimer = null;
+        }, 300);
+    }
+
+    // Show loading
+    private showLoading(): void {
+        this.container.innerHTML = `
+            <div style="padding: 60px; text-align: center; background: #f5f5f7; height: 100%; display: flex; align-items: center; justify-content: center; flex-direction: column;">
+                <div style="width: 40px; height: 40px; border: 4px solid #e5e5e7; border-top-color: ${this.primaryButtonColor}; border-radius: 50%; animation: spin 1s linear infinite; margin-bottom: 16px;"></div>
+                <div style="font-size: 16px; color: #1d1d1f; font-weight: 500;">Loading template...</div>
+                <style>
+                    @keyframes spin {
+                        to { transform: rotate(360deg); }
+                    }
+                </style>
+            </div>
+        `;
+    }
+
+    // Show error
+    private showError(message: string): void {
+        this.container.innerHTML = `
+            <div style="padding: 60px; text-align: center; background: #f5f5f7; height: 100%; display: flex; align-items: center; justify-content: center; flex-direction: column;">
+                <div style="width: 64px; height: 64px; background: #ff3b30; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin-bottom: 20px; box-shadow: 0 4px 12px rgba(255, 59, 48, 0.3);">
+                    <span style="color: white; font-size: 32px;">⚠</span>
+                </div>
+                <div style="font-size: 18px; font-weight: 600; color: #1d1d1f; margin-bottom: 8px;">Error</div>
+                <div style="font-size: 14px; color: #86868b; max-width: 400px;">${message}</div>
+            </div>
+        `;
+    }
+}
+
+
