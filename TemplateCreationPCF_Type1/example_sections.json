@@ -1,0 +1,52 @@
+[
+  {
+    "sectionid": "section-001",
+    "sectionname": "Production Details",
+    "templateid": "template-001",
+    "parentsectionid": null,
+    "sortorder": 1
+  },
+  {
+    "sectionid": "section-002",
+    "sectionname": "Quality Check",
+    "templateid": "template-001",
+    "parentsectionid": "section-001",
+    "sortorder": 1
+  },
+  {
+    "sectionid": "section-003",
+    "sectionname": "Temperature Readings",
+    "templateid": "template-001",
+    "parentsectionid": "section-001",
+    "sortorder": 2
+  },
+  {
+    "sectionid": "section-004",
+    "sectionname": "Machine Settings",
+    "templateid": "template-001",
+    "parentsectionid": null,
+    "sortorder": 2
+  },
+  {
+    "sectionid": "section-005",
+    "sectionname": "Operator Details",
+    "templateid": "template-001",
+    "parentsectionid": "section-004",
+    "sortorder": 1
+  },
+  {
+    "sectionid": "section-006",
+    "sectionname": "Maintenance Check",
+    "templateid": "template-001",
+    "parentsectionid": "section-004",
+    "sortorder": 2
+  },
+  {
+    "sectionid": "section-007",
+    "sectionname": "Sub-Quality Check",
+    "templateid": "template-001",
+    "parentsectionid": "section-002",
+    "sortorder": 1
+  }
+]
+

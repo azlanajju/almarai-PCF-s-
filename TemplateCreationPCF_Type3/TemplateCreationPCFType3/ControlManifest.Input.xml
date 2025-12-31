@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <manifest>
-  <control namespace="nov" constructor="TemplateCreationPCFType3" version="0.0.1" display-name-key="TemplateCreationPCFType3" description-key="TemplateCreationPCFType3 description" control-type="standard" >
+  <control namespace="nov" constructor="TemplateCreationPCFType3V1" version="0.0.1" display-name-key="TemplateCreationPCFType3V1" description-key="TemplateCreationPCFType3V1 description" control-type="standard" >
     <!--external-service-usage node declares whether this 3rd party PCF control is using external service or not, if yes, this control will be considered as premium and please also add the external domain it is using.
     If it is not using any external service, please set the enabled="false" and DO NOT add any domain below. The "enabled" will be false by default.
     Example1:
@@ -17,8 +17,15 @@
       <domain></domain>
       -->
     </external-service-usage>
-    <!-- property node identifies a specific, configurable piece of data that the control expects from CDS -->
-    <property name="sampleProperty" display-name-key="Property_Display_Key" description-key="Property_Desc_Key" of-type="SingleLine.Text" usage="bound" required="true" />
+    <!-- Input properties for edit mode -->
+    <property name="templatesJson" display-name-key="TemplatesJson_Display" description-key="Input JSON for templates (for edit mode)" of-type="SingleLine.Text" usage="input" required="false" />
+    <property name="sectionsJson" display-name-key="SectionsJson_Display" description-key="Input JSON for sections (for edit mode)" of-type="SingleLine.Text" usage="input" required="false" />
+    <property name="fieldMapsJson" display-name-key="FieldMapsJson_Display" description-key="Input JSON for fieldMaps (for edit mode)" of-type="SingleLine.Text" usage="input" required="false" />
+    <property name="masterItemsJson" display-name-key="MasterItemsJson_Display" description-key="Comma-separated master items (e.g., person,departments,locations)" of-type="SingleLine.Text" usage="input" required="false" />
+    <!-- Output properties for template data -->
+    <property name="templatesOutput" display-name-key="Templates_Output" description-key="Output JSON for templates table" of-type="SingleLine.Text" usage="output" required="false" />
+    <property name="sectionsOutput" display-name-key="Sections_Output" description-key="Output JSON for sections table" of-type="SingleLine.Text" usage="output" required="false" />
+    <property name="fieldMapsOutput" display-name-key="FieldMaps_Output" description-key="Output JSON for fieldMaps table" of-type="SingleLine.Text" usage="output" required="false" />
     <!--
       Property node's of-type attribute can be of-type-group attribute.
       Example:
@@ -33,8 +40,8 @@
     <resources>
       <code path="index.ts" order="1"/>
       <!-- UNCOMMENT TO ADD MORE RESOURCES
-      <css path="css/TemplateCreationPCFType3.css" order="1" />
-      <resx path="strings/TemplateCreationPCFType3.1033.resx" version="1.0.0" />
+      <css path="css/TemplateCreationPCFType3V1.css" order="1" />
+      <resx path="strings/TemplateCreationPCFType3V1.1033.resx" version="1.0.0" />
       -->
     </resources>
     <!-- UNCOMMENT TO ENABLE THE SPECIFIED API

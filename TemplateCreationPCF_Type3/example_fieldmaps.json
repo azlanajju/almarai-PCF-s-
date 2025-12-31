@@ -1,0 +1,57 @@
+[
+  {
+    "sectionfieldmapid": "map-001",
+    "sectionid": "section-product-details-hourly",
+    "fieldid": "field-product-name",
+    "sortorder": 1
+  },
+  {
+    "sectionfieldmapid": "map-002",
+    "sectionid": "section-product-details-hourly",
+    "fieldid": "field-product-temperature",
+    "sortorder": 2
+  },
+  {
+    "sectionfieldmapid": "map-003",
+    "sectionid": "section-packing-details-hourly",
+    "fieldid": "field-sale-date-english",
+    "sortorder": 1
+  },
+  {
+    "sectionfieldmapid": "map-004",
+    "sectionid": "section-packing-details-hourly",
+    "fieldid": "field-sale-date-arabic",
+    "sortorder": 2
+  },
+  {
+    "sectionfieldmapid": "map-005",
+    "sectionid": "section-product-details-4hours",
+    "fieldid": "field-product-name-4h",
+    "sortorder": 1
+  },
+  {
+    "sectionfieldmapid": "map-006",
+    "sectionid": "section-quality-checks-4hours",
+    "fieldid": "field-ph-level",
+    "sortorder": 1
+  },
+  {
+    "sectionfieldmapid": "map-007",
+    "sectionid": "section-quality-checks-4hours",
+    "fieldid": "field-moisture-content",
+    "sortorder": 2
+  },
+  {
+    "sectionfieldmapid": "map-008",
+    "sectionid": "section-quality-checks-4hours",
+    "fieldid": "field-status",
+    "sortorder": 3
+  },
+  {
+    "sectionfieldmapid": "map-009",
+    "sectionid": "section-product-details-hourly",
+    "fieldid": "field-approved",
+    "sortorder": 3
+  }
+]
+

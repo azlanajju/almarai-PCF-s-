@@ -2505,9 +2505,23 @@ export class LogSheetFormPCFType3V2 implements ComponentFramework.StandardContro
         let items: string[] = [];
         
         if (masterData) {
-            const categoryKey = Object.keys(masterData).find(
-                key => key.toLowerCase() === field.fieldLabel.toLowerCase()
-            );
+            // First try to match by options field (which contains the master category name like "person", "departments")
+            // This is the new way: fieldtype="master", options="person"
+            let categoryKey: string | undefined;
+            
+            if (field.options) {
+                categoryKey = Object.keys(masterData).find(
+                    key => key.toLowerCase() === String(field.options).toLowerCase()
+                );
+            }
+            
+            // Fall back to matching by fieldLabel (for backward compatibility)
+            if (!categoryKey) {
+                categoryKey = Object.keys(masterData).find(
+                    key => key.toLowerCase() === field.fieldLabel.toLowerCase()
+                );
+            }
+            
             if (categoryKey && masterData[categoryKey] && masterData[categoryKey].Items) {
                 const masterItems = masterData[categoryKey].Items;
                 // Filter to only string items (not attachment objects)

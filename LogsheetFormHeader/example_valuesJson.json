@@ -1,0 +1,15 @@
+{
+  "customerName": "Almarai Company",
+  "orderDate": "2024-01-15",
+  "department": "Engineering",
+  "status": "Approved",
+  "isActive": true,
+  "location": "Riyadh",
+  "referenceNumber": "REF-2024-001",
+  "priority": "High",
+  "requiresApproval": false,
+  "completionDate": "2024-12-31",
+  "assignedTo": "Muhammad Ajlan",
+  "notes": "Important notes here"
+}
+

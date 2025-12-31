@@ -668,10 +668,13 @@ export class LogSheetFormPCFType1V10 implements ComponentFramework.StandardContr
     }
 
     // Get default value based on field type
-    private getDefaultValue(fieldType: string): string | number | null {
+    private getDefaultValue(fieldType: string): string | number | boolean | null {
         const type = fieldType.toLowerCase();
-        if (type === "number") {
+        if (type === "number" || type === "continuous") {
             return 0;
+        }
+        if (type === "yesno" || type === "checkbox") {
+            return false;
         }
         if (type === "attachment" || type === "file") {
             return null; // No default for attachments
@@ -1193,14 +1196,30 @@ export class LogSheetFormPCFType1V10 implements ComponentFramework.StandardContr
 
         switch (fieldTypeLower) {
             case "text":
+            case "textinput":
                 input = document.createElement("input");
                 (input as HTMLInputElement).type = "text";
                 (input as HTMLInputElement).placeholder = field.placeholderText || "";
                 break;
 
+            case "multilinetext":
+            case "textarea":
+                input = document.createElement("textarea");
+                (input as HTMLTextAreaElement).rows = 4;
+                (input as HTMLTextAreaElement).placeholder = field.placeholderText || "";
+                break;
+
             case "number":
                 input = document.createElement("input");
                 (input as HTMLInputElement).type = "number";
+                if (field.minValue) (input as HTMLInputElement).min = field.minValue;
+                if (field.maxValue) (input as HTMLInputElement).max = field.maxValue;
+                break;
+
+            case "continuous":
+                input = document.createElement("input");
+                (input as HTMLInputElement).type = "number";
+                (input as HTMLInputElement).step = "any";
                 if (field.minValue) (input as HTMLInputElement).min = field.minValue;
                 if (field.maxValue) (input as HTMLInputElement).max = field.maxValue;
                 break;
@@ -1215,6 +1234,7 @@ export class LogSheetFormPCFType1V10 implements ComponentFramework.StandardContr
                 (input as HTMLInputElement).type = "time";
                 break;
 
+            case "choice":
             case "dropdown": {
                 input = document.createElement("select");
                 const options = field.options?.split(",") || [];
@@ -1237,6 +1257,12 @@ export class LogSheetFormPCFType1V10 implements ComponentFramework.StandardContr
                 noOption.textContent = "No";
                 (input as HTMLSelectElement).appendChild(yesOption);
                 (input as HTMLSelectElement).appendChild(noOption);
+                break;
+            }
+
+            case "checkbox": {
+                input = document.createElement("input");
+                (input as HTMLInputElement).type = "checkbox";
                 break;
             }
 
@@ -1327,8 +1353,12 @@ export class LogSheetFormPCFType1V10 implements ComponentFramework.StandardContr
         // Make input read-only in view mode
         const isReadOnlyField = this.isViewMode;
         if (isReadOnlyField) {
-            (input as HTMLInputElement).readOnly = true;
-            (input as HTMLSelectElement).disabled = true;
+            if (fieldTypeLower === "checkbox") {
+                (input as HTMLInputElement).disabled = true;
+            } else {
+                (input as HTMLInputElement).readOnly = true;
+                (input as HTMLSelectElement).disabled = true;
+            }
         }
         
         // Check if field has a value
@@ -1367,7 +1397,9 @@ export class LogSheetFormPCFType1V10 implements ComponentFramework.StandardContr
         }
 
         // Set value
-        if (fieldTypeLower === "date" && fieldValue.value) {
+        if (fieldTypeLower === "checkbox") {
+            (input as HTMLInputElement).checked = fieldValue.value === true || fieldValue.value === "true" || fieldValue.value === "Yes";
+        } else if (fieldTypeLower === "date" && fieldValue.value) {
             const dateValue = typeof fieldValue.value === "string" ? fieldValue.value : String(fieldValue.value);
             (input as HTMLInputElement).value = dateValue.split("T")[0];
         } else if (fieldTypeLower === "time" && fieldValue.value) {
@@ -1380,31 +1412,50 @@ export class LogSheetFormPCFType1V10 implements ComponentFramework.StandardContr
                 // If it's already in HH:MM format, use it directly
                 (input as HTMLInputElement).value = timeValue.substring(0, 5);
             }
+        } else if (fieldTypeLower === "number" || fieldTypeLower === "continuous") {
+            (input as HTMLInputElement).value = fieldValue.value !== null && fieldValue.value !== undefined ? String(fieldValue.value) : "";
         } else {
             input.value = fieldValue.value ? String(fieldValue.value) : "";
         }
 
         // Update on change (only in edit mode)
         if (!isReadOnlyField) {
-            input.oninput = () => {
-                const fieldTypeLower = field.fieldType.toLowerCase();
-                if (fieldTypeLower === "date") {
-                    fieldValue.value = (input as HTMLInputElement).value ? new Date((input as HTMLInputElement).value).toISOString() : "";
-                } else if (fieldTypeLower === "time") {
-                    // Store time value in HH:MM format
-                    fieldValue.value = (input as HTMLInputElement).value || "";
-                } else {
-                    fieldValue.value = input.value;
-                }
-                
-                // Update border color based on whether field has value
-                const hasValueNow = this.fieldHasValue(field, fieldValue);
-                const borderColorNow = (field.isRequired && this.showRequiredBorders && !hasValueNow) ? "#ff4444" : "#e5e5e7";
-                (input as HTMLElement).style.borderColor = borderColorNow;
-                
-                record.isDirty = true;
-                this.updateOutput();
-            };
+            if (fieldTypeLower === "checkbox") {
+                (input as HTMLInputElement).onchange = () => {
+                    fieldValue.value = (input as HTMLInputElement).checked;
+                    
+                    // Update border color based on whether field has value
+                    const hasValueNow = this.fieldHasValue(field, fieldValue);
+                    const borderColorNow = (field.isRequired && this.showRequiredBorders && !hasValueNow) ? "#ff4444" : "#e5e5e7";
+                    (input as HTMLElement).style.borderColor = borderColorNow;
+                    
+                    record.isDirty = true;
+                    this.updateOutput();
+                };
+            } else {
+                input.oninput = () => {
+                    const fieldTypeLower = field.fieldType.toLowerCase();
+                    if (fieldTypeLower === "date") {
+                        fieldValue.value = (input as HTMLInputElement).value ? new Date((input as HTMLInputElement).value).toISOString() : "";
+                    } else if (fieldTypeLower === "time") {
+                        // Store time value in HH:MM format
+                        fieldValue.value = (input as HTMLInputElement).value || "";
+                    } else if (fieldTypeLower === "number" || fieldTypeLower === "continuous") {
+                        const numValue = (input as HTMLInputElement).value;
+                        fieldValue.value = numValue === "" ? null : Number(numValue);
+                    } else {
+                        fieldValue.value = input.value;
+                    }
+                    
+                    // Update border color based on whether field has value
+                    const hasValueNow = this.fieldHasValue(field, fieldValue);
+                    const borderColorNow = (field.isRequired && this.showRequiredBorders && !hasValueNow) ? "#ff4444" : "#e5e5e7";
+                    (input as HTMLElement).style.borderColor = borderColorNow;
+                    
+                    record.isDirty = true;
+                    this.updateOutput();
+                };
+            }
         }
 
         fieldDiv.appendChild(label);

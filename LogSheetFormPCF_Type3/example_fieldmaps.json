@@ -96,6 +96,34 @@
     "minvalue": null,
     "maxvalue": null,
     "isrequired": false
+  },
+  {
+    "sectionfieldmapid": "map-008",
+    "sectionid": "section-product-details-hourly",
+    "fieldid": "field-product-category",
+    "sortorder": 3,
+    "fieldlabel": "Product Category",
+    "fieldtype": "master",
+    "options": "Product Category",
+    "placeholders": "Select product category",
+    "unit": null,
+    "minvalue": null,
+    "maxvalue": null,
+    "isrequired": false
+  },
+  {
+    "sectionfieldmapid": "map-009",
+    "sectionid": "section-packing-details-hourly",
+    "fieldid": "field-product-name-select",
+    "sortorder": 3,
+    "fieldlabel": "Product Name",
+    "fieldtype": "master",
+    "options": "Product Name",
+    "placeholders": "Select product name",
+    "unit": null,
+    "minvalue": null,
+    "maxvalue": null,
+    "isrequired": false
   }
 ]
 
