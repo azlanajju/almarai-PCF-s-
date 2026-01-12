@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<manifest>
+  <control namespace="LogSheet" constructor="LogSheetFormPCFType4V1" version="0.0.1" display-name-key="LogSheetFormPCFType4V1" description-key="LogSheetFormPCFType4V1 - Dynamic form with pages, sections, and fields" control-type="standard" >
+    <external-service-usage enabled="false">
+    </external-service-usage>
+    
+    <!-- Input Properties -->
+    <!-- JSON inputs for templates, pages, sections, and fieldMaps tables -->
+    <property name="templatesJson" display-name-key="TemplatesJson_Display" description-key="TemplatesJson_Desc" of-type="SingleLine.Text" usage="input" required="false" />
+    <property name="pagesJson" display-name-key="PagesJson_Display" description-key="PagesJson_Desc" of-type="SingleLine.Text" usage="input" required="false" />
+    <property name="sectionsJson" display-name-key="SectionsJson_Display" description-key="SectionsJson_Desc" of-type="SingleLine.Text" usage="input" required="false" />
+    <property name="fieldMapsJson" display-name-key="FieldMapsJson_Display" description-key="FieldMapsJson_Desc" of-type="SingleLine.Text" usage="input" required="false" />
+    
+    <!-- Form Mode and Values -->
+    <property name="displayMode" display-name-key="DisplayMode_Display" description-key="DisplayMode_Desc" of-type="SingleLine.Text" usage="input" required="false" />
+    <property name="valuesJson" display-name-key="ValuesJson_Display" description-key="ValuesJson_Desc" of-type="SingleLine.Text" usage="input" required="false" />
+    <property name="masterItems" display-name-key="MasterItems_Display" description-key="MasterItems_Desc" of-type="SingleLine.Text" usage="input" required="false" />
+    
+    <!-- Theme Customization Properties -->
+    <property name="primaryButtonColor" display-name-key="PrimaryButtonColor_Display" description-key="PrimaryButtonColor_Desc" of-type="SingleLine.Text" usage="input" required="false" />
+    <property name="sectionBackgroundColor" display-name-key="SectionBackgroundColor_Display" description-key="SectionBackgroundColor_Desc" of-type="SingleLine.Text" usage="input" required="false" />
+    <property name="showRequiredBorders" display-name-key="ShowRequiredBorders_Display" description-key="ShowRequiredBorders_Desc" of-type="TwoOptions" usage="input" required="false" />
+    
+    <!-- Output Properties -->
+    <property name="outputData" display-name-key="OutputData_Display" description-key="OutputData_Desc" of-type="SingleLine.Text" usage="output" required="false" />
+    <property name="recordCount" display-name-key="RecordCount_Display" description-key="RecordCount_Desc" of-type="Whole.None" usage="output" required="false" />
+    <property name="isDirty" display-name-key="IsDirty_Display" description-key="IsDirty_Desc" of-type="TwoOptions" usage="output" required="false" />
+    <property name="allRequiredFieldsFilled" display-name-key="AllRequiredFieldsFilled_Display" description-key="AllRequiredFieldsFilled_Desc" of-type="TwoOptions" usage="output" required="false" />
+    
+    <resources>
+      <code path="index.ts" order="1"/>
+    </resources>
+  </control>
+</manifest>

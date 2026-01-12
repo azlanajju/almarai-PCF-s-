@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <manifest>
-  <control namespace="nov" constructor="TemplateCreationPCFType1V1" version="0.0.1" display-name-key="TemplateCreationPCFType1V1" description-key="TemplateCreationPCFType1V1 description" control-type="standard" >
+  <control namespace="nov" constructor="TemplateCreationPCFType1V2" version="0.0.1" display-name-key="TemplateCreationPCFType1V2" description-key="TemplateCreationPCFType1V2 description" control-type="standard" >
     <external-service-usage enabled="false">
     </external-service-usage>
     <!-- Input properties for edit mode -->
@@ -8,15 +8,14 @@
     <property name="sectionsJson" display-name-key="SectionsJson_Display" description-key="Input JSON for sections (for edit mode)" of-type="SingleLine.Text" usage="input" required="false" />
     <property name="fieldmapsJson" display-name-key="FieldmapsJson_Display" description-key="Input JSON for fieldmaps (for edit mode)" of-type="SingleLine.Text" usage="input" required="false" />
     <property name="masterItemsJson" display-name-key="MasterItemsJson_Display" description-key="Comma-separated master items (e.g., person,departments,locations)" of-type="SingleLine.Text" usage="input" required="false" />
-    <!-- Color customization properties -->
-    <property name="primaryColor" display-name-key="PrimaryColor_Display" description-key="Primary color for buttons and active tabs (hex color, e.g., #0078d4)" of-type="SingleLine.Text" usage="input" required="false" />
-    <property name="sectionHeaderGradientStart" display-name-key="SectionHeaderGradientStart_Display" description-key="Section header gradient start color (hex color, e.g., #667eea)" of-type="SingleLine.Text" usage="input" required="false" />
-    <property name="sectionHeaderGradientEnd" display-name-key="SectionHeaderGradientEnd_Display" description-key="Section header gradient end color (hex color, e.g., #764ba2)" of-type="SingleLine.Text" usage="input" required="false" />
-    <property name="dangerColor" display-name-key="DangerColor_Display" description-key="Danger color for delete buttons and error states (hex color, e.g., #dc3545)" of-type="SingleLine.Text" usage="input" required="false" />
+    <property name="headerFieldsJson" display-name-key="HeaderFieldsJson_Display" description-key="Input JSON for header fields (for edit mode)" of-type="SingleLine.Text" usage="input" required="false" />
+    <property name="footerFieldsJson" display-name-key="FooterFieldsJson_Display" description-key="Input JSON for footer fields (for edit mode)" of-type="SingleLine.Text" usage="input" required="false" />
     <!-- Output properties for template data -->
     <property name="templatesOutput" display-name-key="Templates_Output" description-key="Output JSON for templates table" of-type="SingleLine.Text" usage="output" required="false" />
     <property name="sectionsOutput" display-name-key="Sections_Output" description-key="Output JSON for sections table" of-type="SingleLine.Text" usage="output" required="false" />
     <property name="fieldmapsOutput" display-name-key="Fieldmaps_Output" description-key="Output JSON for fieldmaps table" of-type="SingleLine.Text" usage="output" required="false" />
+    <property name="headerFieldsOutput" display-name-key="HeaderFields_Output" description-key="Output JSON for header fields" of-type="SingleLine.Text" usage="output" required="false" />
+    <property name="footerFieldsOutput" display-name-key="FooterFields_Output" description-key="Output JSON for footer fields" of-type="SingleLine.Text" usage="output" required="false" />
     <resources>
       <code path="index.ts" order="1"/>
     </resources>

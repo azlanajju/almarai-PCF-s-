@@ -1,0 +1,43 @@
+{
+  "People": {
+    "Items": [
+      "Muhammad Ajlan",
+      "VijayChethan",
+      "Shravyashree",
+      "John Doe",
+      "Jane Smith"
+    ]
+  },
+  "Departments": {
+    "Items": [
+      "Engineering",
+      "Finance",
+      "HR",
+      "Operations",
+      "Sales",
+      "Marketing",
+      "IT"
+    ]
+  },
+  "Locations": {
+    "Items": [
+      "New York",
+      "London",
+      "Tokyo",
+      "Sydney",
+      "Paris",
+      "Dubai",
+      "Riyadh"
+    ]
+  },
+  "Status": {
+    "Items": [
+      "Active",
+      "Inactive",
+      "Pending",
+      "Approved",
+      "Rejected"
+    ]
+  }
+}
+

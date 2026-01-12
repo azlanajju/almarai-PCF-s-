@@ -1,0 +1,69 @@
+[
+  {
+    "fieldid": "field-001",
+    "sectionid": "section-001",
+    "fieldlabel": "Full Name",
+    "fieldtype": "text",
+    "hinttexts": "Enter your full name",
+    "isrequired": true,
+    "sortorder": 1
+  },
+  {
+    "fieldid": "field-002",
+    "sectionid": "section-001",
+    "fieldlabel": "Employee ID",
+    "fieldtype": "text",
+    "hinttexts": "Enter your employee ID",
+    "isrequired": true,
+    "sortorder": 2
+  },
+  {
+    "fieldid": "field-003",
+    "sectionid": "section-001",
+    "fieldlabel": "Email Address",
+    "fieldtype": "text",
+    "hinttexts": "Enter your email address",
+    "isrequired": true,
+    "sortorder": 3
+  },
+  {
+    "fieldid": "field-008",
+    "sectionid": "section-004",
+    "fieldlabel": "Job Title",
+    "fieldtype": "text",
+    "hinttexts": "Enter your job title",
+    "isrequired": true,
+    "sortorder": 1
+  },
+  {
+    "fieldid": "field-010",
+    "sectionid": "section-005",
+    "fieldlabel": "How would you rate your overall work environment?",
+    "fieldtype": "selections",
+    "options": "Excellent,Good,Fair,Poor,Very Poor",
+    "hinttexts": "Please select your rating by clicking on a tile",
+    "isrequired": true,
+    "sortorder": 1
+  },
+  {
+    "fieldid": "field-013",
+    "sectionid": "section-006",
+    "fieldlabel": "How satisfied are you with your work-life balance?",
+    "fieldtype": "selections",
+    "options": "Very Satisfied,Satisfied,Neutral,Dissatisfied,Very Dissatisfied",
+    "hinttexts": "Select your satisfaction level by clicking on a tile",
+    "isrequired": true,
+    "sortorder": 1
+  },
+  {
+    "fieldid": "field-019",
+    "sectionid": "section-009",
+    "fieldlabel": "Overall Job Satisfaction",
+    "fieldtype": "selections",
+    "options": "Very Satisfied,Satisfied,Neutral,Dissatisfied,Very Dissatisfied",
+    "hinttexts": "Click on a tile to select your overall job satisfaction",
+    "isrequired": true,
+    "sortorder": 1
+  }
+]
+

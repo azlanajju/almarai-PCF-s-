@@ -1,0 +1,35 @@
+{
+  "keyFindings": {
+    "type": "Text",
+    "data": ""
+  },
+  "correctivePreventiveActions": {
+    "type": "Text",
+    "data": ""
+  },
+  "effectiveness": {
+    "type": "Dropdown",
+    "data": ["Effective", "Partially Effective", "Not Effective", "Pending Review"]
+  },
+  "evidence": {
+    "type": "Text",
+    "data": ""
+  },
+  "reviewDate": {
+    "type": "Date",
+    "data": null
+  },
+  "reviewerName": {
+    "type": "Text",
+    "data": ""
+  },
+  "isCompleted": {
+    "type": "Boolean",
+    "data": false
+  },
+  "status": {
+    "type": "Dropdown",
+    "data": ["Open", "In Progress", "Closed", "On Hold"]
+  }
+}
+

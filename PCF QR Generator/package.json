@@ -13,8 +13,13 @@
     "refreshTypes": "pcf-scripts refreshTypes"
   },
   "dependencies": {
-    "@types/qrcode": "^1.5.6",
-    "qrcode": "^1.5.4"
+    "@types/react": "^17.0.0",
+    "@types/react-dom": "^17.0.0",
+    "@uifabric/react-hooks": "^7.15.0",
+    "office-ui-fabric-react": "^7.67.0",
+    "qrcanvas-react": "^2.0.1",
+    "react": "^17.0.2",
+    "react-dom": "^17.0.2"
   },
   "devDependencies": {
     "@eslint/js": "^9.25.1",

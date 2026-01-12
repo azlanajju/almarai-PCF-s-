@@ -1,0 +1,82 @@
+[
+  {
+    "sectionid": "section-001",
+    "sectionname": "Personal Information",
+    "templateid": "template-001",
+    "pageid": "page-001",
+    "parentsectionid": null,
+    "sortorder": 1
+  },
+  {
+    "sectionid": "section-002",
+    "sectionname": "Department & Role",
+    "templateid": "template-001",
+    "pageid": "page-001",
+    "parentsectionid": null,
+    "sortorder": 2
+  },
+  {
+    "sectionid": "section-003",
+    "sectionname": "Work Location",
+    "templateid": "template-001",
+    "pageid": "page-001",
+    "parentsectionid": "section-002",
+    "sortorder": 1
+  },
+  {
+    "sectionid": "section-004",
+    "sectionname": "Job Role Details",
+    "templateid": "template-001",
+    "pageid": "page-001",
+    "parentsectionid": "section-002",
+    "sortorder": 2
+  },
+  {
+    "sectionid": "section-005",
+    "sectionname": "Work Environment",
+    "templateid": "template-001",
+    "pageid": "page-002",
+    "parentsectionid": null,
+    "sortorder": 1
+  },
+  {
+    "sectionid": "section-006",
+    "sectionname": "Work-Life Balance",
+    "templateid": "template-001",
+    "pageid": "page-002",
+    "parentsectionid": null,
+    "sortorder": 2
+  },
+  {
+    "sectionid": "section-007",
+    "sectionname": "Team Collaboration",
+    "templateid": "template-001",
+    "pageid": "page-002",
+    "parentsectionid": null,
+    "sortorder": 3
+  },
+  {
+    "sectionid": "section-008",
+    "sectionname": "Management Support",
+    "templateid": "template-001",
+    "pageid": "page-002",
+    "parentsectionid": "section-007",
+    "sortorder": 1
+  },
+  {
+    "sectionid": "section-009",
+    "sectionname": "Overall Satisfaction",
+    "templateid": "template-001",
+    "pageid": "page-003",
+    "parentsectionid": null,
+    "sortorder": 1
+  },
+  {
+    "sectionid": "section-010",
+    "sectionname": "Additional Comments",
+    "templateid": "template-001",
+    "pageid": "page-003",
+    "parentsectionid": null,
+    "sortorder": 2
+  }
+]

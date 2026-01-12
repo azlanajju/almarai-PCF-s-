@@ -1,0 +1,23 @@
+[
+  {
+    "sectionid": "category-001",
+    "sectionname": "Maintenance Checklist",
+    "templateid": "template-002",
+    "parentsectionid": null,
+    "sortorder": 1
+  },
+  {
+    "sectionid": "category-002",
+    "sectionname": "EMPLOYEE DETAILS:",
+    "templateid": "template-002",
+    "parentsectionid": null,
+    "sortorder": 2
+  },
+  {
+    "sectionid": "category-003",
+    "sectionname": "Parameters Check Point",
+    "templateid": "template-002",
+    "parentsectionid": null,
+    "sortorder": 3
+  }
+]

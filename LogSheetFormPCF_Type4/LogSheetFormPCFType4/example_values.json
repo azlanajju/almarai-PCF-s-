@@ -1,0 +1,159 @@
+{
+  "entryid": "entry-001",
+  "templatename": "Employee Satisfaction Questionnaire",
+  "submittedat": "2024-01-15T14:30:00Z",
+  "submittedby": "John Doe",
+  "remarks": "Completed employee satisfaction questionnaire",
+  "values": [
+    {
+      "sectionname": "Personal Information",
+      "fieldlabel": "Full Name",
+      "value": "John Doe"
+    },
+    {
+      "sectionname": "Personal Information",
+      "fieldlabel": "Employee ID",
+      "value": "EMP-12345"
+    },
+    {
+      "sectionname": "Personal Information",
+      "fieldlabel": "Email Address",
+      "value": "john.doe@company.com"
+    },
+    {
+      "sectionname": "Personal Information",
+      "fieldlabel": "Date of Survey",
+      "value": "2024-01-15"
+    },
+    {
+      "sectionname": "Personal Information",
+      "fieldlabel": "Full Name - Note",
+      "value": "Verified with HR department on 2024-01-10"
+    },
+    {
+      "sectionname": "Personal Information",
+      "fieldlabel": "Full Name - Attachment",
+      "value": "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+    },
+    {
+      "sectionname": "Department & Role",
+      "fieldlabel": "Department",
+      "value": "Information Technology"
+    },
+    {
+      "sectionname": "Work Location",
+      "fieldlabel": "Work Location",
+      "value": "Head Office"
+    },
+    {
+      "sectionname": "Work Location",
+      "fieldlabel": "Office Location Notes",
+      "value": "Working from the main headquarters building, 5th floor"
+    },
+    {
+      "sectionname": "Job Role Details",
+      "fieldlabel": "Job Title",
+      "value": "Senior Software Developer"
+    },
+    {
+      "sectionname": "Job Role Details",
+      "fieldlabel": "Years of Service",
+      "value": 5
+    },
+    {
+      "sectionname": "Work Environment",
+      "fieldlabel": "How would you rate your overall work environment?",
+      "value": "Good"
+    },
+    {
+      "sectionname": "Work Environment",
+      "fieldlabel": "Is your workspace comfortable?",
+      "value": "Yes"
+    },
+    {
+      "sectionname": "Work Environment",
+      "fieldlabel": "Work Environment Comments",
+      "value": "The office space is well-maintained and provides a good working atmosphere. The facilities are modern and clean."
+    },
+    {
+      "sectionname": "Work Environment",
+      "fieldlabel": "How would you rate your overall work environment? - Note",
+      "value": "Based on recent office renovations completed in Q4 2023"
+    },
+    {
+      "sectionname": "Work Environment",
+      "fieldlabel": "How would you rate your overall work environment? - Attachment",
+      "value": "b2c3d4e5-f6a7-8901-bcde-f23456789012"
+    },
+    {
+      "sectionname": "Work-Life Balance",
+      "fieldlabel": "How satisfied are you with your work-life balance?",
+      "value": "Satisfied"
+    },
+    {
+      "sectionname": "Work-Life Balance",
+      "fieldlabel": "Do you feel you have enough time for personal activities?",
+      "value": "Yes"
+    },
+    {
+      "sectionname": "Work-Life Balance",
+      "fieldlabel": "Average Working Hours Per Week",
+      "value": 40
+    },
+    {
+      "sectionname": "Team Collaboration",
+      "fieldlabel": "How would you rate team collaboration?",
+      "value": "Excellent"
+    },
+    {
+      "sectionname": "Management Support",
+      "fieldlabel": "Do you receive adequate support from management?",
+      "value": "Yes"
+    },
+    {
+      "sectionname": "Management Support",
+      "fieldlabel": "Management Support Details",
+      "value": "Management is very supportive and provides regular feedback. They are approachable and willing to help when needed."
+    },
+    {
+      "sectionname": "Management Support",
+      "fieldlabel": "Do you receive adequate support from management? - Note",
+      "value": "Monthly one-on-one meetings with direct manager are very helpful"
+    },
+    {
+      "sectionname": "Management Support",
+      "fieldlabel": "Do you receive adequate support from management? - Attachment",
+      "value": "c3d4e5f6-a7b8-9012-cdef-345678901234"
+    },
+    {
+      "sectionname": "Overall Satisfaction",
+      "fieldlabel": "Overall Job Satisfaction",
+      "value": "Satisfied"
+    },
+    {
+      "sectionname": "Overall Satisfaction",
+      "fieldlabel": "Would you recommend this company as a great place to work?",
+      "value": "Yes"
+    },
+    {
+      "sectionname": "Additional Comments",
+      "fieldlabel": "Additional Comments or Suggestions",
+      "value": "Overall, I am happy with my role and the company. I appreciate the opportunities for professional growth and the supportive team environment."
+    },
+    {
+      "sectionname": "Additional Comments",
+      "fieldlabel": "Any specific areas you would like to see improved?",
+      "value": "It would be beneficial to have more flexible working hours and additional training opportunities in emerging technologies."
+    },
+    {
+      "sectionname": "Additional Comments",
+      "fieldlabel": "Additional Comments or Suggestions - Note",
+      "value": "Submitted after discussion with team members"
+    },
+    {
+      "sectionname": "Additional Comments",
+      "fieldlabel": "Additional Comments or Suggestions - Attachment",
+      "value": "d4e5f6a7-b8c9-0123-defa-456789012345"
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "Attachments": {
+    "Items": [
+      {
+        "key": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+        "link": "https://example.com/files/employee-id-verification.pdf"
+      },
+      {
+        "key": "b2c3d4e5-f6a7-8901-bcde-f23456789012",
+        "link": "https://example.com/files/work-environment-photos.zip"
+      },
+      {
+        "key": "c3d4e5f6-a7b8-9012-cdef-345678901234",
+        "link": "https://example.com/files/management-meeting-notes.docx"
+      },
+      {
+        "key": "d4e5f6a7-b8c9-0123-defa-456789012345",
+        "link": "https://example.com/files/team-feedback-summary.pdf"
+      }
+    ]
+  }
+}
+

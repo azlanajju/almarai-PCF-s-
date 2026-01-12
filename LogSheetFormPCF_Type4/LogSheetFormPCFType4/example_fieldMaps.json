@@ -1,0 +1,210 @@
+[
+  {
+    "fieldid": "field-001",
+    "sectionid": "section-001",
+    "fieldlabel": "Full Name",
+    "fieldtype": "text",
+    "hinttexts": "Enter your full name",
+    "isrequired": true,
+    "sortorder": 1
+  },
+  {
+    "fieldid": "field-002",
+    "sectionid": "section-001",
+    "fieldlabel": "Employee ID",
+    "fieldtype": "text",
+    "hinttexts": "Enter your employee ID",
+    "isrequired": true,
+    "sortorder": 2
+  },
+  {
+    "fieldid": "field-003",
+    "sectionid": "section-001",
+    "fieldlabel": "Email Address",
+    "fieldtype": "text",
+    "hinttexts": "Enter your email address",
+    "isrequired": true,
+    "sortorder": 3
+  },
+  {
+    "fieldid": "field-004",
+    "sectionid": "section-001",
+    "fieldlabel": "Date of Survey",
+    "fieldtype": "text",
+    "hinttexts": "Select the date you are completing this survey",
+    "isrequired": true,
+    "sortorder": 4
+  },
+  {
+    "fieldid": "field-005",
+    "sectionid": "section-002",
+    "fieldlabel": "Department",
+    "fieldtype": "selections",
+    "options": "Human Resources,Information Technology,Operations,Finance,Marketing,Sales,Customer Service,Other",
+    "hinttexts": "Select your department",
+    "isrequired": true,
+    "sortorder": 1
+  },
+  {
+    "fieldid": "field-006",
+    "sectionid": "section-003",
+    "fieldlabel": "Work Location",
+    "fieldtype": "selections",
+    "options": "Head Office,Branch Office A,Branch Office B,Remote,Hybrid",
+    "hinttexts": "Select your primary work location",
+    "isrequired": true,
+    "sortorder": 1
+  },
+  {
+    "fieldid": "field-007",
+    "sectionid": "section-003",
+    "fieldlabel": "Office Location Notes",
+    "fieldtype": "text",
+    "hinttexts": "Any additional details about your work location",
+    "isrequired": false,
+    "sortorder": 2
+  },
+  {
+    "fieldid": "field-008",
+    "sectionid": "section-004",
+    "fieldlabel": "Job Title",
+    "fieldtype": "text",
+    "hinttexts": "Enter your job title",
+    "isrequired": true,
+    "sortorder": 1
+  },
+  {
+    "fieldid": "field-009",
+    "sectionid": "section-004",
+    "fieldlabel": "Years of Service",
+    "fieldtype": "text",
+    "hinttexts": "How many years have you been with the company?",
+    "isrequired": false,
+    "sortorder": 2
+  },
+  {
+    "fieldid": "field-010",
+    "sectionid": "section-005",
+    "fieldlabel": "How would you rate your overall work environment?",
+    "fieldtype": "selections",
+    "options": "Excellent,Good,Fair,Poor,Very Poor",
+    "hinttexts": "Please select your rating by clicking on a tile",
+    "isrequired": true,
+    "sortorder": 1
+  },
+  {
+    "fieldid": "field-011",
+    "sectionid": "section-005",
+    "fieldlabel": "Is your workspace comfortable?",
+    "fieldtype": "selections",
+    "options": "Yes,No",
+    "hinttexts": "Do you find your workspace comfortable for daily work?",
+    "isrequired": true,
+    "sortorder": 2
+  },
+  {
+    "fieldid": "field-012",
+    "sectionid": "section-005",
+    "fieldlabel": "Work Environment Comments",
+    "fieldtype": "text",
+    "hinttexts": "Please share any comments about your work environment",
+    "isrequired": false,
+    "sortorder": 3
+  },
+  {
+    "fieldid": "field-013",
+    "sectionid": "section-006",
+    "fieldlabel": "How satisfied are you with your work-life balance?",
+    "fieldtype": "selections",
+    "options": "Very Satisfied,Satisfied,Neutral,Dissatisfied,Very Dissatisfied",
+    "hinttexts": "Select your satisfaction level by clicking on a tile",
+    "isrequired": true,
+    "sortorder": 1
+  },
+  {
+    "fieldid": "field-014",
+    "sectionid": "section-006",
+    "fieldlabel": "Do you feel you have enough time for personal activities?",
+    "fieldtype": "selections",
+    "options": "Yes,No",
+    "hinttexts": "Do you feel you have sufficient time for personal activities outside work?",
+    "isrequired": true,
+    "sortorder": 2
+  },
+  {
+    "fieldid": "field-015",
+    "sectionid": "section-006",
+    "fieldlabel": "Average Working Hours Per Week",
+    "fieldtype": "text",
+    "hinttexts": "Approximately how many hours do you work per week?",
+    "isrequired": false,
+    "sortorder": 3
+  },
+  {
+    "fieldid": "field-016",
+    "sectionid": "section-007",
+    "fieldlabel": "How would you rate team collaboration?",
+    "fieldtype": "selections",
+    "options": "Excellent,Good,Fair,Poor,Very Poor",
+    "hinttexts": "Rate the level of collaboration within your team",
+    "isrequired": true,
+    "sortorder": 1
+  },
+  {
+    "fieldid": "field-017",
+    "sectionid": "section-008",
+    "fieldlabel": "Do you receive adequate support from management?",
+    "fieldtype": "selections",
+    "options": "Yes,No",
+    "hinttexts": "Do you feel supported by your management team?",
+    "isrequired": true,
+    "sortorder": 1
+  },
+  {
+    "fieldid": "field-018",
+    "sectionid": "section-008",
+    "fieldlabel": "Management Support Details",
+    "fieldtype": "text",
+    "hinttexts": "Please provide details about management support",
+    "isrequired": false,
+    "sortorder": 2
+  },
+  {
+    "fieldid": "field-019",
+    "sectionid": "section-009",
+    "fieldlabel": "Overall Job Satisfaction",
+    "fieldtype": "selections",
+    "options": "Very Satisfied,Satisfied,Neutral,Dissatisfied,Very Dissatisfied",
+    "hinttexts": "Click on a tile to select your overall job satisfaction",
+    "isrequired": true,
+    "sortorder": 1
+  },
+  {
+    "fieldid": "field-020",
+    "sectionid": "section-009",
+    "fieldlabel": "Would you recommend this company as a great place to work?",
+    "fieldtype": "selections",
+    "options": "Yes,No",
+    "hinttexts": "Would you recommend this company to others?",
+    "isrequired": true,
+    "sortorder": 2
+  },
+  {
+    "fieldid": "field-021",
+    "sectionid": "section-010",
+    "fieldlabel": "Additional Comments or Suggestions",
+    "fieldtype": "text",
+    "hinttexts": "Please share any additional comments, suggestions, or feedback",
+    "isrequired": false,
+    "sortorder": 1
+  },
+  {
+    "fieldid": "field-022",
+    "sectionid": "section-010",
+    "fieldlabel": "Any specific areas you would like to see improved?",
+    "fieldtype": "text",
+    "hinttexts": "Please specify areas for improvement",
+    "isrequired": false,
+    "sortorder": 2
+  }
+]

@@ -1,0 +1,21 @@
+[
+  {
+    "pageid": "page-001",
+    "pagename": "Page 1: Personal Information",
+    "templateid": "template-001",
+    "sortorder": 1
+  },
+  {
+    "pageid": "page-002",
+    "pagename": "Page 2: Work Environment",
+    "templateid": "template-001",
+    "sortorder": 2
+  },
+  {
+    "pageid": "page-003",
+    "pagename": "Page 3: Feedback & Suggestions",
+    "templateid": "template-001",
+    "sortorder": 3
+  }
+]
+

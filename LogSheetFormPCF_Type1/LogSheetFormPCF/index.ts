@@ -38,7 +38,7 @@ interface FieldValue {
     fieldLabel: string;
     fieldType: string;
     fieldSortOrder: number;
-    value: string | number | null;
+    value: string | number | boolean | null;
     // For attachments: store full file data temporarily for new uploads
     _fileData?: {
         fileId: string;
@@ -82,7 +82,7 @@ interface FieldMap {
     sortorder: number;
 }
 
-export class LogSheetFormPCFType1V10 implements ComponentFramework.StandardControl<IInputs, IOutputs> {
+export class LogSheetFormPCFType1V11 implements ComponentFramework.StandardControl<IInputs, IOutputs> {
     private context: ComponentFramework.Context<IInputs>;
     private notifyOutputChanged: () => void;
     private container: HTMLDivElement;
@@ -97,22 +97,11 @@ export class LogSheetFormPCFType1V10 implements ComponentFramework.StandardContr
     private lastSectionsJson: string = "";
     private lastFieldmapsJson: string = "";
     private lastShowRequiredBorders: boolean | null = null;
+    private resizeHandler: (() => void) | null = null;
     
     // Theme colors (with defaults)
     private get primaryButtonColor(): string {
         return this.context.parameters.primaryButtonColor?.raw?.trim() || "#0078d4";
-    }
-    
-    private get dangerButtonColor(): string {
-        return this.context.parameters.dangerButtonColor?.raw?.trim() || "#d13438";
-    }
-    
-    private get underlineColor(): string {
-        return this.context.parameters.underlineColor?.raw?.trim() || "#0078d4";
-    }
-    
-    private get tabActiveColor(): string {
-        return this.context.parameters.tabActiveColor?.raw?.trim() || "#0078d4";
     }
     
     private get sectionBackgroundColor(): string {
@@ -681,7 +670,6 @@ export class LogSheetFormPCFType1V10 implements ComponentFramework.StandardContr
         }
         return null;
     }
-
     // Check if a field has a value
     private fieldHasValue(field: Field, fieldValue: FieldValue | undefined): boolean {
         if (!fieldValue) {
@@ -826,6 +814,93 @@ export class LogSheetFormPCFType1V10 implements ComponentFramework.StandardContr
 
         this.container.innerHTML = "";
 
+        // Add Inter font from local assets if not already loaded
+        if (!document.head.querySelector('style[data-inter-font]')) {
+            const fontStyle = document.createElement("style");
+            fontStyle.setAttribute("data-inter-font", "true");
+            
+            // Construct font paths - PCF assets are accessible via the component's asset folder
+            // Try to get the component's base URL, fallback to relative path
+            let fontBasePath = "./assets/Inter/static/";
+            try {
+                // In PCF, try to construct path from current script location
+                const scripts = document.getElementsByTagName('script');
+                if (scripts.length > 0) {
+                    const scriptSrc = scripts[scripts.length - 1].src;
+                    if (scriptSrc) {
+                        const baseUrl = scriptSrc.substring(0, scriptSrc.lastIndexOf('/'));
+                        fontBasePath = baseUrl + "/assets/Inter/static/";
+                    }
+                }
+            } catch (e) {
+                // Fallback to relative path
+                fontBasePath = "./assets/Inter/static/";
+            }
+            
+            fontStyle.textContent = `
+                @font-face {
+                    font-family: 'Inter';
+                    font-style: normal;
+                    font-weight: 400;
+                    font-display: swap;
+                    src: url('${fontBasePath}Inter_24pt-Regular.ttf') format('truetype');
+                }
+                @font-face {
+                    font-family: 'Inter';
+                    font-style: normal;
+                    font-weight: 500;
+                    font-display: swap;
+                    src: url('${fontBasePath}Inter_24pt-Medium.ttf') format('truetype');
+                }
+                @font-face {
+                    font-family: 'Inter';
+                    font-style: normal;
+                    font-weight: 600;
+                    font-display: swap;
+                    src: url('${fontBasePath}Inter_24pt-SemiBold.ttf') format('truetype');
+                }
+            `;
+            document.head.appendChild(fontStyle);
+        }
+
+        // Add section horizontal scrolling styles for mobile
+        if (!document.head.querySelector("style[data-section-scroll]")) {
+            const sectionScrollStyle = document.createElement("style");
+            sectionScrollStyle.setAttribute("data-section-scroll", "true");
+            sectionScrollStyle.textContent = `
+                @media (max-width: 768px) {
+                    .section-card-container {
+                        display: flex !important;
+                        flex-direction: column !important;
+                        overflow: visible !important;
+                    }
+                    .section-content-grid {
+                        overflow-x: auto !important;
+                        overflow-y: visible !important;
+                        -webkit-overflow-scrolling: touch !important;
+                        width: 100% !important;
+                        /* Change grid to allow horizontal overflow */
+                        grid-template-columns: repeat(auto-fill, minmax(280px, auto)) !important;
+                    }
+                    .section-content-grid::-webkit-scrollbar {
+                        height: 8px;
+                    }
+                    .section-content-grid::-webkit-scrollbar-track {
+                        background: #f1f1f1;
+                        border-radius: 4px;
+                    }
+                    .section-content-grid::-webkit-scrollbar-thumb {
+                        background: #888;
+                        border-radius: 4px;
+                    }
+                    .section-content-grid::-webkit-scrollbar-thumb:hover {
+                        background: #555;
+                    }
+                }
+            `;
+            document.head.appendChild(sectionScrollStyle);
+        }
+
         // Create main container with scrollable content
         const mainDiv = document.createElement("div");
         mainDiv.style.cssText = `
@@ -834,102 +909,172 @@ export class LogSheetFormPCFType1V10 implements ComponentFramework.StandardContr
             display: flex;
             flex-direction: column;
             overflow: hidden;
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
-            background: #f5f5f7;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
+            background: #F5F5F7;
         `;
 
-        // Control buttons section (fixed)
-        const controlsDiv = document.createElement("div");
-        controlsDiv.style.cssText = `
+        // Records container 
+        const recordsContainer = document.createElement("div");
+        recordsContainer.style.cssText = `
             flex-shrink: 0;
-            padding: 16px 24px;
-            border-bottom: 1px solid rgba(0, 0, 0, 0.08);
-            background: white;
-            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+            padding: 10px 20px;
+            background: #ffffff;
         `;
 
-        // Tabs for records
-        if (this.records.length > 1) {
-            const tabsDiv = this.createTabs();
-            controlsDiv.appendChild(tabsDiv);
-        }
+        // Main records card with rounded border
+        const recordsCard = document.createElement("div");
+        recordsCard.style.cssText = `
+            background: white;
+            border: 0.5px solid #E5E7EB;
+            border-radius: 12px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        `;
 
-        // Button container (only show in edit mode)
+        // Top section - Record tabs
+        const topSection = document.createElement("div");
+        topSection.style.cssText = `
+            padding: 10px 20px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        `;
+
+        // Always show tabs (even if only one record)
+        const tabsDiv = this.createTabs();
+        topSection.appendChild(tabsDiv);
+
+        recordsCard.appendChild(topSection);
+
+        // Bottom section - Action buttons (only show in edit mode)
         if (!this.isViewMode) {
-            const buttonContainer = document.createElement("div");
-            buttonContainer.style.cssText = "display: flex; gap: 12px; align-items: center; flex-wrap: wrap;";
-            
+            const bottomSection = document.createElement("div");
+            bottomSection.style.cssText = `
+                padding: 10px 20px;
+                display: flex;
+                align-items: center;
+                gap: 12px;
+                background-color: #FAFAFA;
+            `;
+
             // Add Record button
             const addButton = document.createElement("button");
-            addButton.textContent = "+ Add Record";
             addButton.style.cssText = `
+                display: flex;
+                align-items: center;
+                gap: 8px;
                 padding: 10px 20px;
-                background: ${this.primaryButtonColor};
+                background: #004687;
                 color: white;
                 border: none;
-                border-radius: 8px;
+                border-radius: 12px;
                 cursor: pointer;
                 font-size: 14px;
                 font-weight: 500;
                 transition: all 0.2s ease;
-                box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+                font-family: 'Inter', sans-serif;
             `;
+            
+            // Plus icon
+            const plusIcon = document.createElement("span");
+            plusIcon.textContent = "+";
+            plusIcon.style.cssText = `
+                font-size: 18px;
+                line-height: 1;
+                font-weight: 400;
+            `;
+            
+            const addText = document.createElement("span");
+            addText.textContent = "Add Record";
+            
+            addButton.appendChild(plusIcon);
+            addButton.appendChild(addText);
+            
             addButton.onmouseenter = () => {
-                addButton.style.transform = "translateY(-1px)";
-                addButton.style.boxShadow = "0 4px 8px rgba(0, 0, 0, 0.15)";
+                addButton.style.opacity = "0.9";
             };
             addButton.onmouseleave = () => {
-                addButton.style.transform = "translateY(0)";
-                addButton.style.boxShadow = "0 2px 4px rgba(0, 0, 0, 0.1)";
+                addButton.style.opacity = "1";
             };
             addButton.onclick = () => {
                 this.createNewRecord();
                 this.renderForm();
                 this.updateOutput();
             };
-            buttonContainer.appendChild(addButton);
+            bottomSection.appendChild(addButton);
 
-            // Delete current record button (if more than one)
-            if (this.records.length > 1) {
+            // Delete Record button (always show if there are records)
+            if (this.records.length > 0) {
                 const deleteButton = document.createElement("button");
-                deleteButton.textContent = "Delete Current Record";
                 deleteButton.style.cssText = `
+                    display: flex;
+                    align-items: center;
+                    gap: 8px;
                     padding: 10px 20px;
-                    background: ${this.dangerButtonColor};
-                    color: white;
-                    border: none;
-                    border-radius: 8px;
+                    background: white;
+                    color: #FF3B30;
+                    border: 1px solid #FF3B30;
+                    border-radius: 12px;
                     cursor: pointer;
                     font-size: 14px;
                     font-weight: 500;
                     transition: all 0.2s ease;
-                    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+                    font-family: 'Inter', sans-serif;
                 `;
+                
+                // Trash icon (SVG from bin.svg file)
+                const trashIcon = document.createElement("span");
+                trashIcon.innerHTML = `
+                    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M2 4H14" stroke="#FF3B30" stroke-width="1.33333" stroke-linecap="round" stroke-linejoin="round"/>
+                        <path d="M12.6666 4V13.3333C12.6666 14 11.9999 14.6667 11.3333 14.6667H4.66659C3.99992 14.6667 3.33325 14 3.33325 13.3333V4" stroke="#FF3B30" stroke-width="1.33333" stroke-linecap="round" stroke-linejoin="round"/>
+                        <path d="M5.33325 4.00001V2.66668C5.33325 2.00001 5.99992 1.33334 6.66659 1.33334H9.33325C9.99992 1.33334 10.6666 2.00001 10.6666 2.66668V4.00001" stroke="#FF3B30" stroke-width="1.33333" stroke-linecap="round" stroke-linejoin="round"/>
+                        <path d="M6.66675 7.33334V11.3333" stroke="#FF3B30" stroke-width="1.33333" stroke-linecap="round" stroke-linejoin="round"/>
+                        <path d="M9.33325 7.33334V11.3333" stroke="#FF3B30" stroke-width="1.33333" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                `;
+                trashIcon.style.cssText = `
+                    display: inline-flex;
+                    align-items: center;
+                    justify-content: center;
+                    width: 16px;
+                    height: 16px;
+                `;
+                
+                const deleteText = document.createElement("span");
+                deleteText.textContent = "Delete Record";
+                
+                deleteButton.appendChild(trashIcon);
+                deleteButton.appendChild(deleteText);
+                
                 deleteButton.onmouseenter = () => {
-                    deleteButton.style.transform = "translateY(-1px)";
-                    deleteButton.style.boxShadow = "0 4px 8px rgba(0, 0, 0, 0.15)";
+                    deleteButton.style.background = "#FFF5F5";
                 };
                 deleteButton.onmouseleave = () => {
-                    deleteButton.style.transform = "translateY(0)";
-                    deleteButton.style.boxShadow = "0 2px 4px rgba(0, 0, 0, 0.1)";
+                    deleteButton.style.background = "white";
                 };
                 deleteButton.onclick = () => {
-                    if (confirm("Are you sure you want to delete this record?")) {
+                    this.showDeleteConfirmationModal(() => {
                         this.records.splice(this.currentRecordIndex, 1);
                         if (this.currentRecordIndex >= this.records.length) {
                             this.currentRecordIndex = this.records.length - 1;
                         }
+                        if (this.records.length === 0) {
+                            this.createNewRecord();
+                        }
                         this.renderForm();
                         this.updateOutput();
-                    }
+                    });
                 };
-                buttonContainer.appendChild(deleteButton);
+                bottomSection.appendChild(deleteButton);
             }
             
-            controlsDiv.appendChild(buttonContainer);
+            recordsCard.appendChild(bottomSection);
         }
 
-        mainDiv.appendChild(controlsDiv);
+        recordsContainer.appendChild(recordsCard);
+        mainDiv.appendChild(recordsContainer);
 
         // Scrollable form content area
         const formDiv = document.createElement("div");
@@ -939,13 +1084,21 @@ export class LogSheetFormPCFType1V10 implements ComponentFramework.StandardContr
             overflow-y: auto;
             overflow-x: hidden;
             padding: 24px;
-            background: #f5f5f7;
+            background: white;
             position: relative;
         `;
         this.renderRecordForm(formDiv, this.records[this.currentRecordIndex]);
         mainDiv.appendChild(formDiv);
 
         this.container.appendChild(mainDiv);
+        
+        // Add resize listener to re-check overflow on window resize
+        if (!this.resizeHandler) {
+            this.resizeHandler = () => {
+                this.enableSectionHorizontalScroll();
+            };
+            window.addEventListener('resize', this.resizeHandler);
+        }
     }
 
     // Create tabs
@@ -954,8 +1107,7 @@ export class LogSheetFormPCFType1V10 implements ComponentFramework.StandardContr
         tabsDiv.style.cssText = `
             display: flex;
             gap: 8px;
-            margin-bottom: 16px;
-            padding-bottom: 0;
+            align-items: center;
             overflow-x: auto;
             overflow-y: hidden;
             scrollbar-width: thin;
@@ -985,33 +1137,34 @@ export class LogSheetFormPCFType1V10 implements ComponentFramework.StandardContr
             document.head.appendChild(style);
         }
 
-        this.records.forEach((record, index) => {
+        // Always show at least one tab, or show all if multiple records
+        const recordsToShow = this.records.length > 0 ? this.records : [];
+        recordsToShow.forEach((record, index) => {
             const tab = document.createElement("button");
             tab.textContent = `Record ${index + 1}`;
             const isActive = index === this.currentRecordIndex;
             tab.style.cssText = `
                 padding: 10px 20px;
-                background: ${isActive ? this.tabActiveColor : "#f3f2f1"};
-                color: ${isActive ? "white" : "#323130"};
+                background: ${isActive ? "#004687" : "#E5E7EB"};
+                color: ${isActive ? "white" : "#1F2937"};
                 border: none;
-                border-radius: 8px 8px 0 0;
+                border-radius: 20px;
                 cursor: pointer;
                 font-size: 14px;
                 font-weight: ${isActive ? "600" : "500"};
                 transition: all 0.2s ease;
-                position: relative;
-                box-shadow: ${isActive ? "0 2px 4px rgba(0, 0, 0, 0.1)" : "none"};
                 flex-shrink: 0;
                 white-space: nowrap;
+                font-family: 'Inter', sans-serif;
             `;
             tab.onmouseenter = () => {
                 if (!isActive) {
-                    tab.style.background = "#e8e8e8";
+                    tab.style.background = "#D1D5DB";
                 }
             };
             tab.onmouseleave = () => {
                 if (!isActive) {
-                    tab.style.background = "#f3f2f1";
+                    tab.style.background = "#E5E7EB";
                 }
             };
             tab.onclick = () => {
@@ -1031,7 +1184,47 @@ export class LogSheetFormPCFType1V10 implements ComponentFramework.StandardContr
         // Render sections
         if (this.formStructure) {
             this.renderSections(container, this.formStructure.sections, record, 0);
+            
+            // Enable horizontal scrolling for overflowing sections on mobile
+            setTimeout(() => {
+                this.enableSectionHorizontalScroll();
+            }, 0);
         }
+    }
+
+    // Enable horizontal scrolling for sections that overflow on mobile
+    private enableSectionHorizontalScroll(): void {
+        // Only apply on mobile devices (screen width <= 768px)
+        const isMobile = window.innerWidth <= 768;
+        
+        const sectionContentGrids = document.querySelectorAll('.section-content-grid') as NodeListOf<HTMLElement>;
+        
+        sectionContentGrids.forEach((grid) => {
+            if (isMobile) {
+                // On mobile, always enable horizontal scroll capability
+                grid.style.overflowX = 'auto';
+                grid.style.overflowY = 'visible';
+                grid.style.setProperty('-webkit-overflow-scrolling', 'touch');
+                
+                // Force grid to use auto instead of 1fr to allow overflow
+                const computedStyle = window.getComputedStyle(grid);
+                let gridColumns = computedStyle.gridTemplateColumns;
+                
+                // If grid uses 1fr, replace with auto to allow horizontal overflow
+                if (gridColumns && gridColumns.includes('1fr')) {
+                    gridColumns = gridColumns.replace(/1fr/g, 'auto');
+                    grid.style.gridTemplateColumns = gridColumns;
+                } else if (!gridColumns || gridColumns === 'none') {
+                    // Fallback: set explicit columns that allow overflow
+                    grid.style.gridTemplateColumns = 'repeat(auto-fill, minmax(280px, auto))';
+                }
+            } else {
+                // On desktop, reset to default behavior
+                grid.style.overflowX = '';
+                grid.style.overflowY = '';
+                grid.style.removeProperty('-webkit-overflow-scrolling');
+            }
+        });
     }
 
     // Render sections recursively
@@ -1055,6 +1248,7 @@ export class LogSheetFormPCFType1V10 implements ComponentFramework.StandardContr
 
             // Section container with card style
             const sectionCard = document.createElement("div");
+            sectionCard.className = "section-card-container";
             sectionCard.style.cssText = `
                 background: white;
                 border-radius: 12px;
@@ -1066,42 +1260,52 @@ export class LogSheetFormPCFType1V10 implements ComponentFramework.StandardContr
             
             // Section header (collapsible)
             const sectionHeader = document.createElement("div");
-            const sectionBg = this.sectionBackgroundColor;
             sectionHeader.style.cssText = `
-                background: ${sectionBg};
+                background: #F5F5F7;
                 padding: 16px 20px;
                 cursor: pointer;
-                font-weight: 600;
-                color: white;
+                font-weight: 400;
+                color: #1F2937;
                 display: flex;
                 align-items: center;
                 gap: 12px;
                 transition: all 0.2s ease;
                 border-radius: 12px 12px 0 0;
+                font-family: 'Inter', sans-serif;
+                user-select: none;
+                -webkit-user-select: none;
+                -moz-user-select: none;
+                -ms-user-select: none;
             `;
             
-            // Chevron icon
+            // Section name
+            const sectionNameSpan = document.createElement("span");
+            sectionNameSpan.textContent = section.sectionName;
+            sectionNameSpan.style.cssText = "flex: 1; font-size: 14px; font-family: 'Inter', sans-serif; text-align: left; user-select: none; -webkit-user-select: none; -moz-user-select: none; -ms-user-select: none;";
+            
+            // Chevron icon (on the right side)
             const chevronIcon = document.createElement("span");
+            chevronIcon.innerHTML = `
+                <svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M5 7.5L10 12.5L15 7.5" stroke="#6B7280" stroke-width="1.66667" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+            `;
             chevronIcon.style.cssText = `
                 display: flex;
                 align-items: center;
                 justify-content: center;
                 transition: transform 0.3s ease;
-                font-size: 12px;
-                color: white;
                 flex-shrink: 0;
                 width: 20px;
                 height: 20px;
+                user-select: none;
+                -webkit-user-select: none;
+                -moz-user-select: none;
+                -ms-user-select: none;
             `;
-            chevronIcon.textContent = "▼"; // Down chevron (expanded state)
             
-            // Section name
-            const sectionNameSpan = document.createElement("span");
-            sectionNameSpan.textContent = section.sectionName;
-            sectionNameSpan.style.cssText = "flex: 1; font-size: 16px;";
-            
-            sectionHeader.appendChild(chevronIcon);
             sectionHeader.appendChild(sectionNameSpan);
+            sectionHeader.appendChild(chevronIcon);
             
             sectionHeader.onmouseenter = () => {
                 sectionHeader.style.opacity = "0.95";
@@ -1111,6 +1315,7 @@ export class LogSheetFormPCFType1V10 implements ComponentFramework.StandardContr
             };
             
             const sectionContent = document.createElement("div");
+            sectionContent.className = "section-content-grid";
             sectionContent.style.cssText = `
                 display: grid;
                 grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
@@ -1178,16 +1383,17 @@ export class LogSheetFormPCFType1V10 implements ComponentFramework.StandardContr
         if (field.isRequired) {
             const asterisk = document.createElement("span");
             asterisk.textContent = " *";
-            asterisk.style.cssText = "color: #e81123; font-weight: 600;";
+            asterisk.style.cssText = "color: #FF3B30; font-weight: 600;";
             label.appendChild(asterisk);
         }
         label.style.cssText = `
             display: block;
             margin-bottom: 8px;
-            font-weight: 600;
-            color: #1d1d1f;
+            font-weight: 500;
+            color: #6B7280;
             font-size: 14px;
             text-align: left;
+            font-family: 'Inter', sans-serif;
         `;
 
         // Declare fieldTypeLower once at the top
@@ -1282,16 +1488,17 @@ export class LogSheetFormPCFType1V10 implements ComponentFramework.StandardContr
                 if (field.isRequired) {
                     const asterisk = document.createElement("span");
                     asterisk.textContent = " *";
-                    asterisk.style.cssText = "color: #e81123; font-weight: 600;";
+                    asterisk.style.cssText = "color: #FF3B30; font-weight: 600;";
                     masterLabel.appendChild(asterisk);
                 }
                 masterLabel.style.cssText = `
                     display: block;
                     margin-bottom: 8px;
-                    font-weight: 600;
-                    color: #1d1d1f;
+                    font-weight: 500;
+                    color: #6B7280;
                     font-size: 14px;
                     text-align: left;
+                    font-family: 'Inter', sans-serif;
                 `;
                 masterFieldDiv.appendChild(masterLabel);
                 masterFieldDiv.appendChild(masterContainer);
@@ -1300,7 +1507,7 @@ export class LogSheetFormPCFType1V10 implements ComponentFramework.StandardContr
                 if (field.placeholderText) {
                     const hintDiv = document.createElement("div");
                     hintDiv.textContent = field.placeholderText;
-                    hintDiv.style.cssText = "margin-top: 6px; color: #86868b; font-size: 12px; font-style: italic; text-align: left;";
+                    hintDiv.style.cssText = "margin-top: 6px; color: #9CA3AF; font-size: 12px; font-style: italic; text-align: left; font-family: 'Inter', sans-serif;";
                     masterFieldDiv.appendChild(hintDiv);
                 }
                 
@@ -1325,7 +1532,7 @@ export class LogSheetFormPCFType1V10 implements ComponentFramework.StandardContr
                 if (field.placeholderText) {
                     const hintDiv = document.createElement("div");
                     hintDiv.textContent = field.placeholderText;
-                    hintDiv.style.cssText = "margin-top: 6px; color: #86868b; font-size: 12px; font-style: italic; text-align: left;";
+                    hintDiv.style.cssText = "margin-top: 6px; color: #9CA3AF; font-size: 12px; font-style: italic; text-align: left; font-family: 'Inter', sans-serif;";
                     attachmentFieldDiv.appendChild(hintDiv);
                 }
                 
@@ -1340,14 +1547,15 @@ export class LogSheetFormPCFType1V10 implements ComponentFramework.StandardContr
         input.style.cssText = `
             width: 100%;
             padding: 12px 16px;
-            border: 2px solid #e5e5e7;
+            border: 1px solid #E5E7EB;
             border-radius: 8px;
             font-size: 14px;
             box-sizing: border-box;
-            font-family: inherit;
+            font-family: 'Inter', sans-serif;
             transition: all 0.2s ease;
             background: white;
             text-align: left;
+            color: #1F2937;
         `;
         
         // Make input read-only in view mode
@@ -1364,33 +1572,35 @@ export class LogSheetFormPCFType1V10 implements ComponentFramework.StandardContr
         // Check if field has a value
         const hasValue = this.fieldHasValue(field, fieldValue);
         // Border is red only if required, showRequiredBorders is true, AND no value
-        const borderColor = (field.isRequired && this.showRequiredBorders && !hasValue) ? "#ff4444" : "#e5e5e7";
+        const borderColor = (field.isRequired && this.showRequiredBorders && !hasValue) ? "#FF3B30" : "#E5E7EB";
         
         input.style.cssText = `
             width: 100%;
+            height: 38px;
             padding: 12px 16px;
-            border: 2px solid ${borderColor};
+            border: 1px solid ${borderColor};
             border-radius: 8px;
             font-size: 14px;
             box-sizing: border-box;
-            font-family: inherit;
+            font-family: 'Inter', sans-serif;
             transition: all 0.2s ease;
-            background: ${isReadOnlyField ? "#f5f5f7" : "white"};
+            background: ${isReadOnlyField ? "#F5F5F7" : "white"};
             text-align: left;
-            ${isReadOnlyField ? "cursor: not-allowed; color: #605e5c;" : ""}
+            color: #1F2937;
+            ${isReadOnlyField ? "cursor: not-allowed; color: #9CA3AF;" : ""}
         `;
         
         // Add focus styles (only in edit mode)
         if (!isReadOnlyField) {
             input.onfocus = () => {
-                (input as HTMLElement).style.borderColor = this.primaryButtonColor;
-                (input as HTMLElement).style.boxShadow = `0 0 0 3px ${this.primaryButtonColor}20`;
+                (input as HTMLElement).style.borderColor = "#004687";
+                (input as HTMLElement).style.boxShadow = `0 0 0 3px rgba(0, 70, 135, 0.1)`;
                 (input as HTMLElement).style.outline = "none";
             };
             input.onblur = () => {
                 // Update border color based on whether field has value
                 const hasValueNow = this.fieldHasValue(field, fieldValue);
-                const borderColorNow = (field.isRequired && this.showRequiredBorders && !hasValueNow) ? "#ff4444" : "#e5e5e7";
+                const borderColorNow = (field.isRequired && this.showRequiredBorders && !hasValueNow) ? "#FF3B30" : "#E5E7EB";
                 (input as HTMLElement).style.borderColor = borderColorNow;
                 (input as HTMLElement).style.boxShadow = "none";
             };
@@ -1426,7 +1636,7 @@ export class LogSheetFormPCFType1V10 implements ComponentFramework.StandardContr
                     
                     // Update border color based on whether field has value
                     const hasValueNow = this.fieldHasValue(field, fieldValue);
-                    const borderColorNow = (field.isRequired && this.showRequiredBorders && !hasValueNow) ? "#ff4444" : "#e5e5e7";
+                    const borderColorNow = (field.isRequired && this.showRequiredBorders && !hasValueNow) ? "#FF3B30" : "#E5E7EB";
                     (input as HTMLElement).style.borderColor = borderColorNow;
                     
                     record.isDirty = true;
@@ -1449,7 +1659,7 @@ export class LogSheetFormPCFType1V10 implements ComponentFramework.StandardContr
                     
                     // Update border color based on whether field has value
                     const hasValueNow = this.fieldHasValue(field, fieldValue);
-                    const borderColorNow = (field.isRequired && this.showRequiredBorders && !hasValueNow) ? "#ff4444" : "#e5e5e7";
+                    const borderColorNow = (field.isRequired && this.showRequiredBorders && !hasValueNow) ? "#FF3B30" : "#E5E7EB";
                     (input as HTMLElement).style.borderColor = borderColorNow;
                     
                     record.isDirty = true;
@@ -1467,7 +1677,7 @@ export class LogSheetFormPCFType1V10 implements ComponentFramework.StandardContr
         if (field.unit) {
             const unitSpan = document.createElement("span");
             unitSpan.textContent = ` (${field.unit})`;
-            unitSpan.style.cssText = "color: #86868b; font-size: 13px; font-weight: 400; margin-left: 4px;";
+            unitSpan.style.cssText = "color: #9CA3AF; font-size: 13px; font-weight: 400; margin-left: 4px; font-family: 'Inter', sans-serif;";
             label.appendChild(unitSpan);
         }
         
@@ -1475,7 +1685,7 @@ export class LogSheetFormPCFType1V10 implements ComponentFramework.StandardContr
         if (field.placeholderText) {
             const hintDiv = document.createElement("div");
             hintDiv.textContent = field.placeholderText;
-            hintDiv.style.cssText = "margin-top: 6px; color: #86868b; font-size: 12px; font-style: italic; text-align: left;";
+            hintDiv.style.cssText = "margin-top: 6px; color: #9CA3AF; font-size: 12px; font-style: italic; text-align: left; font-family: 'Inter', sans-serif;";
             fieldDiv.appendChild(hintDiv);
         }
         
@@ -1534,21 +1744,23 @@ export class LogSheetFormPCFType1V10 implements ComponentFramework.StandardContr
         
         // Check if field has a value for border color
         const hasValue = this.fieldHasValue(field, fieldValue);
-        const borderColor = (field.isRequired && this.showRequiredBorders && !hasValue) ? "#ff4444" : "#e5e5e7";
+        const borderColor = (field.isRequired && this.showRequiredBorders && !hasValue) ? "#FF3B30" : "#E5E7EB";
         
         searchInput.style.cssText = `
             width: 100%;
+            height: 38px;
             padding: 12px 16px;
             padding-right: 40px;
-            border: 2px solid ${borderColor};
+            border: 1px solid ${borderColor};
             border-radius: 8px;
             font-size: 14px;
             box-sizing: border-box;
-            font-family: inherit;
+            font-family: 'Inter', sans-serif;
             transition: all 0.2s ease;
-            background: ${isReadOnlyField ? "#f5f5f7" : "white"};
+            background: ${isReadOnlyField ? "#F5F5F7" : "white"};
             text-align: left;
-            ${isReadOnlyField ? "cursor: not-allowed; color: #605e5c;" : ""}
+            color: #1F2937;
+            ${isReadOnlyField ? "cursor: not-allowed; color: #9CA3AF;" : ""}
         `;
         
         // Dropdown arrow icon
@@ -1560,7 +1772,7 @@ export class LogSheetFormPCFType1V10 implements ComponentFramework.StandardContr
             top: 50%;
             transform: translateY(-50%);
             pointer-events: none;
-            color: #605e5c;
+            color: #6B7280;
             font-size: 12px;
             ${isReadOnlyField ? "opacity: 0.5;" : ""}
         `;
@@ -1573,7 +1785,7 @@ export class LogSheetFormPCFType1V10 implements ComponentFramework.StandardContr
             left: 0;
             right: 0;
             background: white;
-            border: 2px solid #e5e5e7;
+            border: 1px solid #E5E7EB;
             border-radius: 8px;
             max-height: 200px;
             overflow-y: auto;
@@ -1592,7 +1804,7 @@ export class LogSheetFormPCFType1V10 implements ComponentFramework.StandardContr
             if (itemsToShow.length === 0) {
                 const noResults = document.createElement("div");
                 noResults.textContent = "No results found";
-                noResults.style.cssText = "padding: 12px; color: #86868b; text-align: center;";
+                noResults.style.cssText = "padding: 12px; color: #9CA3AF; text-align: center; font-family: 'Inter', sans-serif;";
                 dropdownList.appendChild(noResults);
             } else {
                 itemsToShow.forEach(item => {
@@ -1607,7 +1819,7 @@ export class LogSheetFormPCFType1V10 implements ComponentFramework.StandardContr
                         align-items: center;
                     `;
                     itemDiv.onmouseenter = () => {
-                        itemDiv.style.background = "#f5f5f7";
+                        itemDiv.style.background = "#F5F5F7";
                     };
                     itemDiv.onmouseleave = () => {
                         itemDiv.style.background = "white";
@@ -1619,7 +1831,7 @@ export class LogSheetFormPCFType1V10 implements ComponentFramework.StandardContr
                             
                             // Update border color based on whether field has value
                             const hasValueNow = this.fieldHasValue(field, fieldValue);
-                            const borderColorNow = (field.isRequired && this.showRequiredBorders && !hasValueNow) ? "#ff4444" : "#e5e5e7";
+                            const borderColorNow = (field.isRequired && this.showRequiredBorders && !hasValueNow) ? "#FF3B30" : "#E5E7EB";
                             searchInput.style.borderColor = borderColorNow;
                             
                             record.isDirty = true;
@@ -1666,8 +1878,8 @@ export class LogSheetFormPCFType1V10 implements ComponentFramework.StandardContr
             
             // Focus styles
             searchInput.onfocus = () => {
-                searchInput.style.borderColor = this.primaryButtonColor;
-                searchInput.style.boxShadow = `0 0 0 3px ${this.primaryButtonColor}20`;
+                searchInput.style.borderColor = "#004687";
+                searchInput.style.boxShadow = `0 0 0 3px rgba(0, 70, 135, 0.1)`;
                 searchInput.style.outline = "none";
                 if (searchInput.value === "") {
                     dropdownList.style.display = "block";
@@ -1681,7 +1893,7 @@ export class LogSheetFormPCFType1V10 implements ComponentFramework.StandardContr
                 setTimeout(() => {
                     // Update border color based on whether field has value
                     const hasValue = this.fieldHasValue(field, fieldValue);
-                    const borderColor = (field.isRequired && this.showRequiredBorders && !hasValue) ? "#ff4444" : "#e5e5e7";
+                    const borderColor = (field.isRequired && this.showRequiredBorders && !hasValue) ? "#FF3B30" : "#E5E7EB";
                     searchInput.style.borderColor = borderColor;
                     searchInput.style.boxShadow = "none";
                     dropdownList.style.display = "none";
@@ -1755,15 +1967,15 @@ export class LogSheetFormPCFType1V10 implements ComponentFramework.StandardContr
         
         // Display area
         // Border is red only if required, showRequiredBorders is true, AND no file is attached
-        const borderColor = (field.isRequired && this.showRequiredBorders && !existingFileId) ? "#ff4444" : "#e5e5e7";
+        const borderColor = (field.isRequired && this.showRequiredBorders && !existingFileId) ? "#FF3B30" : "#E5E7EB";
         const displayArea = document.createElement("div");
         displayArea.style.cssText = `
             width: 100%;
-            min-height: 44px;
+            height: 38px;
             padding: 12px 16px;
-            border: 2px solid ${borderColor};
+            border: 1px solid ${borderColor};
             border-radius: 8px;
-            background: ${isReadOnly ? "#f5f5f7" : "white"};
+            background: ${isReadOnly ? "#F5F5F7" : "white"};
             box-sizing: border-box;
             display: flex;
             align-items: center;
@@ -1790,10 +2002,11 @@ export class LogSheetFormPCFType1V10 implements ComponentFramework.StandardContr
         const fileNameText = document.createElement("span");
         fileNameText.style.cssText = `
             font-size: 14px;
-            color: ${existingFileId ? "#1d1d1f" : "#86868b"};
+            color: ${existingFileId ? "#1F2937" : "#9CA3AF"};
             overflow: hidden;
             text-overflow: ellipsis;
             white-space: nowrap;
+            font-family: 'Inter', sans-serif;
         `;
         fileNameText.textContent = existingFileId ? existingFileName : (isReadOnly ? "No file attached" : "Click to attach file");
         
@@ -1818,7 +2031,7 @@ export class LogSheetFormPCFType1V10 implements ComponentFramework.StandardContr
             viewButton.style.cssText = `
                 padding: 6px 12px;
                 border: none;
-                background: ${this.primaryButtonColor};
+                background: #004687;
                 color: white;
                 border-radius: 6px;
                 cursor: pointer;
@@ -1826,6 +2039,7 @@ export class LogSheetFormPCFType1V10 implements ComponentFramework.StandardContr
                 font-weight: 500;
                 transition: all 0.2s ease;
                 white-space: nowrap;
+                font-family: 'Inter', sans-serif;
             `;
             viewButton.onmouseenter = () => {
                 if (viewButton) {
@@ -1858,7 +2072,7 @@ export class LogSheetFormPCFType1V10 implements ComponentFramework.StandardContr
                 width: 28px;
                 height: 28px;
                 border: none;
-                background: ${this.dangerButtonColor};
+                background: #FF3B30;
                 color: white;
                 border-radius: 6px;
                 cursor: pointer;
@@ -1868,6 +2082,7 @@ export class LogSheetFormPCFType1V10 implements ComponentFramework.StandardContr
                 justify-content: center;
                 flex-shrink: 0;
                 transition: all 0.2s ease;
+                font-family: 'Inter', sans-serif;
             `;
             removeButton.onmouseenter = () => {
                 if (removeButton) removeButton.style.opacity = "0.9";
@@ -1879,7 +2094,7 @@ export class LogSheetFormPCFType1V10 implements ComponentFramework.StandardContr
                 e.stopPropagation();
                 fileInput.value = "";
                 fileNameText.textContent = "Click to attach file";
-                fileNameText.style.color = "#86868b";
+                fileNameText.style.color = "#9CA3AF";
                 if (viewButton) {
                     viewButton.remove();
                     viewButton = null;
@@ -1895,7 +2110,7 @@ export class LogSheetFormPCFType1V10 implements ComponentFramework.StandardContr
                 
                 // Update border color - now required again (no value)
                 if (field.isRequired && this.showRequiredBorders) {
-                    displayArea.style.borderColor = "#ff4444";
+                    displayArea.style.borderColor = "#FF3B30";
                 }
                 
                 record.isDirty = true;
@@ -1917,7 +2132,7 @@ export class LogSheetFormPCFType1V10 implements ComponentFramework.StandardContr
                 if (file) {
                     // Show loading state
                     fileNameText.textContent = "Processing...";
-                    fileNameText.style.color = "#86868b";
+                    fileNameText.style.color = "#9CA3AF";
                     
                     // Read file as base64
                     const reader = new FileReader();
@@ -1947,11 +2162,11 @@ export class LogSheetFormPCFType1V10 implements ComponentFramework.StandardContr
                         
                         // Update display
                         fileNameText.textContent = file.name;
-                        fileNameText.style.color = "#1d1d1f";
+                        fileNameText.style.color = "#1F2937";
                         
                         // Update border color - no longer required (has value)
                         if (field.isRequired && this.showRequiredBorders) {
-                            displayArea.style.borderColor = "#e5e5e7";
+                            displayArea.style.borderColor = "#E5E7EB";
                         }
                         
                         // Store only the fileId as the value
@@ -1976,7 +2191,7 @@ export class LogSheetFormPCFType1V10 implements ComponentFramework.StandardContr
                             width: 28px;
                             height: 28px;
                             border: none;
-                            background: ${this.dangerButtonColor};
+                            background: #FF3B30;
                             color: white;
                             border-radius: 6px;
                             cursor: pointer;
@@ -1986,6 +2201,7 @@ export class LogSheetFormPCFType1V10 implements ComponentFramework.StandardContr
                             justify-content: center;
                             flex-shrink: 0;
                             transition: all 0.2s ease;
+                            font-family: 'Inter', sans-serif;
                         `;
                         removeButton.onmouseenter = () => {
                             if (removeButton) removeButton.style.opacity = "0.9";
@@ -2013,7 +2229,7 @@ export class LogSheetFormPCFType1V10 implements ComponentFramework.StandardContr
                             
                             // Update border color - now required again (no value)
                             if (field.isRequired && this.showRequiredBorders) {
-                                displayArea.style.borderColor = "#ff4444";
+                                displayArea.style.borderColor = "#FF3B30";
                             }
                             
                             record.isDirty = true;
@@ -2030,7 +2246,7 @@ export class LogSheetFormPCFType1V10 implements ComponentFramework.StandardContr
                     };
                     reader.onerror = () => {
                         fileNameText.textContent = "Error reading file";
-                        fileNameText.style.color = "#ff4444";
+                        fileNameText.style.color = "#FF3B30";
                     };
                     reader.readAsDataURL(file);
                 }
@@ -2045,13 +2261,13 @@ export class LogSheetFormPCFType1V10 implements ComponentFramework.StandardContr
             
             displayArea.onmouseenter = () => {
                 if (!isReadOnly) {
-                    displayArea.style.borderColor = this.primaryButtonColor;
-                    displayArea.style.boxShadow = `0 0 0 3px ${this.primaryButtonColor}20`;
+                    displayArea.style.borderColor = "#004687";
+                    displayArea.style.boxShadow = `0 0 0 3px rgba(0, 70, 135, 0.1)`;
                 }
             };
             displayArea.onmouseleave = () => {
                 if (!isReadOnly) {
-                    const borderColor = (field.isRequired && this.showRequiredBorders) ? "#ff4444" : "#e5e5e7";
+                    const borderColor = (field.isRequired && this.showRequiredBorders && !existingFileId) ? "#FF3B30" : "#E5E7EB";
                     displayArea.style.borderColor = borderColor;
                     displayArea.style.boxShadow = "none";
                 }
@@ -2079,9 +2295,9 @@ export class LogSheetFormPCFType1V10 implements ComponentFramework.StandardContr
     // Show loading
     private showLoading(): void {
         this.container.innerHTML = `
-            <div style="padding: 60px; text-align: center; background: #f5f5f7; height: 100%; display: flex; align-items: center; justify-content: center; flex-direction: column;">
-                <div style="width: 40px; height: 40px; border: 4px solid #e5e5e7; border-top-color: ${this.primaryButtonColor}; border-radius: 50%; animation: spin 1s linear infinite; margin-bottom: 16px;"></div>
-                <div style="font-size: 16px; color: #1d1d1f; font-weight: 500;">Loading template...</div>
+            <div style="padding: 60px; text-align: center; background: #F5F5F7; height: 100%; display: flex; align-items: center; justify-content: center; flex-direction: column; font-family: 'Inter', sans-serif;">
+                <div style="width: 40px; height: 40px; border: 4px solid #E5E7EB; border-top-color: #004687; border-radius: 50%; animation: spin 1s linear infinite; margin-bottom: 16px;"></div>
+                <div style="font-size: 16px; color: #1F2937; font-weight: 500; font-family: 'Inter', sans-serif;">Loading template...</div>
                 <style>
                     @keyframes spin {
                         to { transform: rotate(360deg); }
@@ -2091,15 +2307,152 @@ export class LogSheetFormPCFType1V10 implements ComponentFramework.StandardContr
         `;
     }
 
+    // Show delete confirmation modal
+    private showDeleteConfirmationModal(onConfirm: () => void): void {
+        // Create modal overlay
+        const overlay = document.createElement("div");
+        overlay.style.cssText = `
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.5);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 10000;
+            font-family: 'Inter', sans-serif;
+        `;
+
+        // Create modal container
+        const modal = document.createElement("div");
+        modal.style.cssText = `
+            background: white;
+            border-radius: 12px;
+            padding: 24px;
+            max-width: 400px;
+            width: 90%;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+            animation: modalFadeIn 0.2s ease;
+        `;
+
+        // Add animation keyframes
+        if (!document.head.querySelector("style[data-modal-animation]")) {
+            const style = document.createElement("style");
+            style.setAttribute("data-modal-animation", "true");
+            style.textContent = `
+                @keyframes modalFadeIn {
+                    from {
+                        opacity: 0;
+                        transform: scale(0.95);
+                    }
+                    to {
+                        opacity: 1;
+                        transform: scale(1);
+                    }
+                }
+            `;
+            document.head.appendChild(style);
+        }
+
+        // Modal message
+        const message = document.createElement("div");
+        message.textContent = "Are you sure you want to delete this record?";
+        message.style.cssText = `
+            font-size: 16px;
+            color: #1F2937;
+            margin-bottom: 24px;
+            font-weight: 500;
+            font-family: 'Inter', sans-serif;
+        `;
+
+        // Button container
+        const buttonContainer = document.createElement("div");
+        buttonContainer.style.cssText = `
+            display: flex;
+            gap: 12px;
+            justify-content: flex-end;
+        `;
+
+        // Cancel button
+        const cancelButton = document.createElement("button");
+        cancelButton.textContent = "Cancel";
+        cancelButton.style.cssText = `
+            padding: 10px 20px;
+            background: white;
+            color: #6B7280;
+            border: 1px solid #E5E7EB;
+            border-radius: 12px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            transition: all 0.2s ease;
+            font-family: 'Inter', sans-serif;
+        `;
+        cancelButton.onmouseenter = () => {
+            cancelButton.style.background = "#F5F5F7";
+        };
+        cancelButton.onmouseleave = () => {
+            cancelButton.style.background = "white";
+        };
+        cancelButton.onclick = () => {
+            document.body.removeChild(overlay);
+        };
+
+        // Delete button
+        const confirmButton = document.createElement("button");
+        confirmButton.textContent = "Delete";
+        confirmButton.style.cssText = `
+            padding: 10px 20px;
+            background: #FF3B30;
+            color: white;
+            border: none;
+            border-radius: 12px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            transition: all 0.2s ease;
+            font-family: 'Inter', sans-serif;
+        `;
+        confirmButton.onmouseenter = () => {
+            confirmButton.style.opacity = "0.9";
+        };
+        confirmButton.onmouseleave = () => {
+            confirmButton.style.opacity = "1";
+        };
+        confirmButton.onclick = () => {
+            document.body.removeChild(overlay);
+            onConfirm();
+        };
+
+        // Assemble modal
+        buttonContainer.appendChild(cancelButton);
+        buttonContainer.appendChild(confirmButton);
+        modal.appendChild(message);
+        modal.appendChild(buttonContainer);
+        overlay.appendChild(modal);
+
+        // Close on overlay click
+        overlay.onclick = (e) => {
+            if (e.target === overlay) {
+                document.body.removeChild(overlay);
+            }
+        };
+
+        // Add to body
+        document.body.appendChild(overlay);
+    }
+
     // Show error
     private showError(message: string): void {
         this.container.innerHTML = `
-            <div style="padding: 60px; text-align: center; background: #f5f5f7; height: 100%; display: flex; align-items: center; justify-content: center; flex-direction: column;">
-                <div style="width: 64px; height: 64px; background: #ff3b30; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin-bottom: 20px; box-shadow: 0 4px 12px rgba(255, 59, 48, 0.3);">
+            <div style="padding: 60px; text-align: center; background: #F5F5F7; height: 100%; display: flex; align-items: center; justify-content: center; flex-direction: column; font-family: 'Inter', sans-serif;">
+                <div style="width: 64px; height: 64px; background: #FF3B30; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin-bottom: 20px; box-shadow: 0 4px 12px rgba(255, 59, 48, 0.3);">
                     <span style="color: white; font-size: 32px;">⚠</span>
                 </div>
-                <div style="font-size: 18px; font-weight: 600; color: #1d1d1f; margin-bottom: 8px;">Error</div>
-                <div style="font-size: 14px; color: #86868b; max-width: 400px;">${message}</div>
+                <div style="font-size: 18px; font-weight: 600; color: #1F2937; margin-bottom: 8px; font-family: 'Inter', sans-serif;">Error</div>
+                <div style="font-size: 14px; color: #9CA3AF; max-width: 400px; font-family: 'Inter', sans-serif;">${message}</div>
             </div>
         `;
     }

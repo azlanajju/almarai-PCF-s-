@@ -9,7 +9,7 @@ interface HeaderFields {
     [key: string]: HeaderField;
 }
 
-export class FormHeaderV1 implements ComponentFramework.StandardControl<IInputs, IOutputs> {
+export class FormHeaderV2 implements ComponentFramework.StandardControl<IInputs, IOutputs> {
     private context!: ComponentFramework.Context<IInputs>;
     private notifyOutputChanged!: () => void;
     private container!: HTMLDivElement;
@@ -40,7 +40,7 @@ export class FormHeaderV1 implements ComponentFramework.StandardControl<IInputs,
             height: 100%;
             display: flex;
             flex-direction: column;
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
             background: #ffffff;
             box-sizing: border-box;
             overflow: hidden;
@@ -56,6 +56,13 @@ export class FormHeaderV1 implements ComponentFramework.StandardControl<IInputs,
         
         let shouldRender = false;
         
+        // Parse header fields first (needed for normalization)
+        if (headerFieldsJson !== this.lastHeaderFieldsJson) {
+            this.lastHeaderFieldsJson = headerFieldsJson;
+            this.parseHeaderFields(headerFieldsJson);
+            shouldRender = true;
+        }
+        
         // Update master items if changed
         if (masterItemsJson !== this.lastMasterItemsJson) {
             this.lastMasterItemsJson = masterItemsJson;
@@ -63,18 +70,11 @@ export class FormHeaderV1 implements ComponentFramework.StandardControl<IInputs,
             shouldRender = true; // Re-render to update master dropdowns
         }
         
-        // Update field values if changed
+        // Update field values if changed (normalize after header fields are parsed)
         if (valuesJson !== this.lastValuesJson) {
             this.lastValuesJson = valuesJson;
             this.parseFieldValues(valuesJson);
             shouldRender = true; // Re-render to update field values
-        }
-        
-        // Only update if JSON has changed
-        if (headerFieldsJson !== this.lastHeaderFieldsJson) {
-            this.lastHeaderFieldsJson = headerFieldsJson;
-            this.parseHeaderFields(headerFieldsJson);
-            shouldRender = true;
         }
         
         if (shouldRender) {
@@ -108,6 +108,12 @@ export class FormHeaderV1 implements ComponentFramework.StandardControl<IInputs,
 
             const parsed = JSON.parse(jsonString);
             this.headerFields = parsed || {};
+            
+            // Normalize all header fields to ensure they have default data values
+            this.normalizeHeaderFields();
+            
+            // Normalize field values to ensure all fields are present
+            this.normalizeFieldValues();
         } catch (error) {
             console.error("Error parsing header fields JSON:", error);
             this.headerFields = {};
@@ -153,14 +159,19 @@ export class FormHeaderV1 implements ComponentFramework.StandardControl<IInputs,
         try {
             if (!jsonString || jsonString.trim() === "") {
                 this.fieldValues = {};
+                // Normalize to ensure all fields have default values
+                this.normalizeFieldValues();
                 return;
             }
 
             const parsed = JSON.parse(jsonString);
             this.fieldValues = parsed || {};
+            // Normalize to ensure all fields are present
+            this.normalizeFieldValues();
         } catch (error) {
             console.error("Error parsing field values JSON:", error);
             this.fieldValues = {};
+            this.normalizeFieldValues();
         }
     }
 
@@ -168,16 +179,71 @@ export class FormHeaderV1 implements ComponentFramework.StandardControl<IInputs,
         // Clear container
         this.container.innerHTML = "";
 
+        // Add Inter font if not already loaded
+        if (!document.head.querySelector('style[data-inter-font-header]')) {
+            const fontStyle = document.createElement("style");
+            fontStyle.setAttribute("data-inter-font-header", "true");
+            
+            let fontBasePath = "./assets/Inter/static/";
+            try {
+                const scripts = document.getElementsByTagName('script');
+                if (scripts.length > 0) {
+                    const scriptSrc = scripts[scripts.length - 1].src;
+                    if (scriptSrc) {
+                        const baseUrl = scriptSrc.substring(0, scriptSrc.lastIndexOf('/'));
+                        fontBasePath = baseUrl + "/assets/Inter/static/";
+                    }
+                }
+            } catch (e) {
+                fontBasePath = "./assets/Inter/static/";
+            }
+            
+            fontStyle.textContent = `
+                @font-face {
+                    font-family: 'Inter';
+                    font-style: normal;
+                    font-weight: 400;
+                    font-display: swap;
+                    src: url('${fontBasePath}Inter_24pt-Regular.ttf') format('truetype');
+                }
+                @font-face {
+                    font-family: 'Inter';
+                    font-style: normal;
+                    font-weight: 500;
+                    font-display: swap;
+                    src: url('${fontBasePath}Inter_24pt-Medium.ttf') format('truetype');
+                }
+                @font-face {
+                    font-family: 'Inter';
+                    font-style: normal;
+                    font-weight: 600;
+                    font-display: swap;
+                    src: url('${fontBasePath}Inter_24pt-SemiBold.ttf') format('truetype');
+                }
+            `;
+            document.head.appendChild(fontStyle);
+        }
+
+        // Main card container
+        const cardContainer = document.createElement("div");
+        cardContainer.style.cssText = `
+            background: white;
+            border: 0.5px solid #E5E7EB;
+            border-radius: 12px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+            margin: 10px 20px;
+            overflow: hidden;
+        `;
+
         const fieldsContainer = document.createElement("div");
         fieldsContainer.style.cssText = `
-            display: flex;
-            flex-wrap: wrap;
-            gap: 16px;
-            padding: 16px;
-            align-items: flex-start;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 20px;
+            padding: 20px;
+            align-items: start;
             width: 100%;
             box-sizing: border-box;
-            text-align: left;
         `;
 
         const fieldKeys = Object.keys(this.headerFields);
@@ -186,11 +252,14 @@ export class FormHeaderV1 implements ComponentFramework.StandardControl<IInputs,
             const emptyMessage = document.createElement("div");
             emptyMessage.textContent = "No header fields configured";
             emptyMessage.style.cssText = `
-                padding: 16px;
-                color: #666;
+                padding: 20px;
+                color: #9CA3AF;
                 font-style: italic;
+                font-family: 'Inter', sans-serif;
+                text-align: center;
             `;
-            this.container.appendChild(emptyMessage);
+            cardContainer.appendChild(emptyMessage);
+            this.container.appendChild(cardContainer);
             return;
         }
 
@@ -200,7 +269,8 @@ export class FormHeaderV1 implements ComponentFramework.StandardControl<IInputs,
             fieldsContainer.appendChild(fieldContainer);
         });
 
-        this.container.appendChild(fieldsContainer);
+        cardContainer.appendChild(fieldsContainer);
+        this.container.appendChild(cardContainer);
     }
 
     private createFieldContainer(fieldName: string, field: HeaderField): HTMLDivElement {
@@ -208,25 +278,22 @@ export class FormHeaderV1 implements ComponentFramework.StandardControl<IInputs,
         container.style.cssText = `
             display: flex;
             flex-direction: column;
-            min-width: 200px;
-            flex: 1 1 200px;
-            max-width: 100%;
+            width: 100%;
+            min-width: 0;
             box-sizing: border-box;
-            text-align: left;
-            align-items: flex-start;
         `;
 
         // Label
         const label = document.createElement("label");
         label.textContent = this.formatFieldName(fieldName);
         label.style.cssText = `
-            font-size: 12px;
-            font-weight: 600;
-            color: #323130;
-            margin-bottom: 6px;
             display: block;
+            margin-bottom: 8px;
+            font-weight: 500;
+            color:#6A7282;
+            font-size: 14px;
             text-align: left;
-            width: 100%;
+            font-family: 'Inter', sans-serif;
         `;
         container.appendChild(label);
 
@@ -272,28 +339,34 @@ export class FormHeaderV1 implements ComponentFramework.StandardControl<IInputs,
         input.value = initialValue || "";
         input.style.cssText = `
             width: 100%;
-            padding: 8px 12px;
-            border: 1px solid #8a8886;
-            border-radius: 2px;
+            height: 38px;
+            padding: 12px 16px;
+            border: 1px solid #E5E7EB;
+            border-radius: 8px;
             font-size: 14px;
-            font-family: inherit;
             box-sizing: border-box;
-            background: #ffffff;
+            font-family: 'Inter', sans-serif;
+            transition: all 0.2s ease;
+            background: #faf9f7;
             text-align: left;
+            color: #1F2937;
         `;
 
         input.addEventListener("input", () => {
             this.headerFields[fieldName].data = input.value;
+            this.fieldValues[fieldName] = input.value;
             this.updateOutput();
         });
 
         input.addEventListener("focus", () => {
-            input.style.borderColor = "#0078d4";
+            input.style.borderColor = "#004687";
+            input.style.boxShadow = "0 0 0 3px rgba(0, 70, 135, 0.1)";
             input.style.outline = "none";
         });
 
         input.addEventListener("blur", () => {
-            input.style.borderColor = "#8a8886";
+            input.style.borderColor = "#E5E7EB";
+            input.style.boxShadow = "none";
         });
 
         return input;
@@ -316,14 +389,17 @@ export class FormHeaderV1 implements ComponentFramework.StandardControl<IInputs,
         input.setAttribute("autocomplete", "off");
         input.style.cssText = `
             width: 100%;
-            padding: 8px 12px;
-            border: 1px solid #8a8886;
-            border-radius: 2px;
+            height: 38px;
+            padding: 12px 16px;
+            border: 1px solid #E5E7EB;
+            border-radius: 8px;
             font-size: 14px;
-            font-family: inherit;
             box-sizing: border-box;
-            background: #ffffff;
+            font-family: 'Inter', sans-serif;
+            transition: all 0.2s ease;
+          background: #faf9f7;
             text-align: left;
+            color: #1F2937;
         `;
 
         const dropdown = document.createElement("div");
@@ -332,15 +408,16 @@ export class FormHeaderV1 implements ComponentFramework.StandardControl<IInputs,
             top: 100%;
             left: 0;
             right: 0;
-            background: #ffffff;
-            border: 1px solid #8a8886;
+            background: #faf9f7;
+            border: 1px solid #E5E7EB;
             border-top: none;
-            border-radius: 0 0 2px 2px;
+            border-radius: 0 0 8px 8px;
             max-height: 200px;
             overflow-y: auto;
             z-index: 1000;
             display: none;
-            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+            margin-top: 4px;
         `;
 
         const category = typeof field.data === "string" ? field.data : "";
@@ -367,9 +444,11 @@ export class FormHeaderV1 implements ComponentFramework.StandardControl<IInputs,
                 const noResults = document.createElement("div");
                 noResults.textContent = "No results found";
                 noResults.style.cssText = `
-                    padding: 8px 12px;
-                    color: #666;
+                    padding: 10px 16px;
+                    color: #9CA3AF;
                     font-style: italic;
+                    font-family: 'Inter', sans-serif;
+                    font-size: 14px;
                 `;
                 dropdown.appendChild(noResults);
             } else {
@@ -377,13 +456,16 @@ export class FormHeaderV1 implements ComponentFramework.StandardControl<IInputs,
                     const optionDiv = document.createElement("div");
                     optionDiv.textContent = option;
                     optionDiv.style.cssText = `
-                        padding: 8px 12px;
+                        padding: 10px 16px;
                         cursor: pointer;
                         font-size: 14px;
+                        font-family: 'Inter', sans-serif;
+                        color: #1F2937;
+                        transition: background-color 0.15s ease;
                     `;
 
                     optionDiv.addEventListener("mouseenter", () => {
-                        optionDiv.style.backgroundColor = "#f3f2f1";
+                        optionDiv.style.backgroundColor = "#F5F5F7";
                     });
 
                     optionDiv.addEventListener("mouseleave", () => {
@@ -393,6 +475,7 @@ export class FormHeaderV1 implements ComponentFramework.StandardControl<IInputs,
                     optionDiv.addEventListener("click", () => {
                         input.value = option;
                         this.headerFields[fieldName].data = option;
+                        this.fieldValues[fieldName] = option;
                         dropdown.style.display = "none";
                         this.updateOutput();
                     });
@@ -411,11 +494,13 @@ export class FormHeaderV1 implements ComponentFramework.StandardControl<IInputs,
                 dropdown.style.display = "none";
             }
             this.headerFields[fieldName].data = value;
+            this.fieldValues[fieldName] = value;
             this.updateOutput();
         });
 
         input.addEventListener("focus", () => {
-            input.style.borderColor = "#0078d4";
+            input.style.borderColor = "#004687";
+            input.style.boxShadow = "0 0 0 3px rgba(0, 70, 135, 0.1)";
             input.style.outline = "none";
             if (masterOptions.length > 0) {
                 updateDropdown(input.value);
@@ -428,7 +513,8 @@ export class FormHeaderV1 implements ComponentFramework.StandardControl<IInputs,
             setTimeout(() => {
                 dropdown.style.display = "none";
             }, 200);
-            input.style.borderColor = "#8a8886";
+            input.style.borderColor = "#E5E7EB";
+            input.style.boxShadow = "none";
         });
 
         // Allow adding new values (if user types something not in the list)
@@ -480,15 +566,18 @@ export class FormHeaderV1 implements ComponentFramework.StandardControl<IInputs,
 
         select.style.cssText = `
             width: 100%;
-            padding: 8px 12px;
-            border: 1px solid #8a8886;
-            border-radius: 2px;
+            height: 38px;
+            padding: 12px 16px;
+            border: 1px solid #E5E7EB;
+            border-radius: 8px;
             font-size: 14px;
-            font-family: inherit;
             box-sizing: border-box;
-            background: #ffffff;
+            font-family: 'Inter', sans-serif;
+            transition: all 0.2s ease;
+            background: #faf9f7;
             cursor: pointer;
             text-align: left;
+            color: #1F2937;
         `;
 
         // Add empty option
@@ -510,16 +599,19 @@ export class FormHeaderV1 implements ComponentFramework.StandardControl<IInputs,
 
         select.addEventListener("change", () => {
             this.headerFields[fieldName].data = select.value;
+            this.fieldValues[fieldName] = select.value;
             this.updateOutput();
         });
 
         select.addEventListener("focus", () => {
-            select.style.borderColor = "#0078d4";
+            select.style.borderColor = "#004687";
+            select.style.boxShadow = "0 0 0 3px rgba(0, 70, 135, 0.1)";
             select.style.outline = "none";
         });
 
         select.addEventListener("blur", () => {
-            select.style.borderColor = "#8a8886";
+            select.style.borderColor = "#E5E7EB";
+            select.style.boxShadow = "none";
         });
 
         return select;
@@ -544,28 +636,34 @@ export class FormHeaderV1 implements ComponentFramework.StandardControl<IInputs,
 
         input.style.cssText = `
             width: 100%;
-            padding: 8px 12px;
-            border: 1px solid #8a8886;
-            border-radius: 2px;
+            height: 38px;
+            padding: 12px 16px;
+            border: 1px solid #E5E7EB;
+            border-radius: 8px;
             font-size: 14px;
-            font-family: inherit;
             box-sizing: border-box;
-            background: #ffffff;
+            font-family: 'Inter', sans-serif;
+            transition: all 0.2s ease;
+            background: #faf9f7;
             text-align: left;
+            color: #1F2937;
         `;
 
         input.addEventListener("change", () => {
             this.headerFields[fieldName].data = input.value || null;
+            this.fieldValues[fieldName] = input.value || null;
             this.updateOutput();
         });
 
         input.addEventListener("focus", () => {
-            input.style.borderColor = "#0078d4";
+            input.style.borderColor = "#004687";
+            input.style.boxShadow = "0 0 0 3px rgba(0, 70, 135, 0.1)";
             input.style.outline = "none";
         });
 
         input.addEventListener("blur", () => {
-            input.style.borderColor = "#8a8886";
+            input.style.borderColor = "#E5E7EB";
+            input.style.boxShadow = "none";
         });
 
         return input;
@@ -593,20 +691,23 @@ export class FormHeaderV1 implements ComponentFramework.StandardControl<IInputs,
             height: 18px;
             cursor: pointer;
             margin-right: 8px;
+         
         `;
 
         const label = document.createElement("label");
         label.textContent = initialValue ? "Yes" : "No";
         label.style.cssText = `
             font-size: 14px;
-            color: #323130;
+            color: #1F2937;
             cursor: pointer;
             user-select: none;
             text-align: left;
+            font-family: 'Inter', sans-serif;
         `;
 
         checkbox.addEventListener("change", () => {
             this.headerFields[fieldName].data = checkbox.checked;
+            this.fieldValues[fieldName] = checkbox.checked;
             label.textContent = checkbox.checked ? "Yes" : "No";
             this.updateOutput();
         });
@@ -625,9 +726,105 @@ export class FormHeaderV1 implements ComponentFramework.StandardControl<IInputs,
         }
     }
 
+    private normalizeHeaderFields(): void {
+        const fieldKeys = Object.keys(this.headerFields);
+        
+        fieldKeys.forEach((fieldName) => {
+            const field = this.headerFields[fieldName];
+            // Ensure each field has a data property with appropriate default
+            if (field.data === undefined || field.data === null) {
+                switch (field.type) {
+                    case "Boolean":
+                        field.data = false;
+                        break;
+                    case "Date":
+                        field.data = null;
+                        break;
+                    default:
+                        field.data = "";
+                        break;
+                }
+            }
+        });
+    }
+
+    private normalizeFieldValues(): void {
+        const fieldKeys = Object.keys(this.headerFields);
+        
+        // If no header fields are defined, return
+        if (fieldKeys.length === 0) {
+            return;
+        }
+        
+        fieldKeys.forEach((fieldName) => {
+            const field = this.headerFields[fieldName];
+            // If field value doesn't exist, set default based on field type
+            if (!this.fieldValues.hasOwnProperty(fieldName)) {
+                switch (field.type) {
+                    case "Boolean":
+                        this.fieldValues[fieldName] = false;
+                        break;
+                    case "Date":
+                        this.fieldValues[fieldName] = null;
+                        break;
+                    default:
+                        this.fieldValues[fieldName] = "";
+                        break;
+                }
+            }
+        });
+    }
+
+    private getNormalizedOutput(): { [fieldName: string]: string | boolean | null } {
+        const normalizedOutput: { [fieldName: string]: string | boolean | null } = {};
+        const fieldKeys = Object.keys(this.headerFields);
+        
+        // If no header fields are defined, return empty object
+        if (fieldKeys.length === 0) {
+            return {};
+        }
+        
+        fieldKeys.forEach((fieldName) => {
+            const field = this.headerFields[fieldName];
+            // Use fieldValues if available, otherwise use field.data, otherwise use default
+            if (this.fieldValues.hasOwnProperty(fieldName)) {
+                normalizedOutput[fieldName] = this.fieldValues[fieldName];
+            } else if (field.data !== undefined && field.data !== null) {
+                // Convert field.data to appropriate type
+                if (field.type === "Boolean") {
+                    normalizedOutput[fieldName] = typeof field.data === "boolean" ? field.data : false;
+                } else if (field.type === "Date") {
+                    normalizedOutput[fieldName] = typeof field.data === "string" ? field.data : null;
+                } else {
+                    normalizedOutput[fieldName] = String(field.data);
+                }
+            } else {
+                // Set default value based on field type
+                switch (field.type) {
+                    case "Boolean":
+                        normalizedOutput[fieldName] = false;
+                        break;
+                    case "Date":
+                        normalizedOutput[fieldName] = null;
+                        break;
+                    default:
+                        normalizedOutput[fieldName] = "";
+                        break;
+                }
+            }
+        });
+        
+        return normalizedOutput;
+    }
+
     public getOutputs(): IOutputs {
         try {
-            const outputJson = JSON.stringify(this.headerFields);
+            // Normalize field values to ensure all fields are present
+            this.normalizeFieldValues();
+            
+            // Get normalized output with all fields
+            const normalizedOutput = this.getNormalizedOutput();
+            const outputJson = JSON.stringify(normalizedOutput);
             return {
                 headerFieldsOutput: outputJson
             };

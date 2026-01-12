@@ -1,0 +1,215 @@
+    [
+      {
+        "entryid": "entry-001",
+        "templatename": "Weekly Maintenance Checklist",
+        "submittedat": "2024-01-15T10:30:00Z",
+        "submittedby": "John Doe",
+        "values": [
+          {
+            "sectionid": "category-001",
+            "sectionname": "Maintenance Checklist",
+            "cellid": "column-001",
+            "cellname": "Sun",
+            "cellfieldtype": "text",
+            "value": "OK",
+            "rowcellid": "row-001"
+          },
+          {
+            "sectionid": "category-001",
+            "sectionname": "Maintenance Checklist",
+            "cellid": "column-002",
+            "cellname": "Mon",
+            "cellfieldtype": "text",
+            "value": "OK",
+            "rowcellid": "row-001"
+          },
+          {
+            "sectionid": "category-001",
+            "sectionname": "Maintenance Checklist",
+            "cellid": "column-003",
+            "cellname": "Tue",
+            "cellfieldtype": "text",
+            "value": "Checked",
+            "rowcellid": "row-001"
+          },
+          {
+            "sectionid": "category-001",
+            "sectionname": "Maintenance Checklist",
+            "cellid": "column-001",
+            "cellname": "Sun",
+            "cellfieldtype": "text",
+            "value": "OK",
+            "rowcellid": "row-002"
+          },
+          {
+            "sectionid": "category-001",
+            "sectionname": "Maintenance Checklist",
+            "cellid": "column-002",
+            "cellname": "Mon",
+            "cellfieldtype": "text",
+            "value": "Needs Attention",
+            "rowcellid": "row-002"
+          },
+          {
+            "sectionid": "category-001",
+            "sectionname": "Maintenance Checklist",
+            "cellid": "column-003",
+            "cellname": "Tue",
+            "cellfieldtype": "text",
+            "value": "OK",
+            "rowcellid": "row-002"
+          },
+          {
+            "sectionid": "category-002",
+            "sectionname": "EMPLOYEE DETAILS:",
+            "cellid": "emp-column-001",
+            "cellname": "Sunday",
+            "cellfieldtype": "text",
+            "value": "Ahmed Ali",
+            "rowcellid": "emp-row-001"
+          },
+          {
+            "sectionid": "category-002",
+            "sectionname": "EMPLOYEE DETAILS:",
+            "cellid": "emp-column-001",
+            "cellname": "Sunday",
+            "cellfieldtype": "text",
+            "value": "EMP-12345",
+            "rowcellid": "emp-row-002"
+          },
+          {
+            "sectionid": "category-002",
+            "sectionname": "EMPLOYEE DETAILS:",
+            "cellid": "emp-column-001",
+            "cellname": "Sunday",
+            "cellfieldtype": "text",
+            "value": "Maintenance",
+            "rowcellid": "emp-row-003"
+          },
+          {
+            "sectionid": "category-003",
+            "sectionname": "Parameters Check Point",
+            "cellid": "param-column-001",
+            "cellname": "Compliance (Yes/No)",
+            "cellfieldtype": "yesno",
+            "value": "Yes",
+            "rowcellid": "param-row-001"
+          },
+          {
+            "sectionid": "category-003",
+            "sectionname": "Parameters Check Point",
+            "cellid": "param-column-002",
+            "cellname": "Comments (Multiple with add row)",
+            "cellfieldtype": "multilinetext",
+            "value": "All staff compliant with hand washing procedures. Regular checks performed.",
+            "rowcellid": "param-row-001"
+          },
+          {
+            "sectionid": "category-003",
+            "sectionname": "Parameters Check Point",
+            "cellid": "param-column-003",
+            "cellname": "documents",
+            "cellfieldtype": "attachment",
+            "value": "550e8400-e29b-41d4-a716-446655440000",
+            "rowcellid": "param-row-001"
+          }
+        ]
+      },
+      {
+        "entryid": "entry-002",
+        "templatename": "Weekly Maintenance Checklist",
+        "submittedat": "2024-01-16T14:45:00Z",
+        "submittedby": "Jane Smith",
+        "values": [
+          {
+            "sectionid": "category-001",
+            "sectionname": "Maintenance Checklist",
+            "cellid": "column-001",
+            "cellname": "Sun",
+            "cellfieldtype": "text",
+            "value": "OK",
+            "rowcellid": "row-001"
+          },
+          {
+            "sectionid": "category-001",
+            "sectionname": "Maintenance Checklist",
+            "cellid": "column-002",
+            "cellname": "Mon",
+            "cellfieldtype": "text",
+            "value": "OK",
+            "rowcellid": "row-001"
+          },
+          {
+            "sectionid": "category-001",
+            "sectionname": "Maintenance Checklist",
+            "cellid": "column-003",
+            "cellname": "Tue",
+            "cellfieldtype": "text",
+            "value": "Checked",
+            "rowcellid": "row-001"
+          },
+          {
+            "sectionid": "category-003",
+            "sectionname": "Parameters Check Point",
+            "cellid": "param-column-001",
+            "cellname": "Compliance (Yes/No)",
+            "cellfieldtype": "yesno",
+            "value": "No",
+            "rowcellid": "param-row-001"
+          },
+          {
+            "sectionid": "category-003",
+            "sectionname": "Parameters Check Point",
+            "cellid": "param-column-002",
+            "cellname": "Comments (Multiple with add row)",
+            "cellfieldtype": "multilinetext",
+            "value": "Some issues found during inspection. Follow-up required.",
+            "rowcellid": "param-row-001"
+          },
+          {
+            "sectionid": "category-003",
+            "sectionname": "Parameters Check Point",
+            "cellid": "param-column-003",
+            "cellname": "documents",
+            "cellfieldtype": "attachment",
+            "value": "6ba7b810-9dad-11d1-80b4-00c04fd430c8",
+            "rowcellid": "param-row-001"
+          }
+        ]
+      },
+      {
+        "entryid": "entry-003",
+        "templatename": "Weekly Maintenance Checklist",
+        "submittedat": "2024-01-17T09:15:00Z",
+        "submittedby": "John Doe",
+        "values": [
+          {
+            "sectionid": "category-003",
+            "sectionname": "Parameters Check Point",
+            "cellid": "param-column-001",
+            "cellname": "Compliance (Yes/No)",
+            "cellfieldtype": "yesno",
+            "value": "Yes",
+            "rowcellid": "param-row-001"
+          },
+          {
+            "sectionid": "category-003",
+            "sectionname": "Parameters Check Point",
+            "cellid": "param-column-002",
+            "cellname": "Comments (Multiple with add row)",
+            "cellfieldtype": "multilinetext",
+            "value": "Example record showing null attachment value",
+            "rowcellid": "param-row-001"
+          },
+          {
+            "sectionid": "category-003",
+            "sectionname": "Parameters Check Point",
+            "cellid": "param-column-003",
+            "cellname": "documents",
+            "cellfieldtype": "attachment",
+            "value": null,
+            "rowcellid": "param-row-001"
+          }
+        ]
+      }
+    ]

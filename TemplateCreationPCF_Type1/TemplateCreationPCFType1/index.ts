@@ -29,13 +29,19 @@ interface FieldMap {
     sortorder: number;
 }
 
+interface HeaderFooterField {
+    type: "Text" | "Dropdown" | "Date" | "Boolean";
+    data: string | string[] | boolean | null;
+}
+
+interface HeaderFooterFields {
+    [key: string]: HeaderFooterField;
+}
+
 const FIELD_TYPES = [
     "text",
-    "textinput",
     "multilinetext",
-    "textarea",
     "number",
-    "continuous",
     "date",
     "time",
     "yesno",
@@ -43,11 +49,10 @@ const FIELD_TYPES = [
     "dropdown",
     "checkbox",
     "attachment",
-    "file",
     "master"
 ];
 
-export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardControl<IInputs, IOutputs> {
+export class TemplateCreationPCFType1V2 implements ComponentFramework.StandardControl<IInputs, IOutputs> {
     private context!: ComponentFramework.Context<IInputs>;
     private notifyOutputChanged!: () => void;
     private container!: HTMLDivElement;
@@ -61,16 +66,22 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
     
     private sections: Section[] = [];
     private fieldmaps: FieldMap[] = [];
-    private activeTab: "template" | "sectionsAndFields" = "template";
+    private activeTab: "template" | "sectionsAndFields" | "headerAndFooter" = "template";
     private editingSectionId: string | null = null;
     private editingFieldMapId: string | null = null;
     private masterItems: string = ""; // Comma-separated master items
     private expandedSections: Set<string> = new Set(); // Track which sections are expanded
     
+    // Header and Footer state
+    private headerFields: HeaderFooterFields = {};
+    private footerFields: HeaderFooterFields = {};
+    
     // Track input data to detect changes
     private lastTemplatesJson = "";
     private lastSectionsJson = "";
     private lastFieldmapsJson = "";
+    private lastHeaderFieldsJson = "";
+    private lastFooterFieldsJson = "";
     private isInitialized = false;
 
     constructor() {
@@ -92,8 +103,8 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
             height: 100%;
             display: flex;
             flex-direction: column;
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-            background: #f5f5f7;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
+            background: #F5F5F7;
             overflow: hidden;
             box-sizing: border-box;
         `;
@@ -111,12 +122,16 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
         const sectionsJson = this.getParameterString(this.context.parameters.sectionsJson);
         const fieldmapsJson = this.getParameterString(this.context.parameters.fieldmapsJson);
         const masterItemsJson = this.getParameterString(this.context.parameters.masterItemsJson);
+        const headerFieldsJson = this.getParameterString(this.context.parameters.headerFieldsJson);
+        const footerFieldsJson = this.getParameterString(this.context.parameters.footerFieldsJson);
         
         const inputsChanged = 
             templatesJson !== this.lastTemplatesJson ||
             sectionsJson !== this.lastSectionsJson ||
             fieldmapsJson !== this.lastFieldmapsJson ||
-            masterItemsJson !== this.getMasterItemsJson();
+            masterItemsJson !== this.getMasterItemsJson() ||
+            headerFieldsJson !== this.lastHeaderFieldsJson ||
+            footerFieldsJson !== this.lastFooterFieldsJson;
         
         if (inputsChanged) {
             this.loadDataFromInputs();
@@ -130,12 +145,65 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
         return {
             templatesOutput: JSON.stringify([this.template]),
             sectionsOutput: JSON.stringify(this.sections),
-            fieldmapsOutput: JSON.stringify(this.fieldmaps)
+            fieldmapsOutput: JSON.stringify(this.fieldmaps),
+            headerFieldsOutput: JSON.stringify(this.headerFields),
+            footerFieldsOutput: JSON.stringify(this.footerFields)
         };
     }
 
     public destroy(): void {
         // Cleanup if needed
+    }
+
+    // Load Inter font from assets
+    private loadInterFont(): void {
+        // Add Inter font from local assets if not already loaded
+        if (!document.head.querySelector('style[data-inter-font]')) {
+            const fontStyle = document.createElement("style");
+            fontStyle.setAttribute("data-inter-font", "true");
+            
+            // Construct font paths - PCF assets are accessible via the component's asset folder
+            let fontBasePath = "./assets/Inter/static/";
+            try {
+                // In PCF, try to construct path from current script location
+                const scripts = document.getElementsByTagName('script');
+                if (scripts.length > 0) {
+                    const scriptSrc = scripts[scripts.length - 1].src;
+                    if (scriptSrc) {
+                        const baseUrl = scriptSrc.substring(0, scriptSrc.lastIndexOf('/'));
+                        fontBasePath = baseUrl + "/assets/Inter/static/";
+                    }
+                }
+            } catch (e) {
+                // Fallback to relative path
+                fontBasePath = "./assets/Inter/static/";
+            }
+            
+            fontStyle.textContent = `
+                @font-face {
+                    font-family: 'Inter';
+                    font-style: normal;
+                    font-weight: 400;
+                    font-display: swap;
+                    src: url('${fontBasePath}Inter_24pt-Regular.ttf') format('truetype');
+                }
+                @font-face {
+                    font-family: 'Inter';
+                    font-style: normal;
+                    font-weight: 500;
+                    font-display: swap;
+                    src: url('${fontBasePath}Inter_24pt-Medium.ttf') format('truetype');
+                }
+                @font-face {
+                    font-family: 'Inter';
+                    font-style: normal;
+                    font-weight: 600;
+                    font-display: swap;
+                    src: url('${fontBasePath}Inter_24pt-SemiBold.ttf') format('truetype');
+                }
+            `;
+            document.head.appendChild(fontStyle);
+        }
     }
 
     // Generate unique GUID
@@ -152,28 +220,24 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
         return this.masterItems || "";
     }
 
-    // Get primary color (with default)
+    // Get primary color (hardcoded)
     private getPrimaryColor(): string {
-        const color = this.getParameterString(this.context.parameters.primaryColor);
-        return color || "#0078d4";
+        return "#002581";
     }
 
-    // Get section header gradient start color (with default)
+    // Get section header gradient start color (hardcoded)
     private getSectionHeaderGradientStart(): string {
-        const color = this.getParameterString(this.context.parameters.sectionHeaderGradientStart);
-        return color || "#667eea";
+        return "#002581";
     }
 
-    // Get section header gradient end color (with default)
+    // Get section header gradient end color (hardcoded)
     private getSectionHeaderGradientEnd(): string {
-        const color = this.getParameterString(this.context.parameters.sectionHeaderGradientEnd);
-        return color || "#764ba2";
+        return "#002581";
     }
 
-    // Get danger color (with default)
+    // Get danger color (hardcoded)
     private getDangerColor(): string {
-        const color = this.getParameterString(this.context.parameters.dangerColor);
-        return color || "#dc3545";
+        return "#FF3B30";
     }
 
     // Helper function to safely extract string value from PCF parameter
@@ -294,10 +358,40 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
             }
         }
         
+        // Parse header fields JSON
+        const headerFieldsJson = this.getParameterString(this.context.parameters.headerFieldsJson);
+        if (headerFieldsJson) {
+            try {
+                const headerFieldsData = JSON.parse(headerFieldsJson);
+                this.headerFields = headerFieldsData || {};
+            } catch (parseError) {
+                console.error("Invalid header fields JSON:", parseError);
+                this.headerFields = {};
+            }
+        } else {
+            this.headerFields = {};
+        }
+        
+        // Parse footer fields JSON
+        const footerFieldsJson = this.getParameterString(this.context.parameters.footerFieldsJson);
+        if (footerFieldsJson) {
+            try {
+                const footerFieldsData = JSON.parse(footerFieldsJson);
+                this.footerFields = footerFieldsData || {};
+            } catch (parseError) {
+                console.error("Invalid footer fields JSON:", parseError);
+                this.footerFields = {};
+            }
+        } else {
+            this.footerFields = {};
+        }
+        
         // Store parsed JSONs for change detection
         this.lastTemplatesJson = templatesJson;
         this.lastSectionsJson = sectionsJson;
         this.lastFieldmapsJson = fieldmapsJson;
+        this.lastHeaderFieldsJson = headerFieldsJson;
+        this.lastFooterFieldsJson = footerFieldsJson;
         this.isInitialized = true;
     }
 
@@ -305,54 +399,72 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
     private render(): void {
         this.container.innerHTML = "";
         
-        // Tabs
+        // Load Inter font
+        this.loadInterFont();
+        
+        // Segmented Control Tabs
         const tabsContainer = document.createElement("div");
         tabsContainer.style.cssText = `
             background: white;
-            border-bottom: 1px solid #e5e5e7;
+            border-bottom: 1px solid #E5E7EB;
             display: flex;
-            padding: 0 24px;
+            padding: 16px 24px;
             flex-shrink: 0;
+            align-items: center;
+        `;
+        
+        // Segmented control container
+        const segmentedControl = document.createElement("div");
+        segmentedControl.style.cssText = `
+            background: #F5F5F7;
+            border-radius: 20px;
+            display: inline-flex;
+            padding: 4px;
+            position: relative;
         `;
         
         const tabs = [
-            { id: "template", label: "Template" },
-            { id: "sectionsAndFields", label: "Sections & Fields" }
+            { id: "template", label: "Template Details" },
+            { id: "sectionsAndFields", label: "Section and Fields" },
+            { id: "headerAndFooter", label: "Header and Footer" }
         ];
         
         tabs.forEach(tab => {
             const tabButton = document.createElement("button");
             tabButton.textContent = tab.label;
             const isActive = this.activeTab === tab.id;
-            const primaryColor = this.getPrimaryColor();
             tabButton.style.cssText = `
-                padding: 12px 24px;
+                padding: 8px 20px;
                 border: none;
-                background: ${isActive ? primaryColor : "transparent"};
+                background: ${isActive ? "#002581" : "transparent"};
                 color: ${isActive ? "white" : "#605e5c"};
                 font-size: 14px;
                 font-weight: ${isActive ? "600" : "400"};
+                font-family: 'Inter', sans-serif;
                 cursor: pointer;
-                border-bottom: 3px solid ${isActive ? primaryColor : "transparent"};
+                border-radius: 20px;
                 transition: all 0.2s ease;
+                white-space: nowrap;
+                outline: none;
             `;
             tabButton.onclick = () => {
-                this.activeTab = tab.id as "template" | "sectionsAndFields";
+                this.activeTab = tab.id as "template" | "sectionsAndFields" | "headerAndFooter";
                 this.render();
             };
             tabButton.onmouseenter = () => {
                 if (!isActive) {
-                    tabButton.style.background = "#f5f5f7";
+                    tabButton.style.opacity = "0.7";
                 }
             };
             tabButton.onmouseleave = () => {
                 if (!isActive) {
-                    tabButton.style.background = "transparent";
+                    tabButton.style.opacity = "1";
                 }
             };
-            tabsContainer.appendChild(tabButton);
+            segmentedControl.appendChild(tabButton);
         });
         
+        tabsContainer.appendChild(segmentedControl);
         this.container.appendChild(tabsContainer);
         
         // Content area
@@ -364,7 +476,7 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
             overflow-y: auto;
             overflow-x: hidden;
             padding: 24px;
-            background: #f5f5f7;
+            background: #fff;
             box-sizing: border-box;
         `;
         
@@ -374,6 +486,9 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
                 break;
             case "sectionsAndFields":
                 this.renderSectionsAndFields(content);
+                break;
+            case "headerAndFooter":
+                this.renderHeaderAndFooter(content);
                 break;
         }
         
@@ -387,10 +502,11 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
         const form = document.createElement("div");
         form.style.cssText = `
             max-width: 800px;
-            background: white;
+            background: #f5f5f7;
             border-radius: 12px;
             padding: 32px;
             box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+            border: 0.5px solid #E5E7EB;
         `;
         
         // Auto-generate template ID if not set
@@ -412,9 +528,11 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
             label.style.cssText = `
                 display: block;
                 margin-bottom: 8px;
-                font-weight: 600;
-                color: #1d1d1f;
+                font-weight: 500;
+                color: #6B7280;
                 font-size: 14px;
+                font-family: 'Inter', sans-serif;
+                text-align: left;
             `;
             fieldDiv.appendChild(label);
             
@@ -424,11 +542,13 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
                 (input as HTMLTextAreaElement).rows = 4;
                 (input as HTMLTextAreaElement).style.cssText = `
                     width: 100%;
-                    padding: 12px;
-                    border: 2px solid #e5e5e7;
+                    padding: 5px 12px;
+                    border: 1px solid #E5E7EB;
                     border-radius: 8px;
                     font-size: 14px;
-                    font-family: inherit;
+                    font-family: 'Inter', sans-serif;
+                    background: white;
+                    color: #1F2937;
                     resize: vertical;
                     box-sizing: border-box;
                 `;
@@ -437,10 +557,14 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
                 (input as HTMLInputElement).type = field.type;
                 input.style.cssText = `
                     width: 100%;
-                    padding: 12px;
-                    border: 2px solid #e5e5e7;
+                    height: 38px;
+                    padding: 5px 12px;
+                    border: 1px solid #E5E7EB;
                     border-radius: 8px;
                     font-size: 14px;
+                    font-family: 'Inter', sans-serif;
+                    background: white;
+                    color: #1F2937;
                     box-sizing: border-box;
                 `;
             }
@@ -485,7 +609,8 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
             margin: 0;
             font-size: 20px;
             font-weight: 600;
-            color: #1d1d1f;
+            color: #1F2937;
+            font-family: 'Inter', sans-serif;
         `;
         sectionsHeader.appendChild(sectionsTitle);
         
@@ -494,12 +619,13 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
         addTopSectionBtn.textContent = "+ Add Section";
         addTopSectionBtn.style.cssText = `
             padding: 10px 20px;
-            background: ${primaryColor};
+            background: #002581;
             color: white;
             border: none;
-            border-radius: 8px;
+            border-radius: 12px;
             font-size: 14px;
-            font-weight: 600;
+            font-weight: 500;
+            font-family: 'Inter', sans-serif;
             cursor: pointer;
             transition: all 0.2s ease;
         `;
@@ -541,13 +667,14 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
             const emptyMsg = document.createElement("div");
             emptyMsg.textContent = "No sections yet. Click 'Add Section' to create your first section.";
             emptyMsg.style.cssText = `
-                text-align: center;
+                text-align: left;
                 padding: 40px;
-                color: #86868b;
+                color: #9CA3AF;
                 font-size: 14px;
+                font-family: 'Inter', sans-serif;
                 background: white;
                 border-radius: 8px;
-                border: 2px dashed #e5e5e7;
+                border: 2px dashed #E5E7EB;
             `;
             sectionsList.appendChild(emptyMsg);
         } else {
@@ -559,6 +686,540 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
         
         sectionsContainer.appendChild(sectionsList);
         container.appendChild(sectionsContainer);
+    }
+
+    // Render header and footer configuration (for Header and Footer tab)
+    private renderHeaderAndFooter(container: HTMLDivElement): void {
+        container.innerHTML = "";
+        
+        const mainContainer = document.createElement("div");
+        mainContainer.style.cssText = `
+            display: flex;
+            flex-direction: column;
+            gap: 24px;
+        `;
+        
+        // Header Fields Section
+        const headerSection = this.createHeaderFooterSection("Header Fields", this.headerFields, (fields) => {
+            this.headerFields = fields;
+            this.updateOutput();
+            this.render();
+        });
+        mainContainer.appendChild(headerSection);
+        
+        // Footer Fields Section
+        const footerSection = this.createHeaderFooterSection("Footer Fields", this.footerFields, (fields) => {
+            this.footerFields = fields;
+            this.updateOutput();
+            this.render();
+        });
+        mainContainer.appendChild(footerSection);
+        
+        container.appendChild(mainContainer);
+    }
+
+    // Create a section for header or footer fields configuration
+    private createHeaderFooterSection(title: string, fields: HeaderFooterFields, onUpdate: (fields: HeaderFooterFields) => void): HTMLDivElement {
+        const section = document.createElement("div");
+        section.style.cssText = `
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+            border: 0.5px solid #E5E7EB;
+            overflow: hidden;
+        `;
+        
+        // Section Header
+        const sectionHeader = document.createElement("div");
+        sectionHeader.style.cssText = `
+            padding: 20px 24px;
+            background: #F5F5F7;
+            border-bottom: 1px solid #E5E7EB;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        `;
+        
+        const sectionTitle = document.createElement("h2");
+        sectionTitle.textContent = title;
+        sectionTitle.style.cssText = `
+            margin: 0;
+            font-size: 18px;
+            font-weight: 600;
+            color: #1F2937;
+            font-family: 'Inter', sans-serif;
+        `;
+        sectionHeader.appendChild(sectionTitle);
+        
+        const addFieldBtn = document.createElement("button");
+        addFieldBtn.textContent = "+ Add Field";
+        addFieldBtn.style.cssText = `
+            padding: 8px 16px;
+            background: #002581;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 500;
+            font-family: 'Inter', sans-serif;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        `;
+        addFieldBtn.onmouseenter = () => {
+            addFieldBtn.style.opacity = "0.9";
+        };
+        addFieldBtn.onmouseleave = () => {
+            addFieldBtn.style.opacity = "1";
+        };
+        addFieldBtn.onclick = () => {
+            this.showHeaderFooterFieldModal(title, null, fields, onUpdate);
+        };
+        sectionHeader.appendChild(addFieldBtn);
+        
+        section.appendChild(sectionHeader);
+        
+        // Fields List
+        const fieldsContainer = document.createElement("div");
+        fieldsContainer.style.cssText = `
+            padding: 24px;
+        `;
+        
+        const fieldKeys = Object.keys(fields);
+        
+        if (fieldKeys.length === 0) {
+            const emptyMsg = document.createElement("div");
+            emptyMsg.textContent = `No ${title.toLowerCase()} configured. Click 'Add Field' to add one.`;
+            emptyMsg.style.cssText = `
+                text-align: left;
+                padding: 40px;
+                color: #9CA3AF;
+                font-size: 14px;
+                font-family: 'Inter', sans-serif;
+                background: #F9FAFB;
+                border-radius: 8px;
+                border: 2px dashed #E5E7EB;
+            `;
+            fieldsContainer.appendChild(emptyMsg);
+        } else {
+            const fieldsList = document.createElement("div");
+            fieldsList.style.cssText = `
+                display: flex;
+                flex-direction: column;
+                gap: 16px;
+            `;
+            
+            fieldKeys.forEach((fieldName) => {
+                const fieldCard = this.createHeaderFooterFieldCard(fieldName, fields[fieldName], fields, onUpdate);
+                fieldsList.appendChild(fieldCard);
+            });
+            
+            fieldsContainer.appendChild(fieldsList);
+        }
+        
+        section.appendChild(fieldsContainer);
+        return section;
+    }
+
+    // Create a field card for header/footer field
+    private createHeaderFooterFieldCard(fieldName: string, field: HeaderFooterField, allFields: HeaderFooterFields, onUpdate: (fields: HeaderFooterFields) => void): HTMLDivElement {
+        const card = document.createElement("div");
+        card.style.cssText = `
+            background: #F9FAFB;
+            border: 1px solid #E5E7EB;
+            border-radius: 8px;
+            padding: 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            transition: all 0.2s ease;
+        `;
+        
+        card.onmouseenter = () => {
+           // card.style.borderColor = "#002581";
+            card.style.boxShadow = "0 2px 4px rgba(0, 37, 129, 0.1)";
+        };
+        card.onmouseleave = () => {
+            card.style.borderColor = "#E5E7EB";
+            card.style.boxShadow = "none";
+        };
+        
+        const fieldInfo = document.createElement("div");
+        fieldInfo.style.cssText = `
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            text-align: left;
+        `;
+        
+        const fieldNameLabel = document.createElement("div");
+        fieldNameLabel.textContent = fieldName;
+        fieldNameLabel.style.cssText = `
+            font-size: 16px;
+            font-weight: 600;
+            color: #1F2937;
+            font-family: 'Inter', sans-serif;
+            text-align: left;
+        `;
+        fieldInfo.appendChild(fieldNameLabel);
+        
+        const fieldTypeLabel = document.createElement("div");
+        fieldTypeLabel.textContent = `Type: ${field.type}${field.type === "Dropdown" && Array.isArray(field.data) ? ` (${field.data.length} options)` : ""}`;
+        fieldTypeLabel.style.cssText = `
+            font-size: 12px;
+            color: #6B7280;
+            font-family: 'Inter', sans-serif;
+            text-align: left;
+        `;
+        fieldInfo.appendChild(fieldTypeLabel);
+        
+        card.appendChild(fieldInfo);
+        
+        const actions = document.createElement("div");
+        actions.style.cssText = `
+            display: flex;
+            gap: 8px;
+            align-items: center;
+        `;
+        
+        const editBtn = document.createElement("button");
+        editBtn.textContent = "Edit";
+        editBtn.style.cssText = `
+            padding: 6px 12px;
+            background: white;
+            color: #002581;
+            border: 1px solid #002581;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 500;
+            font-family: 'Inter', sans-serif;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        `;
+        editBtn.onmouseenter = () => {
+            editBtn.style.backgroundColor = "#002581";
+            editBtn.style.color = "white";
+        };
+        editBtn.onmouseleave = () => {
+            editBtn.style.backgroundColor = "white";
+            editBtn.style.color = "#002581";
+        };
+        editBtn.onclick = () => {
+            this.showHeaderFooterFieldModal("", fieldName, allFields, onUpdate);
+        };
+        actions.appendChild(editBtn);
+        
+        const deleteBtn = document.createElement("button");
+        deleteBtn.textContent = "Delete";
+        deleteBtn.style.cssText = `
+            padding: 6px 12px;
+            background: white;
+            color: #FF3B30;
+            border: 1px solid #FF3B30;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 500;
+            font-family: 'Inter', sans-serif;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        `;
+        deleteBtn.onmouseenter = () => {
+            deleteBtn.style.backgroundColor = "#FF3B30";
+            deleteBtn.style.color = "white";
+        };
+        deleteBtn.onmouseleave = () => {
+            deleteBtn.style.backgroundColor = "white";
+            deleteBtn.style.color = "#FF3B30";
+        };
+        deleteBtn.onclick = async () => {
+            if (await this.showConfirm(`Are you sure you want to delete the field "${fieldName}"?`)) {
+                const newFields = { ...allFields };
+                delete newFields[fieldName];
+                onUpdate(newFields);
+            }
+        };
+        actions.appendChild(deleteBtn);
+        
+        card.appendChild(actions);
+        return card;
+    }
+
+    // Show modal for adding/editing header/footer field
+    private showHeaderFooterFieldModal(sectionTitle: string, fieldName: string | null, allFields: HeaderFooterFields, onUpdate: (fields: HeaderFooterFields) => void): void {
+        const isEdit = fieldName !== null;
+        const existingField = isEdit ? allFields[fieldName] : null;
+        
+        // Create modal overlay
+        const overlay = document.createElement("div");
+        overlay.style.cssText = `
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.5);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 10000;
+            font-family: 'Inter', sans-serif;
+        `;
+        
+        // Create modal
+        const modal = document.createElement("div");
+        modal.style.cssText = `
+            background: white;
+            border-radius: 12px;
+            padding: 24px;
+            width: 90%;
+            max-width: 600px;
+            max-height: 90vh;
+            overflow-y: auto;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+        `;
+        
+        const modalTitle = document.createElement("h2");
+        modalTitle.textContent = isEdit ? `Edit Field: ${fieldName}` : "Add New Field";
+        modalTitle.style.cssText = `
+            margin: 0 0 24px 0;
+            font-size: 20px;
+            font-weight: 600;
+            color: #1F2937;
+            font-family: 'Inter', sans-serif;
+        `;
+        modal.appendChild(modalTitle);
+        
+        // Field Name Input
+        const fieldNameContainer = document.createElement("div");
+        fieldNameContainer.style.cssText = `margin-bottom: 20px;`;
+        
+        const fieldNameLabel = document.createElement("label");
+        fieldNameLabel.textContent = "Field Name *";
+        fieldNameLabel.style.cssText = `
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 500;
+            color: #6B7280;
+            font-size: 14px;
+            font-family: 'Inter', sans-serif;
+        `;
+        fieldNameContainer.appendChild(fieldNameLabel);
+        
+        const fieldNameInput = document.createElement("input");
+        fieldNameInput.type = "text";
+        fieldNameInput.value = fieldName || "";
+        fieldNameInput.disabled = isEdit;
+        fieldNameInput.placeholder = "e.g., department, location, date";
+        fieldNameInput.style.cssText = `
+            width: 100%;
+            height: 38px;
+            padding: 8px 12px;
+            border: 1px solid #E5E7EB;
+            border-radius: 8px;
+            font-size: 14px;
+            font-family: 'Inter', sans-serif;
+            box-sizing: border-box;
+            background: ${isEdit ? "#F5F5F7" : "white"};
+            color: #1F2937;
+            text-align: left;
+        `;
+        fieldNameContainer.appendChild(fieldNameInput);
+        modal.appendChild(fieldNameContainer);
+        
+        // Field Type Select
+        const fieldTypeContainer = document.createElement("div");
+        fieldTypeContainer.style.cssText = `margin-bottom: 20px;`;
+        
+        const fieldTypeLabel = document.createElement("label");
+        fieldTypeLabel.textContent = "Field Type *";
+        fieldTypeLabel.style.cssText = `
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 500;
+            color: #6B7280;
+            font-size: 14px;
+            font-family: 'Inter', sans-serif;
+        `;
+        fieldTypeContainer.appendChild(fieldTypeLabel);
+        
+        const fieldTypeSelect = document.createElement("select");
+        fieldTypeSelect.style.cssText = `
+            width: 100%;
+            height: 38px;
+            padding: 8px 12px;
+            border: 1px solid #E5E7EB;
+            border-radius: 8px;
+            font-size: 14px;
+            font-family: 'Inter', sans-serif;
+            box-sizing: border-box;
+            background: white;
+            color: #1F2937;
+            cursor: pointer;
+            text-align: left;
+        `;
+        
+        const fieldTypes = ["Text", "Dropdown", "Date", "Boolean"];
+        fieldTypes.forEach(type => {
+            const option = document.createElement("option");
+            option.value = type;
+            option.textContent = type;
+            if (existingField && existingField.type === type) {
+                option.selected = true;
+            }
+            fieldTypeSelect.appendChild(option);
+        });
+        fieldTypeContainer.appendChild(fieldTypeSelect);
+        modal.appendChild(fieldTypeContainer);
+        
+        // Data Input Container (for Dropdown options)
+        const dataContainer = document.createElement("div");
+        dataContainer.style.cssText = `margin-bottom: 20px;`;
+        dataContainer.id = "data-container";
+        modal.appendChild(dataContainer);
+        
+        const updateDataContainer = () => {
+            dataContainer.innerHTML = "";
+            const selectedType = fieldTypeSelect.value;
+            
+            if (selectedType === "Dropdown") {
+                const dataLabel = document.createElement("label");
+                dataLabel.textContent = "Dropdown Options (one per line) *";
+                dataLabel.style.cssText = `
+                    display: block;
+                    margin-bottom: 8px;
+                    font-weight: 500;
+                    color: #6B7280;
+                    font-size: 14px;
+                    font-family: 'Inter', sans-serif;
+                `;
+                dataContainer.appendChild(dataLabel);
+                
+                const dataTextarea = document.createElement("textarea");
+                const existingOptions = existingField && Array.isArray(existingField.data) ? existingField.data : [];
+                dataTextarea.value = existingOptions.join("\n");
+                dataTextarea.placeholder = "Option 1\nOption 2\nOption 3";
+                dataTextarea.rows = 5;
+                dataTextarea.style.cssText = `
+                    width: 100%;
+                    padding: 8px 12px;
+                    border: 1px solid #E5E7EB;
+                    border-radius: 8px;
+                    font-size: 14px;
+                    font-family: 'Inter', sans-serif;
+                    box-sizing: border-box;
+                    background: white;
+                    color: #1F2937;
+                    resize: vertical;
+                    text-align: left;
+                `;
+                dataTextarea.id = "data-input";
+                dataContainer.appendChild(dataTextarea);
+            }
+        };
+        
+        fieldTypeSelect.onchange = updateDataContainer;
+        updateDataContainer();
+        
+        // Buttons
+        const buttonsContainer = document.createElement("div");
+        buttonsContainer.style.cssText = `
+            display: flex;
+            justify-content: flex-start;
+            gap: 12px;
+            margin-top: 24px;
+        `;
+        
+        const cancelBtn = document.createElement("button");
+        cancelBtn.textContent = "Cancel";
+        cancelBtn.style.cssText = `
+            padding: 10px 20px;
+            background: #F3F4F6;
+            color: #1F2937;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 500;
+            font-family: 'Inter', sans-serif;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        `;
+        cancelBtn.onclick = () => {
+            document.body.removeChild(overlay);
+        };
+        buttonsContainer.appendChild(cancelBtn);
+        
+        const saveBtn = document.createElement("button");
+        saveBtn.textContent = isEdit ? "Update" : "Add";
+        saveBtn.style.cssText = `
+            padding: 10px 20px;
+            background: #002581;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 500;
+            font-family: 'Inter', sans-serif;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        `;
+        saveBtn.onclick = async () => {
+            const newFieldName = fieldNameInput.value.trim();
+            const fieldType = fieldTypeSelect.value as "Text" | "Dropdown" | "Date" | "Boolean";
+            
+            if (!newFieldName) {
+                await this.showAlert("Field name is required");
+                return;
+            }
+            
+            if (!isEdit && allFields[newFieldName]) {
+                await this.showAlert("A field with this name already exists");
+                return;
+            }
+            
+            let fieldData: string | string[] | boolean | null = null;
+            
+            if (fieldType === "Dropdown") {
+                const dataInput = document.getElementById("data-input") as HTMLTextAreaElement;
+                if (!dataInput || !dataInput.value.trim()) {
+                    await this.showAlert("At least one dropdown option is required");
+                    return;
+                }
+                fieldData = dataInput.value.split("\n").map(s => s.trim()).filter(s => s.length > 0);
+            } else if (fieldType === "Boolean") {
+                fieldData = false;
+            } else if (fieldType === "Date") {
+                fieldData = null;
+            } else {
+                fieldData = "";
+            }
+            
+            const newFields = { ...allFields };
+            
+            if (isEdit && fieldName !== newFieldName) {
+                // Field name changed, delete old and create new
+                delete newFields[fieldName];
+            }
+            
+            newFields[newFieldName] = {
+                type: fieldType,
+                data: fieldData
+            };
+            
+            onUpdate(newFields);
+            document.body.removeChild(overlay);
+        };
+        buttonsContainer.appendChild(saveBtn);
+        
+        modal.appendChild(buttonsContainer);
+        overlay.appendChild(modal);
+        
+        overlay.onclick = (e) => {
+            if (e.target === overlay) {
+                document.body.removeChild(overlay);
+            }
+        };
+        
+        document.body.appendChild(overlay);
     }
 
     // Render template section (collapsible) - kept for backward compatibility
@@ -579,32 +1240,40 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
         // Header (collapsible)
         const header = document.createElement("div");
         header.style.cssText = `
-            padding: 16px 24px;
-            background: #f8f9fa;
-            border-bottom: 1px solid #e5e5e7;
+            padding: 16px 20px;
+            background: #F5F5F7;
+            border-bottom: 1px solid #E5E7EB;
             display: flex;
             justify-content: space-between;
             align-items: center;
             cursor: pointer;
             transition: background 0.2s ease;
+            border-radius: 12px 12px 0 0;
         `;
         header.onmouseenter = () => {
-            header.style.background = "#f0f0f0";
+            header.style.opacity = "0.95";
         };
         header.onmouseleave = () => {
-            header.style.background = "#f8f9fa";
+            header.style.opacity = "1";
         };
         
         const headerLeft = document.createElement("div");
         headerLeft.style.cssText = "display: flex; align-items: center; gap: 12px;";
         
         const expandIcon = document.createElement("span");
-        expandIcon.textContent = "▼";
+        expandIcon.innerHTML = `
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M5 7.5L10 12.5L15 7.5" stroke="#6B7280" stroke-width="1.66667" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+        `;
         expandIcon.style.cssText = `
-            font-size: 12px;
-            color: #86868b;
-            transition: transform 0.2s ease;
-            display: inline-block;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: transform 0.3s ease;
+            flex-shrink: 0;
+            width: 20px;
+            height: 20px;
         `;
         expandIcon.id = "template-expand-icon";
         
@@ -612,9 +1281,10 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
         title.textContent = "Template Details";
         title.style.cssText = `
             margin: 0;
-            font-size: 16px;
-            font-weight: 600;
-            color: #1d1d1f;
+            font-size: 14px;
+            font-weight: 400;
+            color: #1F2937;
+            font-family: 'Inter', sans-serif;
         `;
         
         headerLeft.appendChild(expandIcon);
@@ -643,9 +1313,11 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
             label.style.cssText = `
                 display: block;
                 margin-bottom: 8px;
-                font-weight: 600;
-                color: #1d1d1f;
+                font-weight: 500;
+                color: #6B7280;
                 font-size: 14px;
+                font-family: 'Inter', sans-serif;
+                text-align: left;
             `;
             fieldDiv.appendChild(label);
             
@@ -655,11 +1327,13 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
                 (input as HTMLTextAreaElement).rows = 4;
                 (input as HTMLTextAreaElement).style.cssText = `
                     width: 100%;
-                    padding: 12px;
-                    border: 2px solid #e5e5e7;
+                    padding: 5px 12px;
+                    border: 1px solid #E5E7EB;
                     border-radius: 8px;
                     font-size: 14px;
-                    font-family: inherit;
+                    font-family: 'Inter', sans-serif;
+                    background: white;
+                    color: #1F2937;
                     resize: vertical;
                     box-sizing: border-box;
                 `;
@@ -668,10 +1342,14 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
                 (input as HTMLInputElement).type = field.type;
                 input.style.cssText = `
                     width: 100%;
-                    padding: 12px;
-                    border: 2px solid #e5e5e7;
+                    height: 38px;
+                    padding: 5px 12px;
+                    border: 1px solid #E5E7EB;
                     border-radius: 8px;
                     font-size: 14px;
+                    font-family: 'Inter', sans-serif;
+                    background: white;
+                    color: #1F2937;
                     box-sizing: border-box;
                 `;
             }
@@ -713,29 +1391,31 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
         sectionDiv.style.cssText = `
             margin-left: ${indent}px;
             background: white;
-            border-radius: 8px;
-            border: 2px solid #e5e5e7;
+            border-radius: 12px;
+            border: 0.5px solid #E5E7EB;
             overflow: hidden;
             transition: all 0.2s ease;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
         `;
         sectionDiv.onmouseenter = () => {
-            sectionDiv.style.borderColor = primaryColor;
+            // sectionDiv.style.borderColor = primaryColor;
             sectionDiv.style.boxShadow = `0 2px 8px ${primaryColor}20`;
         };
         sectionDiv.onmouseleave = () => {
-            sectionDiv.style.borderColor = "#e5e5e7";
-            sectionDiv.style.boxShadow = "none";
+            sectionDiv.style.borderColor = "#E5E7EB";
+            sectionDiv.style.boxShadow = "0 2px 8px rgba(0, 0, 0, 0.06)";
         };
         
         // Section Header
         const sectionHeader = document.createElement("div");
         sectionHeader.style.cssText = `
             padding: 16px 20px;
-            background: linear-gradient(135deg, ${gradientStart} 0%, ${gradientEnd} 100%);
+            background: #F5F5F7;
             display: flex;
             justify-content: space-between;
             align-items: center;
             cursor: pointer;
+            border-radius: 12px 12px 0 0;
         `;
         
         const headerLeft = document.createElement("div");
@@ -743,21 +1423,31 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
         
         // Expand/collapse icon
         const expandIcon = document.createElement("span");
-        expandIcon.textContent = "▶";
+        expandIcon.innerHTML = `
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M5 7.5L10 12.5L15 7.5" stroke="#6B7280" stroke-width="1.66667" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+        `;
         expandIcon.style.cssText = `
-            font-size: 12px;
-            color: white;
-            transition: transform 0.2s ease;
-            display: inline-block;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: transform 0.3s ease;
+            flex-shrink: 0;
+            width: 20px;
+            height: 20px;
         `;
         expandIcon.id = `expand-${section.sectionid}`;
         
         const sectionName = document.createElement("div");
         sectionName.textContent = section.sectionname || "Untitled Section";
         sectionName.style.cssText = `
-            font-weight: 600;
-            font-size: 16px;
-            color: white;
+            font-weight: 400;
+            font-size: 14px;
+            color: #1F2937;
+            font-family: 'Inter', sans-serif;
+            flex: 1;
+            text-align: left;
         `;
         
         headerLeft.appendChild(expandIcon);
@@ -773,20 +1463,21 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
         addFieldBtn.textContent = "+ Field";
         addFieldBtn.style.cssText = `
             padding: 6px 12px;
-            background: rgba(255, 255, 255, 0.2);
-            color: white;
-            border: 1px solid rgba(255, 255, 255, 0.3);
-            border-radius: 6px;
-            font-size: 12px;
-            font-weight: 600;
+            background: #fff;
+            color: black;
+            border: none;
+            border-radius: 10px;
+            font-size: 13px;
+            font-weight: 500;
+            font-family: 'Inter', sans-serif;
             cursor: pointer;
             transition: all 0.2s ease;
         `;
         addFieldBtn.onmouseenter = () => {
-            addFieldBtn.style.background = "rgba(255, 255, 255, 0.3)";
+            addFieldBtn.style.opacity = "0.9";
         };
         addFieldBtn.onmouseleave = () => {
-            addFieldBtn.style.background = "rgba(255, 255, 255, 0.2)";
+            addFieldBtn.style.opacity = "1";
         };
         addFieldBtn.onclick = (e) => {
             e.stopPropagation();
@@ -800,20 +1491,21 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
         addChildBtn.textContent = "+ Sub-Section";
         addChildBtn.style.cssText = `
             padding: 6px 12px;
-            background: rgba(255, 255, 255, 0.2);
-            color: white;
-            border: 1px solid rgba(255, 255, 255, 0.3);
-            border-radius: 6px;
-            font-size: 12px;
-            font-weight: 600;
+            background: #fff;
+            color: black;
+            border: none;
+            border-radius: 10px;
+            font-size: 13px;
+            font-weight: 500;
+            font-family: 'Inter', sans-serif;
             cursor: pointer;
             transition: all 0.2s ease;
         `;
         addChildBtn.onmouseenter = () => {
-            addChildBtn.style.background = "rgba(255, 255, 255, 0.3)";
+            addChildBtn.style.opacity = "0.9";
         };
         addChildBtn.onmouseleave = () => {
-            addChildBtn.style.background = "rgba(255, 255, 255, 0.2)";
+            addChildBtn.style.opacity = "1";
         };
         addChildBtn.onclick = (e) => {
             e.stopPropagation();
@@ -834,19 +1526,21 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
             moveUpBtn.title = "Move Up";
             moveUpBtn.style.cssText = `
                 padding: 6px 10px;
-                background: rgba(255, 255, 255, 0.2);
-                color: white;
-                border: 1px solid rgba(255, 255, 255, 0.3);
-                border-radius: 6px;
+                background: white;
+                                border: 1px solid #fff;
+
+                color: #1F2937;
+                border-radius: 10px;
                 font-size: 12px;
+                font-family: 'Inter', sans-serif;
                 cursor: pointer;
                 transition: all 0.2s ease;
             `;
             moveUpBtn.onmouseenter = () => {
-                moveUpBtn.style.background = "rgba(255, 255, 255, 0.3)";
+                moveUpBtn.style.background = "#F5F5F7";
             };
             moveUpBtn.onmouseleave = () => {
-                moveUpBtn.style.background = "rgba(255, 255, 255, 0.2)";
+                moveUpBtn.style.background = "white";
             };
             moveUpBtn.onclick = (e) => {
                 e.stopPropagation();
@@ -866,19 +1560,21 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
             moveDownBtn.title = "Move Down";
             moveDownBtn.style.cssText = `
                 padding: 6px 10px;
-                background: rgba(255, 255, 255, 0.2);
-                color: white;
-                border: 1px solid rgba(255, 255, 255, 0.3);
-                border-radius: 6px;
+                background: white;
+                color: #1F2937;
+                border-radius: 10px;
                 font-size: 12px;
+                font-family: 'Inter', sans-serif;
                 cursor: pointer;
                 transition: all 0.2s ease;
+            border: 1px solid #fff;
+
             `;
             moveDownBtn.onmouseenter = () => {
-                moveDownBtn.style.background = "rgba(255, 255, 255, 0.3)";
+                moveDownBtn.style.background = "#F5F5F7";
             };
             moveDownBtn.onmouseleave = () => {
-                moveDownBtn.style.background = "rgba(255, 255, 255, 0.2)";
+                moveDownBtn.style.background = "white";
             };
             moveDownBtn.onclick = (e) => {
                 e.stopPropagation();
@@ -897,19 +1593,21 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
         editBtn.title = "Edit Section";
         editBtn.style.cssText = `
             padding: 6px 10px;
-            background: rgba(255, 255, 255, 0.2);
-            color: white;
-            border: 1px solid rgba(255, 255, 255, 0.3);
-            border-radius: 6px;
+            background: white;
+            color: #1F2937;
+            border: 1px solid #fff;
+            border-radius: 10px;
             font-size: 14px;
+            font-family: 'Inter', sans-serif;
             cursor: pointer;
             transition: all 0.2s ease;
+            transform: rotateY(180deg);
         `;
         editBtn.onmouseenter = () => {
-            editBtn.style.background = "rgba(255, 255, 255, 0.3)";
+            editBtn.style.background = "#F5F5F7";
         };
         editBtn.onmouseleave = () => {
-            editBtn.style.background = "rgba(255, 255, 255, 0.2)";
+            editBtn.style.background = "white";
         };
         editBtn.onclick = (e) => {
             e.stopPropagation();
@@ -921,18 +1619,30 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
         // Delete Section button
         const dangerColor = this.getDangerColor();
         const deleteBtn = document.createElement("button");
-        deleteBtn.textContent = "✕";
+        deleteBtn.innerHTML = `
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M2 4H14" stroke="#FF3B30" stroke-width="1.33333" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M12.6666 4V13.3333C12.6666 14 11.9999 14.6667 11.3333 14.6667H4.66659C3.99992 14.6667 3.33325 14 3.33325 13.3333V4" stroke="#FF3B30" stroke-width="1.33333" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M5.33325 4.00001V2.66668C5.33325 2.00001 5.99992 1.33334 6.66659 1.33334H9.33325C9.99992 1.33334 10.6666 2.00001 10.6666 2.66668V4.00001" stroke="#FF3B30" stroke-width="1.33333" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M6.66675 7.33334V11.3333" stroke="#FF3B30" stroke-width="1.33333" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M9.33325 7.33334V11.3333" stroke="#FF3B30" stroke-width="1.33333" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+        `;
         deleteBtn.title = "Delete Section";
         deleteBtn.style.cssText = `
             padding: 6px 10px;
-            background: ${dangerColor};
+            background: #fff;
             color: white;
             border: none;
             border-radius: 6px;
             font-size: 14px;
+            font-family: 'Inter', sans-serif;
             cursor: pointer;
             transition: all 0.2s ease;
             opacity: 0.9;
+            display: flex;
+            align-items: center;
+            justify-content: center;
         `;
         deleteBtn.onmouseenter = () => {
             deleteBtn.style.opacity = "1";
@@ -940,9 +1650,9 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
         deleteBtn.onmouseleave = () => {
             deleteBtn.style.opacity = "0.9";
         };
-        deleteBtn.onclick = (e) => {
+        deleteBtn.onclick = async (e) => {
             e.stopPropagation();
-            if (confirm(`Delete section "${section.sectionname}" and all its sub-sections and fields?`)) {
+            if (await this.showConfirm(`Delete section "${section.sectionname}" and all its sub-sections and fields?`)) {
                 const sectionIdsToDelete = this.getSectionAndChildrenIds(section.sectionid);
                 this.sections = this.sections.filter(s => !sectionIdsToDelete.includes(s.sectionid));
                 this.fieldmaps = this.fieldmaps.filter(fm => !sectionIdsToDelete.includes(fm.sectionid));
@@ -959,7 +1669,7 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
         const sectionContent = document.createElement("div");
         sectionContent.id = `content-${section.sectionid}`;
         sectionContent.style.cssText = `
-            padding: 16px;
+            padding: 20px;
             display: ${this.expandedSections.has(section.sectionid) ? "block" : "none"};
         `;
         
@@ -1015,7 +1725,9 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
         
         // Set initial expand state
         if (this.expandedSections.has(section.sectionid)) {
-            expandIcon.style.transform = "rotate(90deg)";
+            expandIcon.style.transform = "rotate(0deg)";
+        } else {
+            expandIcon.style.transform = "rotate(-90deg)";
         }
         
         sectionDiv.appendChild(sectionContent);
@@ -1039,9 +1751,9 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
         fieldDiv.style.cssText = `
             padding: 12px;
             margin-bottom: 8px;
-            background: #f9f9f9;
-            border: 1px solid #e5e5e7;
-            border-radius: 6px;
+            background: white;
+            border: 1px solid #E5E7EB;
+            border-radius: 8px;
             display: flex;
             justify-content: space-between;
             align-items: center;
@@ -1049,12 +1761,12 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
         `;
         const primaryColorFieldDiv = this.getPrimaryColor();
         fieldDiv.onmouseenter = () => {
-            fieldDiv.style.background = "#f0f0f0";
-            fieldDiv.style.borderColor = primaryColorFieldDiv;
+            fieldDiv.style.background = "#F5F5F7";
+            // fieldDiv.style.borderColor = primaryColorFieldDiv;
         };
         fieldDiv.onmouseleave = () => {
-            fieldDiv.style.background = "#f9f9f9";
-            fieldDiv.style.borderColor = "#e5e5e7";
+            fieldDiv.style.background = "white";
+            fieldDiv.style.borderColor = "#E5E7EB";
         };
         
         const fieldInfo = document.createElement("div");
@@ -1065,8 +1777,10 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
         fieldName.style.cssText = `
             font-weight: 500;
             font-size: 14px;
-            color: #1d1d1f;
+            color: #1F2937;
+            font-family: 'Inter', sans-serif;
             margin-bottom: 4px;
+            text-align: left;
         `;
         fieldInfo.appendChild(fieldName);
         
@@ -1075,8 +1789,10 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
         const displayType = isMasterItem ? `master` : fieldmap.fieldtype;
         details.textContent = `Type: ${displayType}${fieldmap.isrequired ? " | Required" : ""} | Sort: ${fieldmap.sortorder}`;
         details.style.cssText = `
-            font-size: 11px;
-            color: #86868b;
+            font-size: 12px;
+            color: #9CA3AF;
+            font-family: 'Inter', sans-serif;
+            text-align: left;
         `;
         fieldInfo.appendChild(details);
         fieldDiv.appendChild(fieldInfo);
@@ -1091,11 +1807,12 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
         moveUpBtn.title = "Move Up";
         moveUpBtn.style.cssText = `
             padding: 6px 10px;
-            background: #f3f2f1;
-            color: #1d1d1f;
-            border: none;
-            border-radius: 4px;
+            background: white;
+            color: #1F2937;
+            border: 1px solid #E5E7EB;
+            border-radius: 10px;
             font-size: 12px;
+            font-family: 'Inter', sans-serif;
             cursor: pointer;
             ${index === 0 ? "opacity: 0.5; cursor: not-allowed;" : ""}
         `;
@@ -1118,11 +1835,12 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
         moveDownBtn.title = "Move Down";
         moveDownBtn.style.cssText = `
             padding: 6px 10px;
-            background: #f3f2f1;
-            color: #1d1d1f;
-            border: none;
-            border-radius: 4px;
+            background: white;
+            color: #1F2937;
+            border: 1px solid #E5E7EB;
+            border-radius: 10px;
             font-size: 12px;
+            font-family: 'Inter', sans-serif;
             cursor: pointer;
             ${index === totalCount - 1 ? "opacity: 0.5; cursor: not-allowed;" : ""}
         `;
@@ -1145,12 +1863,15 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
         editBtn.title = "Edit Field";
         editBtn.style.cssText = `
             padding: 6px 10px;
-            background: ${this.getPrimaryColor()};
-            color: white;
+            background: #fff;
+            color: black;
             border: none;
-            border-radius: 4px;
-            font-size: 12px;
+            border-radius: 10px;
+            font-size: 13px;
+            font-family: 'Inter', sans-serif;
             cursor: pointer;
+            border: 1px solid #E5E7EB;
+            transform: rotateY(180deg);
         `;
         editBtn.onclick = (e) => {
             e.stopPropagation();
@@ -1162,20 +1883,33 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
         // Delete
         const dangerColorField = this.getDangerColor();
         const deleteBtn = document.createElement("button");
-        deleteBtn.textContent = "✕";
+        deleteBtn.innerHTML = `
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M2 4H14" stroke="#FF3B30" stroke-width="1.33333" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M12.6666 4V13.3333C12.6666 14 11.9999 14.6667 11.3333 14.6667H4.66659C3.99992 14.6667 3.33325 14 3.33325 13.3333V4" stroke="#FF3B30" stroke-width="1.33333" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M5.33325 4.00001V2.66668C5.33325 2.00001 5.99992 1.33334 6.66659 1.33334H9.33325C9.99992 1.33334 10.6666 2.00001 10.6666 2.66668V4.00001" stroke="#FF3B30" stroke-width="1.33333" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M6.66675 7.33334V11.3333" stroke="#FF3B30" stroke-width="1.33333" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M9.33325 7.33334V11.3333" stroke="#FF3B30" stroke-width="1.33333" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+        `;
         deleteBtn.title = "Delete Field";
         deleteBtn.style.cssText = `
             padding: 6px 10px;
-            background: ${dangerColorField};
+            background: #fff;
             color: white;
             border: none;
-            border-radius: 4px;
-            font-size: 12px;
+            border-radius: 10px;
+            font-size: 13px;
+            font-family: 'Inter', sans-serif;
             cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 1px solid #E5E7EB;
         `;
-        deleteBtn.onclick = (e) => {
+        deleteBtn.onclick = async (e) => {
             e.stopPropagation();
-            if (confirm(`Delete field "${fieldmap.fieldlabel}"?`)) {
+            if (await this.showConfirm(`Delete field "${fieldmap.fieldlabel}"?`)) {
                 this.fieldmaps = this.fieldmaps.filter(fm => fm.fieldid !== fieldmap.fieldid);
                 this.render();
                 this.updateOutput();
@@ -1205,12 +1939,12 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
         const addButton = document.createElement("button");
         addButton.textContent = "+ Add Section";
         addButton.style.cssText = `
-            padding: 12px 24px;
+            padding: 8px 16px;
             background: ${this.getPrimaryColor()};
             color: white;
             border: none;
             border-radius: 8px;
-            font-size: 14px;
+            font-size: 13px;
             font-weight: 600;
             cursor: pointer;
             margin-bottom: 24px;
@@ -1235,9 +1969,9 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
             const emptyMsg = document.createElement("div");
             emptyMsg.textContent = "No sections added yet. Click 'Add Section' to get started.";
             emptyMsg.style.cssText = `
-                text-align: center;
+                text-align: left;
                 padding: 40px;
-                color: #86868b;
+                color: #9CA3AF;
                 font-size: 14px;
             `;
             sectionDiv.appendChild(emptyMsg);
@@ -1259,9 +1993,9 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
                 // Create parent section item
                 const parentItem = document.createElement("div");
                 parentItem.style.cssText = `
-                    border: 2px solid #e5e5e7;
+                    border: 1px solid #E5E7EB;
                     border-radius: 8px;
-                    background: #f9f9f9;
+                    background: white;
                     overflow: hidden;
                 `;
                 
@@ -1273,14 +2007,14 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
                     justify-content: space-between;
                     align-items: center;
                     cursor: pointer;
-                    background: #f0f0f0;
+                    background: #F5F5F7;
                     transition: background 0.2s ease;
                 `;
                 parentHeader.onmouseenter = () => {
-                    parentHeader.style.background = "#e8e8e8";
+                    parentHeader.style.opacity = "0.95";
                 };
                 parentHeader.onmouseleave = () => {
-                    parentHeader.style.background = "#f0f0f0";
+                    parentHeader.style.background = "#F5F5F7";
                 };
                 
                 const parentLeft = document.createElement("div");
@@ -1288,12 +2022,20 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
                 
                 // Expand/collapse icon
                 const expandIcon = document.createElement("span");
-                expandIcon.textContent = "▶";
+                expandIcon.innerHTML = `
+                    <svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M5 7.5L10 12.5L15 7.5" stroke="#9CA3AF" stroke-width="1.66667" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                `;
                 expandIcon.style.cssText = `
-                    font-size: 12px;
-                    color: #86868b;
-                    transition: transform 0.2s ease;
-                    display: inline-block;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    transition: transform 0.3s ease;
+                    flex-shrink: 0;
+                    width: 20px;
+                    height: 20px;
+                    transform: rotate(-90deg);
                 `;
                 expandIcon.id = `expand-icon-${parentSection.sectionid}`;
                 parentLeft.appendChild(expandIcon);
@@ -1306,8 +2048,9 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
                 parentName.style.cssText = `
                     font-weight: 600;
                     font-size: 16px;
-                    color: #1d1d1f;
+                    color: #1F2937;
                     margin-bottom: 4px;
+                    text-align: left;
                 `;
                 parentInfo.appendChild(parentName);
                 
@@ -1315,7 +2058,8 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
                 parentDetails.textContent = `Sort Order: ${parentSection.sortorder}`;
                 parentDetails.style.cssText = `
                     font-size: 12px;
-                    color: #86868b;
+                    color: #9CA3AF;
+                    text-align: left;
                 `;
                 parentInfo.appendChild(parentDetails);
                 parentLeft.appendChild(parentInfo);
@@ -1329,8 +2073,8 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
                 parentMoveUpBtn.textContent = "↑";
                 parentMoveUpBtn.style.cssText = `
                     padding: 8px 12px;
-                    background: #f3f2f1;
-                    color: #1d1d1f;
+                    background: white;
+                    color: #1F2937;
                     border: none;
                     border-radius: 6px;
                     font-size: 13px;
@@ -1352,8 +2096,8 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
                 parentMoveDownBtn.textContent = "↓";
                 parentMoveDownBtn.style.cssText = `
                     padding: 8px 12px;
-                    background: #f3f2f1;
-                    color: #1d1d1f;
+                    background: white;
+                    color: #1F2937;
                     border: none;
                     border-radius: 6px;
                     font-size: 13px;
@@ -1400,9 +2144,9 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
                     font-size: 13px;
                     cursor: pointer;
                 `;
-                parentDeleteBtn.onclick = (e) => {
+                parentDeleteBtn.onclick = async (e) => {
                     e.stopPropagation();
-                    if (confirm(`Delete section "${parentSection.sectionname}" and all its sub-sections? This will also delete all field maps for these sections.`)) {
+                    if (await this.showConfirm(`Delete section "${parentSection.sectionname}" and all its sub-sections? This will also delete all field maps for these sections.`)) {
                         // Delete parent and all its children
                         const sectionIdsToDelete = [parentSection.sectionid, ...childSections.map(c => c.sectionid)];
                         this.sections = this.sections.filter(s => !sectionIdsToDelete.includes(s.sectionid));
@@ -1432,12 +2176,12 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
                 parentHeader.onclick = () => {
                     const isExpanded = childrenContainer.style.display !== "none";
                     childrenContainer.style.display = isExpanded ? "none" : "block";
-                    expandIcon.style.transform = isExpanded ? "rotate(0deg)" : "rotate(90deg)";
+                    expandIcon.style.transform = isExpanded ? "rotate(-90deg)" : "rotate(0deg)";
                 };
                 
                 // Default to expanded
                 childrenContainer.style.display = "block";
-                expandIcon.style.transform = "rotate(90deg)";
+                expandIcon.style.transform = "rotate(0deg)";
                 
                 // Add child sections
                 if (childSections.length === 0) {
@@ -1445,8 +2189,8 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
                     noChildrenMsg.textContent = "No sub-sections";
                     noChildrenMsg.style.cssText = `
                         padding: 12px;
-                        text-align: center;
-                        color: #86868b;
+                        text-align: left;
+                        color: #9CA3AF;
                         font-size: 12px;
                         font-style: italic;
                     `;
@@ -1457,7 +2201,7 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
                         childItem.style.cssText = `
                             padding: 12px;
                             margin-bottom: 8px;
-                            border: 1px solid #e5e5e7;
+                            border: 1px solid #E5E7EB;
                             border-radius: 6px;
                             display: flex;
                             justify-content: space-between;
@@ -1474,7 +2218,7 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
                         childName.style.cssText = `
                             font-weight: 500;
                             font-size: 14px;
-                            color: #1d1d1f;
+                            color: #1F2937;
                             margin-bottom: 4px;
                         `;
                         childInfo.appendChild(childName);
@@ -1483,7 +2227,7 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
                         childDetails.textContent = `Sort Order: ${childSection.sortorder}`;
                         childDetails.style.cssText = `
                             font-size: 11px;
-                            color: #86868b;
+                            color: #9CA3AF;
                         `;
                         childInfo.appendChild(childDetails);
                         childItem.appendChild(childInfo);
@@ -1496,8 +2240,8 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
                         childMoveUpBtn.textContent = "↑";
                         childMoveUpBtn.style.cssText = `
                             padding: 6px 10px;
-                            background: #f3f2f1;
-                            color: #1d1d1f;
+                            background: white;
+                            color: #1F2937;
                             border: none;
                             border-radius: 6px;
                             font-size: 12px;
@@ -1519,8 +2263,8 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
                         childMoveDownBtn.textContent = "↓";
                         childMoveDownBtn.style.cssText = `
                             padding: 6px 10px;
-                            background: #f3f2f1;
-                            color: #1d1d1f;
+                            background: white;
+                            color: #1F2937;
                             border: none;
                             border-radius: 6px;
                             font-size: 12px;
@@ -1567,9 +2311,9 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
                             font-size: 12px;
                             cursor: pointer;
                         `;
-                        childDeleteBtn.onclick = (e) => {
+                        childDeleteBtn.onclick = async (e) => {
                             e.stopPropagation();
-                            if (confirm(`Delete sub-section "${childSection.sectionname}"? This will also delete all field maps for this section.`)) {
+                            if (await this.showConfirm(`Delete sub-section "${childSection.sectionname}"? This will also delete all field maps for this section.`)) {
                                 this.sections = this.sections.filter(s => s.sectionid !== childSection.sectionid);
                                 this.fieldmaps = this.fieldmaps.filter(fm => fm.sectionid !== childSection.sectionid);
                                 this.render();
@@ -1621,6 +2365,7 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
             align-items: center;
             justify-content: center;
             z-index: 10000;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
         `;
         
         const modalContent = document.createElement("div");
@@ -1632,6 +2377,7 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
             max-width: 600px;
             max-height: 90vh;
             overflow-y: auto;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
         `;
         
         const title = document.createElement("h2");
@@ -1640,7 +2386,8 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
             margin: 0 0 24px 0;
             font-size: 20px;
             font-weight: 600;
-            color: #1d1d1f;
+            color: #1F2937;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
         `;
         modalContent.appendChild(title);
         
@@ -1661,8 +2408,10 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
             display: block;
             margin-bottom: 8px;
             font-weight: 600;
-            color: #1d1d1f;
+            color: #1F2937;
             font-size: 14px;
+            text-align: left;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
         `;
         sectionNameDiv.appendChild(sectionNameLabel);
         
@@ -1671,11 +2420,13 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
         sectionNameInput.value = String(formData.sectionname || "");
         sectionNameInput.style.cssText = `
             width: 100%;
-            padding: 12px;
-            border: 2px solid #e5e5e7;
+            height: 38px;
+            padding: 5px 12px;
+            border: 1px solid #E5E7EB;
             border-radius: 8px;
             font-size: 14px;
             box-sizing: border-box;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
         `;
         sectionNameInput.oninput = () => {
             formData.sectionname = sectionNameInput.value || null;
@@ -1693,19 +2444,23 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
             display: block;
             margin-bottom: 8px;
             font-weight: 600;
-            color: #1d1d1f;
+            color: #1F2937;
             font-size: 14px;
+            text-align: left;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
         `;
         parentSectionDiv.appendChild(parentSectionLabel);
         
         const parentSectionSelect = document.createElement("select");
         parentSectionSelect.style.cssText = `
             width: 100%;
-            padding: 12px;
-            border: 2px solid #e5e5e7;
+            height: 38px;
+            padding: 5px 12px;
+            border: 1px solid #E5E7EB;
             border-radius: 8px;
             font-size: 14px;
             box-sizing: border-box;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
         `;
         
         // Add "None" option for top-level section
@@ -1785,15 +2540,23 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
         const cancelBtn = document.createElement("button");
         cancelBtn.textContent = "Cancel";
         cancelBtn.style.cssText = `
-            padding: 12px 24px;
-            background: #f3f2f1;
-            color: #1d1d1f;
-            border: none;
+            padding: 8px 16px;
+            background: white;
+            color: #1F2937;
+            border: 1px solid #E5E7EB;
             border-radius: 8px;
-            font-size: 14px;
+            font-size: 13px;
             font-weight: 600;
             cursor: pointer;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
+            transition: background-color 0.2s ease;
         `;
+        cancelBtn.onmouseenter = () => {
+            cancelBtn.style.backgroundColor = "#F5F5F7";
+        };
+        cancelBtn.onmouseleave = () => {
+            cancelBtn.style.backgroundColor = "white";
+        };
         cancelBtn.onclick = () => {
             document.body.removeChild(modal);
         };
@@ -1801,18 +2564,26 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
         const saveBtn = document.createElement("button");
         saveBtn.textContent = "Save";
         saveBtn.style.cssText = `
-            padding: 12px 24px;
+            padding: 8px 16px;
             background: ${this.getPrimaryColor()};
             color: white;
             border: none;
             border-radius: 8px;
-            font-size: 14px;
+            font-size: 13px;
             font-weight: 600;
             cursor: pointer;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
+            transition: opacity 0.2s ease;
         `;
-        saveBtn.onclick = () => {
+        saveBtn.onmouseenter = () => {
+            saveBtn.style.opacity = "0.9";
+        };
+        saveBtn.onmouseleave = () => {
+            saveBtn.style.opacity = "1";
+        };
+        saveBtn.onclick = async () => {
             if (!formData.sectionname) {
-                alert("Please fill in required fields");
+                await this.showAlert("Please fill in required fields");
                 return;
             }
             
@@ -1870,9 +2641,9 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
             const emptyMsg = document.createElement("div");
             emptyMsg.textContent = "Please add sections first before mapping fields.";
             emptyMsg.style.cssText = `
-                text-align: center;
+                text-align: left;
                 padding: 40px;
-                color: #86868b;
+                color: #9CA3AF;
                 font-size: 14px;
             `;
             fieldmapsDiv.appendChild(emptyMsg);
@@ -1907,9 +2678,9 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
             // Parent section item (can also contain fields in Type1)
             const parentItem = document.createElement("div");
             parentItem.style.cssText = `
-                border: 2px solid #e5e5e7;
+                border: 1px solid #E5E7EB;
                 border-radius: 8px;
-                background: #f9f9f9;
+                background: white;
                 margin-bottom: 24px;
                 overflow: hidden;
             `;
@@ -1917,11 +2688,11 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
             const parentHeader = document.createElement("div");
             parentHeader.style.cssText = `
                 padding: 16px;
-                background: #f0f0f0;
+                background: #F5F5F7;
                 font-weight: 600;
                 font-size: 16px;
-                color: #1d1d1f;
-                border-bottom: 2px solid #e5e5e7;
+                color: #1F2937;
+                border-bottom: 2px solid #E5E7EB;
                 display: flex;
                 justify-content: space-between;
                 align-items: center;
@@ -1955,7 +2726,7 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
             const parentFieldmaps = (fieldmapsBySection.get(parentSection.sectionid) || []).sort((a, b) => a.sortorder - b.sortorder);
             if (parentFieldmaps.length > 0) {
                 const parentFieldsContainer = document.createElement("div");
-                parentFieldsContainer.style.cssText = "padding: 16px; background: white; border-bottom: 1px solid #e5e5e7;";
+                parentFieldsContainer.style.cssText = "padding: 16px; background: white; border-bottom: 1px solid #E5E7EB;";
                 
                 parentFieldmaps.forEach((fieldmap, index) => {
                     const fieldmapItem = this.createFieldmapItem(fieldmap, index, parentFieldmaps.length, parentSection.sectionid);
@@ -1972,7 +2743,7 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
                 const childSectionDiv = document.createElement("div");
                 childSectionDiv.style.cssText = `
                     padding: 16px;
-                    border-bottom: 1px solid #e5e5e7;
+                    border-bottom: 1px solid #E5E7EB;
                     background: white;
                 `;
                 
@@ -1984,7 +2755,7 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
                     align-items: center;
                     margin-bottom: 12px;
                     padding-bottom: 8px;
-                    border-bottom: 1px dashed #e5e5e7;
+                    border-bottom: 1px dashed #E5E7EB;
                 `;
                 
                 const childTitle = document.createElement("div");
@@ -1992,7 +2763,7 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
                 childTitle.style.cssText = `
                     font-weight: 600;
                     font-size: 14px;
-                    color: #1d1d1f;
+                    color: #1F2937;
                 `;
                 childHeader.appendChild(childTitle);
                 
@@ -2021,8 +2792,8 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
                     emptyMsg.textContent = "No fields mapped. Click 'Add Field' to map a field.";
                     emptyMsg.style.cssText = `
                         padding: 12px;
-                        text-align: center;
-                        color: #86868b;
+                        text-align: left;
+                        color: #9CA3AF;
                         font-size: 12px;
                         font-style: italic;
                         background: #fafafa;
@@ -2051,7 +2822,7 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
         fieldmapItem.style.cssText = `
             padding: 12px;
             margin-bottom: 8px;
-            border: 1px solid #e5e5e7;
+            border: 1px solid #E5E7EB;
             border-radius: 6px;
             display: flex;
             justify-content: space-between;
@@ -2067,8 +2838,9 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
         fieldName.style.cssText = `
             font-weight: 500;
             font-size: 14px;
-            color: #1d1d1f;
+            color: #1F2937;
             margin-bottom: 4px;
+            text-align: left;
         `;
         fieldmapInfo.appendChild(fieldName);
         
@@ -2078,7 +2850,8 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
         details.textContent = `Type: ${displayType} | Sort Order: ${fieldmap.sortorder}`;
         details.style.cssText = `
             font-size: 11px;
-            color: #86868b;
+            color: #9CA3AF;
+            text-align: left;
         `;
         fieldmapInfo.appendChild(details);
         fieldmapItem.appendChild(fieldmapInfo);
@@ -2091,11 +2864,12 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
         moveUpBtn.textContent = "↑";
         moveUpBtn.style.cssText = `
             padding: 6px 10px;
-            background: #f3f2f1;
-            color: #1d1d1f;
-            border: none;
-            border-radius: 4px;
+            background: white;
+            color: #1F2937;
+            border: 1px solid #E5E7EB;
+            border-radius: 6px;
             font-size: 12px;
+            font-family: 'Inter', sans-serif;
             cursor: pointer;
             ${index === 0 ? "opacity: 0.5; cursor: not-allowed;" : ""}
         `;
@@ -2114,11 +2888,12 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
         moveDownBtn.textContent = "↓";
         moveDownBtn.style.cssText = `
             padding: 6px 10px;
-            background: #f3f2f1;
-            color: #1d1d1f;
-            border: none;
-            border-radius: 4px;
+            background: white;
+            color: #1F2937;
+            border: 1px solid #E5E7EB;
+            border-radius: 6px;
             font-size: 12px;
+            font-family: 'Inter', sans-serif;
             cursor: pointer;
             ${index === totalCount - 1 ? "opacity: 0.5; cursor: not-allowed;" : ""}
         `;
@@ -2161,8 +2936,8 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
             font-size: 12px;
             cursor: pointer;
         `;
-        deleteBtn.onclick = () => {
-            if (confirm(`Delete field map for "${fieldmap.fieldlabel}"?`)) {
+        deleteBtn.onclick = async () => {
+            if (await this.showConfirm(`Delete field map for "${fieldmap.fieldlabel}"?`)) {
                 this.fieldmaps = this.fieldmaps.filter(fm => fm.fieldid !== fieldmap.fieldid);
                 this.render();
                 this.updateOutput();
@@ -2219,6 +2994,7 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
             align-items: center;
             justify-content: center;
             z-index: 10000;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
         `;
         
         const modalContent = document.createElement("div");
@@ -2230,6 +3006,7 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
             max-width: 600px;
             max-height: 90vh;
             overflow-y: auto;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
         `;
         
         const title = document.createElement("h2");
@@ -2238,7 +3015,8 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
             margin: 0 0 24px 0;
             font-size: 20px;
             font-weight: 600;
-            color: #1d1d1f;
+            color: #1F2937;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
         `;
         modalContent.appendChild(title);
         
@@ -2254,8 +3032,10 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
             display: block;
             margin-bottom: 8px;
             font-weight: 600;
-            color: #1d1d1f;
+            color: #1F2937;
             font-size: 14px;
+            text-align: left;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
         `;
         sectionDiv.appendChild(sectionLabel);
         
@@ -2263,11 +3043,13 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
         sectionSelect.id = "fieldmap-section-select";
         sectionSelect.style.cssText = `
             width: 100%;
-            padding: 12px;
-            border: 2px solid #e5e5e7;
+            height: 38px;
+            padding: 5px 12px;
+            border: 1px solid #E5E7EB;
             border-radius: 8px;
             font-size: 14px;
             box-sizing: border-box;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
         `;
         
         // Show all sections (Type1 allows fields in any section)
@@ -2314,8 +3096,10 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
             display: block;
             margin-bottom: 8px;
             font-weight: 600;
-            color: #1d1d1f;
+            color: #1F2937;
             font-size: 14px;
+            text-align: left;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
         `;
         fieldLabelDiv.appendChild(fieldLabelLabel);
         
@@ -2325,11 +3109,13 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
         fieldLabelInput.value = String(formData.fieldlabel || "");
         fieldLabelInput.style.cssText = `
             width: 100%;
-            padding: 12px;
-            border: 2px solid #e5e5e7;
+            height: 38px;
+            padding: 5px 12px;
+            border: 1px solid #E5E7EB;
             border-radius: 8px;
             font-size: 14px;
             box-sizing: border-box;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
         `;
         fieldLabelInput.oninput = () => {
             formData.fieldlabel = fieldLabelInput.value;
@@ -2347,8 +3133,10 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
             display: block;
             margin-bottom: 8px;
             font-weight: 600;
-            color: #1d1d1f;
+            color: #1F2937;
             font-size: 14px;
+            text-align: left;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
         `;
         fieldTypeDiv.appendChild(fieldTypeLabel);
         
@@ -2356,11 +3144,13 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
         fieldTypeSelect.id = "fieldmap-fieldtype";
         fieldTypeSelect.style.cssText = `
             width: 100%;
-            padding: 12px;
-            border: 2px solid #e5e5e7;
+            height: 38px;
+            padding: 5px 12px;
+            border: 1px solid #E5E7EB;
             border-radius: 8px;
             font-size: 14px;
             box-sizing: border-box;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
         `;
         
         FIELD_TYPES.forEach(type => {
@@ -2407,38 +3197,46 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
         const cancelBtn = document.createElement("button");
         cancelBtn.textContent = "Cancel";
         cancelBtn.style.cssText = `
-            padding: 12px 24px;
-            background: #f3f2f1;
-            color: #1d1d1f;
-            border: none;
+            padding: 8px 16px;
+            background: white;
+            color: #1F2937;
+            border: 1px solid #E5E7EB;
             border-radius: 8px;
-            font-size: 14px;
+            font-size: 13px;
             font-weight: 600;
             cursor: pointer;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
+            transition: background-color 0.2s ease;
         `;
+        cancelBtn.onmouseenter = () => {
+            cancelBtn.style.backgroundColor = "#F5F5F7";
+        };
+        cancelBtn.onmouseleave = () => {
+            cancelBtn.style.backgroundColor = "white";
+        };
         cancelBtn.onclick = () => {
             document.body.removeChild(modal);
         };
         
         // Helper function to save the current fieldmap
-        const saveCurrentFieldmap = (closeModal: boolean = true) => {
+        const saveCurrentFieldmap = async (closeModal: boolean = true): Promise<boolean> => {
             // Read values from UI inputs
             const sectionSelect = modalContent.querySelector("#fieldmap-section-select") as HTMLSelectElement;
             const fieldLabelInput = modalContent.querySelector("#fieldmap-fieldlabel") as HTMLInputElement;
             const fieldTypeSelect = modalContent.querySelector("#fieldmap-fieldtype") as HTMLSelectElement;
             
             if (!sectionSelect || !sectionSelect.value) {
-                alert("Please select a section");
+                await this.showAlert("Please select a section");
                 return false;
             }
             
             if (!fieldLabelInput || !fieldLabelInput.value.trim()) {
-                alert("Please fill in Field Label");
+                await this.showAlert("Please fill in Field Label");
                 return false;
             }
             
             if (!fieldTypeSelect || !fieldTypeSelect.value) {
-                alert("Please select a Field Type");
+                await this.showAlert("Please select a Field Type");
                 return false;
             }
             
@@ -2465,7 +3263,7 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
                 if (masterSelect && masterSelect.value) {
                     options = masterSelect.value; // Store category name in options for master type
                 } else {
-                    alert("Please select a master item category");
+                    await this.showAlert("Please select a master item category");
                     return false;
                 }
             }
@@ -2476,8 +3274,8 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
                 hinttexts = hinttextsInput.value.trim();
             }
             
-            // Read unit (for number, continuous)
-            if (fieldType === "number" || fieldType === "continuous") {
+            // Read unit (for number)
+            if (fieldType === "number") {
                 const unitInput = modalContent.querySelector("#fieldmap-unit") as HTMLInputElement;
                 if (unitInput && unitInput.value.trim()) {
                     unit = unitInput.value.trim();
@@ -2540,17 +3338,25 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
         const saveBtn = document.createElement("button");
         saveBtn.textContent = "Save";
         saveBtn.style.cssText = `
-            padding: 12px 24px;
+            padding: 8px 16px;
             background: ${this.getPrimaryColor()};
             color: white;
             border: none;
             border-radius: 8px;
-            font-size: 14px;
+            font-size: 13px;
             font-weight: 600;
             cursor: pointer;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
+            transition: opacity 0.2s ease;
         `;
-        saveBtn.onclick = () => {
-            if (saveCurrentFieldmap(true)) {
+        saveBtn.onmouseenter = () => {
+            saveBtn.style.opacity = "0.9";
+        };
+        saveBtn.onmouseleave = () => {
+            saveBtn.style.opacity = "1";
+        };
+        saveBtn.onclick = async () => {
+            if (await saveCurrentFieldmap(true)) {
                 document.body.removeChild(modal);
                 this.editingFieldMapId = null;
                 this.render();
@@ -2562,17 +3368,25 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
             addAnotherBtn = document.createElement("button");
             addAnotherBtn.textContent = "Save & Add Another";
             addAnotherBtn.style.cssText = `
-                padding: 12px 24px;
+                padding: 8px 16px;
                 background: #107c10;
                 color: white;
                 border: none;
                 border-radius: 8px;
-                font-size: 14px;
+                font-size: 13px;
                 font-weight: 600;
                 cursor: pointer;
+                font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
+                transition: opacity 0.2s ease;
             `;
-            addAnotherBtn.onclick = () => {
-                if (saveCurrentFieldmap(false)) {
+            addAnotherBtn.onmouseenter = () => {
+                if (addAnotherBtn) addAnotherBtn.style.opacity = "0.9";
+            };
+            addAnotherBtn.onmouseleave = () => {
+                if (addAnotherBtn) addAnotherBtn.style.opacity = "1";
+            };
+            addAnotherBtn.onclick = async () => {
+                if (await saveCurrentFieldmap(false)) {
                     // Reset form for another fieldmap
                     const sectionSelect = modalContent.querySelector("#fieldmap-section-select") as HTMLSelectElement;
                     const fieldLabelInput = modalContent.querySelector("#fieldmap-fieldlabel") as HTMLInputElement;
@@ -2652,8 +3466,10 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
                 display: block;
                 margin-bottom: 8px;
                 font-weight: 600;
-                color: #1d1d1f;
+                color: #1F2937;
                 font-size: 14px;
+                text-align: left;
+                font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
             `;
             optionsDiv.appendChild(optionsLabel);
             
@@ -2664,11 +3480,13 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
             optionsInput.value = String(formData.options || "");
             optionsInput.style.cssText = `
                 width: 100%;
-                padding: 12px;
-                border: 2px solid #e5e5e7;
+                height: 38px;
+                padding: 5px 12px;
+                border: 1px solid #E5E7EB;
                 border-radius: 8px;
                 font-size: 14px;
                 box-sizing: border-box;
+                font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
             `;
             optionsInput.oninput = () => {
                 formData.options = optionsInput.value || null;
@@ -2686,8 +3504,10 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
                 display: block;
                 margin-bottom: 8px;
                 font-weight: 600;
-                color: #1d1d1f;
+                color: #1F2937;
                 font-size: 14px;
+                text-align: left;
+                font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
             `;
             masterDiv.appendChild(masterLabel);
             
@@ -2695,11 +3515,13 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
             masterSelect.id = "fieldmap-master-category";
             masterSelect.style.cssText = `
                 width: 100%;
-                padding: 12px;
-                border: 2px solid #e5e5e7;
+                height: 38px;
+                padding: 5px 12px;
+                border: 1px solid #E5E7EB;
                 border-radius: 8px;
                 font-size: 14px;
                 box-sizing: border-box;
+                font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
             `;
             
             const masterItemsList = this.masterItems
@@ -2742,8 +3564,8 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
             additionalFieldsContainer.appendChild(masterDiv);
         }
         
-        // Unit, Min Value, Max Value (for number, continuous)
-        if (fieldType === "number" || fieldType === "continuous") {
+        // Unit, Min Value, Max Value (for number)
+        if (fieldType === "number") {
             // Unit
             const unitDiv = document.createElement("div");
             unitDiv.style.cssText = "margin-bottom: 20px;";
@@ -2754,8 +3576,10 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
                 display: block;
                 margin-bottom: 8px;
                 font-weight: 600;
-                color: #1d1d1f;
+                color: #1F2937;
                 font-size: 14px;
+                text-align: left;
+                font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
             `;
             unitDiv.appendChild(unitLabel);
             
@@ -2766,11 +3590,13 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
             unitInput.value = String(formData.unit || "");
             unitInput.style.cssText = `
                 width: 100%;
-                padding: 12px;
-                border: 2px solid #e5e5e7;
+                height: 38px;
+                padding: 5px 12px;
+                border: 1px solid #E5E7EB;
                 border-radius: 8px;
                 font-size: 14px;
                 box-sizing: border-box;
+                font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
             `;
             unitInput.oninput = () => {
                 formData.unit = unitInput.value || null;
@@ -2788,8 +3614,10 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
                 display: block;
                 margin-bottom: 8px;
                 font-weight: 600;
-                color: #1d1d1f;
+                color: #1F2937;
                 font-size: 14px;
+                text-align: left;
+                font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
             `;
             minValueDiv.appendChild(minValueLabel);
             
@@ -2800,11 +3628,13 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
             minValueInput.value = String(formData.minvalue || "");
             minValueInput.style.cssText = `
                 width: 100%;
-                padding: 12px;
-                border: 2px solid #e5e5e7;
+                height: 38px;
+                padding: 5px 12px;
+                border: 1px solid #E5E7EB;
                 border-radius: 8px;
                 font-size: 14px;
                 box-sizing: border-box;
+                font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
             `;
             minValueInput.oninput = () => {
                 formData.minvalue = minValueInput.value || null;
@@ -2822,8 +3652,10 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
                 display: block;
                 margin-bottom: 8px;
                 font-weight: 600;
-                color: #1d1d1f;
+                color: #1F2937;
                 font-size: 14px;
+                text-align: left;
+                font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
             `;
             maxValueDiv.appendChild(maxValueLabel);
             
@@ -2834,11 +3666,13 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
             maxValueInput.value = String(formData.maxvalue || "");
             maxValueInput.style.cssText = `
                 width: 100%;
-                padding: 12px;
-                border: 2px solid #e5e5e7;
+                height: 38px;
+                padding: 5px 12px;
+                border: 1px solid #E5E7EB;
                 border-radius: 8px;
                 font-size: 14px;
                 box-sizing: border-box;
+                font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
             `;
             maxValueInput.oninput = () => {
                 formData.maxvalue = maxValueInput.value || null;
@@ -2857,8 +3691,10 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
             display: block;
             margin-bottom: 8px;
             font-weight: 600;
-            color: #1d1d1f;
+            color: #1F2937;
             font-size: 14px;
+            text-align: left;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
         `;
         hinttextsDiv.appendChild(hinttextsLabel);
         
@@ -2869,11 +3705,13 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
         hinttextsInput.value = String(formData.hinttexts || "");
         hinttextsInput.style.cssText = `
             width: 100%;
-            padding: 12px;
-            border: 2px solid #e5e5e7;
+            height: 38px;
+            padding: 5px 12px;
+            border: 1px solid #E5E7EB;
             border-radius: 8px;
             font-size: 14px;
             box-sizing: border-box;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
         `;
         hinttextsInput.oninput = () => {
             formData.hinttexts = hinttextsInput.value || null;
@@ -2891,9 +3729,10 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
             align-items: center;
             gap: 8px;
             font-weight: 600;
-            color: #1d1d1f;
+            color: #1F2937;
             font-size: 14px;
             cursor: pointer;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
         `;
         
         const requiredCheckbox = document.createElement("input");
@@ -2963,5 +3802,213 @@ export class TemplateCreationPCFType1V1 implements ComponentFramework.StandardCo
     // Update output properties
     private updateOutput(): void {
         this.notifyOutputChanged();
+    }
+
+    // Custom styled alert dialog matching theme
+    private showAlert(message: string): Promise<void> {
+        return new Promise((resolve) => {
+            const modal = document.createElement("div");
+            modal.style.cssText = `
+                position: fixed;
+                top: 0;
+                left: 0;
+                right: 0;
+                bottom: 0;
+                background: rgba(0, 0, 0, 0.5);
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                z-index: 10001;
+                font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
+            `;
+            
+            const modalContent = document.createElement("div");
+            modalContent.style.cssText = `
+                background: white;
+                border-radius: 12px;
+                padding: 32px;
+                width: 90%;
+                max-width: 400px;
+                box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
+                font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
+            `;
+            
+            const messageDiv = document.createElement("div");
+            messageDiv.textContent = message;
+            messageDiv.style.cssText = `
+                margin: 0 0 24px 0;
+                font-size: 14px;
+                font-weight: 400;
+                color: #1F2937;
+                line-height: 1.5;
+                font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
+            `;
+            modalContent.appendChild(messageDiv);
+            
+            const buttons = document.createElement("div");
+            buttons.style.cssText = `
+                display: flex;
+                gap: 12px;
+                justify-content: flex-end;
+            `;
+            
+            const okBtn = document.createElement("button");
+            okBtn.textContent = "OK";
+            okBtn.style.cssText = `
+                padding: 8px 16px;
+                background: ${this.getPrimaryColor()};
+                color: white;
+                border: none;
+                border-radius: 8px;
+                font-size: 13px;
+                font-weight: 600;
+                cursor: pointer;
+                font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
+                transition: opacity 0.2s ease;
+            `;
+            okBtn.onmouseenter = () => {
+                okBtn.style.opacity = "0.9";
+            };
+            okBtn.onmouseleave = () => {
+                okBtn.style.opacity = "1";
+            };
+            okBtn.onclick = () => {
+                document.body.removeChild(modal);
+                resolve();
+            };
+            
+            buttons.appendChild(okBtn);
+            modalContent.appendChild(buttons);
+            modal.appendChild(modalContent);
+            document.body.appendChild(modal);
+            
+            // Close on background click
+            modal.onclick = (e) => {
+                if (e.target === modal) {
+                    document.body.removeChild(modal);
+                    resolve();
+                }
+            };
+            
+            // Focus on OK button
+            setTimeout(() => okBtn.focus(), 100);
+        });
+    }
+
+    // Custom styled confirm dialog matching theme
+    private showConfirm(message: string): Promise<boolean> {
+        return new Promise((resolve) => {
+            const modal = document.createElement("div");
+            modal.style.cssText = `
+                position: fixed;
+                top: 0;
+                left: 0;
+                right: 0;
+                bottom: 0;
+                background: rgba(0, 0, 0, 0.5);
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                z-index: 10001;
+                font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
+            `;
+            
+            const modalContent = document.createElement("div");
+            modalContent.style.cssText = `
+                background: white;
+                border-radius: 12px;
+                padding: 32px;
+                width: 90%;
+                max-width: 400px;
+                box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
+                font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
+            `;
+            
+            const messageDiv = document.createElement("div");
+            messageDiv.textContent = message;
+            messageDiv.style.cssText = `
+                margin: 0 0 24px 0;
+                font-size: 14px;
+                font-weight: 400;
+                color: #1F2937;
+                line-height: 1.5;
+                font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
+            `;
+            modalContent.appendChild(messageDiv);
+            
+            const buttons = document.createElement("div");
+            buttons.style.cssText = `
+                display: flex;
+                gap: 12px;
+                justify-content: flex-end;
+            `;
+            
+            const cancelBtn = document.createElement("button");
+            cancelBtn.textContent = "Cancel";
+            cancelBtn.style.cssText = `
+                padding: 8px 16px;
+                background: white;
+                color: #1F2937;
+                border: 1px solid #E5E7EB;
+                border-radius: 8px;
+                font-size: 13px;
+                font-weight: 600;
+                cursor: pointer;
+                font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
+                transition: background-color 0.2s ease;
+            `;
+            cancelBtn.onmouseenter = () => {
+                cancelBtn.style.backgroundColor = "#F5F5F7";
+            };
+            cancelBtn.onmouseleave = () => {
+                cancelBtn.style.backgroundColor = "white";
+            };
+            cancelBtn.onclick = () => {
+                document.body.removeChild(modal);
+                resolve(false);
+            };
+            
+            const confirmBtn = document.createElement("button");
+            confirmBtn.textContent = "Confirm";
+            confirmBtn.style.cssText = `
+                padding: 8px 16px;
+                background: ${this.getPrimaryColor()};
+                color: white;
+                border: none;
+                border-radius: 8px;
+                font-size: 13px;
+                font-weight: 600;
+                cursor: pointer;
+                font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
+                transition: opacity 0.2s ease;
+            `;
+            confirmBtn.onmouseenter = () => {
+                confirmBtn.style.opacity = "0.9";
+            };
+            confirmBtn.onmouseleave = () => {
+                confirmBtn.style.opacity = "1";
+            };
+            confirmBtn.onclick = () => {
+                document.body.removeChild(modal);
+                resolve(true);
+            };
+            
+            buttons.appendChild(cancelBtn);
+            buttons.appendChild(confirmBtn);
+            modalContent.appendChild(buttons);
+            modal.appendChild(modalContent);
+            document.body.appendChild(modal);
+            
+            // Close on background click (resolves to false)
+            modal.onclick = (e) => {
+                if (e.target === modal) {
+                    document.body.removeChild(modal);
+                    resolve(false);
+                }
+            };
+            
+            // Focus on cancel button
+            setTimeout(() => cancelBtn.focus(), 100);
+        });
     }
 }

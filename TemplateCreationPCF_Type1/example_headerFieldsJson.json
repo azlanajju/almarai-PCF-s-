@@ -1,0 +1,35 @@
+{
+  "productionDate": {
+    "type": "Date",
+    "data": null
+  },
+  "shift": {
+    "type": "Dropdown",
+    "data": ["Morning", "Afternoon", "Night"]
+  },
+  "department": {
+    "type": "Text",
+    "data": ""
+  },
+  "location": {
+    "type": "Text",
+    "data": ""
+  },
+  "supervisorName": {
+    "type": "Text",
+    "data": ""
+  },
+  "isApproved": {
+    "type": "Boolean",
+    "data": false
+  },
+  "referenceNumber": {
+    "type": "Text",
+    "data": ""
+  },
+  "priority": {
+    "type": "Dropdown",
+    "data": ["Low", "Medium", "High", "Critical"]
+  }
+}
+
