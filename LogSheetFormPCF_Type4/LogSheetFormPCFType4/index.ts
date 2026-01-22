@@ -1443,26 +1443,30 @@ export class LogSheetFormPCFType4V1 implements ComponentFramework.StandardContro
             position: relative;
         `;
 
-        const label = document.createElement("label");
-        label.textContent = field.fieldLabel;
-        if (field.isRequired) {
-            const asterisk = document.createElement("span");
-            asterisk.textContent = " *";
-            asterisk.style.cssText = "color: #FF3B30; font-weight: 600;";
-            label.appendChild(asterisk);
-        }
-        label.style.cssText = `
-            display: block;
-            margin-bottom: 8px;
-            font-weight: 500;
-            color: #6B7280;
-            font-size: 14px;
-            text-align: left;
-            font-family: 'Inter', sans-serif;
-        `;
-
         // Declare fieldTypeLower once at the top
         const fieldTypeLower = field.fieldType.toLowerCase();
+        
+        // Create label (skip for checkbox as it has its own label in the container)
+        let label: HTMLLabelElement | null = null;
+        if (fieldTypeLower !== "checkbox") {
+            label = document.createElement("label");
+            label.textContent = field.fieldLabel;
+            if (field.isRequired) {
+                const asterisk = document.createElement("span");
+                asterisk.textContent = " *";
+                asterisk.style.cssText = "color: #FF3B30; font-weight: 600;";
+                label.appendChild(asterisk);
+            }
+            label.style.cssText = `
+                display: block;
+                margin-bottom: 8px;
+                font-weight: 500;
+                color: #6B7280;
+                font-size: 14px;
+                text-align: left;
+                font-family: 'Inter', sans-serif;
+            `;
+        }
         let input: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | HTMLDivElement;
 
         switch (fieldTypeLower) {
@@ -1540,8 +1544,62 @@ export class LogSheetFormPCFType4V1 implements ComponentFramework.StandardContro
             }
 
             case "checkbox": {
+                // Create a container for checkbox with label
+                const checkboxContainer = document.createElement("div");
+                checkboxContainer.style.cssText = `
+                    display: flex;
+                    align-items: center;
+                    gap: 12px;
+                    width: 100%;
+                    padding: 0;
+                    margin: 0;
+                `;
+                
                 input = document.createElement("input");
                 (input as HTMLInputElement).type = "checkbox";
+                (input as HTMLInputElement).id = `checkbox-${field.fieldId}-${Date.now()}`;
+                
+                // Style the checkbox
+                (input as HTMLInputElement).style.cssText = `
+                    width: 20px;
+                    height: 20px;
+                    min-width: 20px;
+                    min-height: 20px;
+                    margin: 0;
+                    padding: 0;
+                    cursor: ${this.isViewMode ? "not-allowed" : "pointer"};
+                    accent-color: #004687;
+                    flex-shrink: 0;
+                `;
+                
+                // Create a label for the checkbox (clickable)
+                const checkboxLabel = document.createElement("label");
+                checkboxLabel.htmlFor = (input as HTMLInputElement).id;
+                checkboxLabel.textContent = field.fieldLabel;
+                if (field.isRequired) {
+                    const asterisk = document.createElement("span");
+                    asterisk.textContent = " *";
+                    asterisk.style.cssText = "color: #FF3B30; font-weight: 600;";
+                    checkboxLabel.appendChild(asterisk);
+                }
+                checkboxLabel.style.cssText = `
+                    display: flex;
+                    align-items: center;
+                    margin: 0;
+                    font-weight: 500;
+                    color: ${this.isViewMode ? "#9CA3AF" : "#1F2937"};
+                    font-size: 14px;
+                    cursor: ${this.isViewMode ? "default" : "pointer"};
+                    font-family: 'Inter', sans-serif;
+                    user-select: none;
+                    flex: 1;
+                `;
+                
+                checkboxContainer.appendChild(input);
+                checkboxContainer.appendChild(checkboxLabel);
+                
+                // Store the container as input for later use
+                input = checkboxContainer as any;
                 break;
             }
 
@@ -1606,7 +1664,9 @@ export class LogSheetFormPCFType4V1 implements ComponentFramework.StandardContro
                     box-sizing: border-box;
                     overflow: hidden;
                 `;
-                attachmentFieldDiv.appendChild(label);
+                if (label) {
+                    attachmentFieldDiv.appendChild(label);
+                }
                 attachmentFieldDiv.appendChild(attachmentContainer);
                 
                 // Add hint text if available
@@ -1625,33 +1685,62 @@ export class LogSheetFormPCFType4V1 implements ComponentFramework.StandardContro
                 (input as HTMLInputElement).type = "text";
         }
 
-        input.style.cssText = `
-            width: 100%;
-            padding: 12px 16px;
-            border: 1px solid #E5E7EB;
-            border-radius: 8px;
-            font-size: 14px;
-            box-sizing: border-box;
-            font-family: 'Inter', sans-serif;
-            transition: all 0.2s ease;
-            background: white;
-            text-align: left;
-            color: #1F2937;
-        `;
-        
-        // Make input read-only in view mode (skip for selections as it's a container)
+        // Make input read-only in view mode (skip for selections and checkbox as they're containers)
         const isReadOnlyField = this.isViewMode;
-        if (isReadOnlyField && fieldTypeLower !== "selections") {
-            if (fieldTypeLower === "checkbox") {
-                (input as HTMLInputElement).disabled = true;
+        if (isReadOnlyField && fieldTypeLower !== "selections" && fieldTypeLower !== "checkbox") {
+            (input as HTMLInputElement).readOnly = true;
+            (input as HTMLSelectElement).disabled = true;
+        }
+        
+        // Apply input styling (skip for selections and checkbox as they're containers)
+        if (fieldTypeLower !== "selections" && fieldTypeLower !== "checkbox") {
+            input.style.cssText = `
+                width: 100%;
+                padding: 12px 16px;
+                border: 1px solid #E5E7EB;
+                border-radius: 8px;
+                font-size: 14px;
+                box-sizing: border-box;
+                font-family: 'Inter', sans-serif;
+                transition: all 0.2s ease;
+                background: white;
+                text-align: left;
+                color: #1F2937;
+            `;
+        }
+        
+        // Handle checkbox container separately
+        if (fieldTypeLower === "checkbox") {
+            const checkboxContainer = input as HTMLDivElement;
+            const checkboxInput = checkboxContainer.querySelector('input[type="checkbox"]') as HTMLInputElement;
+            const checkboxLabel = checkboxContainer.querySelector('label') as HTMLLabelElement;
+            
+            if (isReadOnlyField && checkboxInput) {
+                checkboxInput.disabled = true;
+                if (checkboxLabel) {
+                    checkboxLabel.style.cursor = "default";
+                    checkboxLabel.style.color = "#9CA3AF";
+                }
+            }
+            
+            // Update border color logic for checkbox container if needed
+            const checkboxHasValue = this.fieldHasValue(field, fieldValue);
+            
+            // Add a subtle border to the container if required and empty
+            if (field.isRequired && this.showRequiredBorders && !checkboxHasValue) {
+                checkboxContainer.style.border = "1px solid #FF3B30";
+                checkboxContainer.style.borderRadius = "8px";
+                checkboxContainer.style.padding = "12px 16px";
+                checkboxContainer.style.backgroundColor = "#FFF5F5";
             } else {
-                (input as HTMLInputElement).readOnly = true;
-                (input as HTMLSelectElement).disabled = true;
+                checkboxContainer.style.border = "none";
+                checkboxContainer.style.padding = "0";
+                checkboxContainer.style.backgroundColor = "transparent";
             }
         }
         
-        // Apply input styling (skip for selections as it's a container)
-        if (fieldTypeLower !== "selections") {
+        // Apply input styling (skip for selections and checkbox as they're containers)
+        if (fieldTypeLower !== "selections" && fieldTypeLower !== "checkbox") {
             // Check if field has a value
             const hasValue = this.fieldHasValue(field, fieldValue);
             // Border is red only if required, showRequiredBorders is true, AND no value
@@ -1673,8 +1762,8 @@ export class LogSheetFormPCFType4V1 implements ComponentFramework.StandardContro
                 ${isReadOnlyField ? "cursor: not-allowed; color: #9CA3AF;" : ""}
             `;
             
-            // Add focus styles (only in edit mode)
-            if (!isReadOnlyField) {
+            // Add focus styles (only in edit mode, skip for checkbox)
+            if (!isReadOnlyField && fieldTypeLower !== "checkbox") {
                 input.onfocus = () => {
                     (input as HTMLElement).style.borderColor = "#004687";
                     (input as HTMLElement).style.boxShadow = `0 0 0 3px rgba(0, 70, 135, 0.1)`;
@@ -1688,12 +1777,32 @@ export class LogSheetFormPCFType4V1 implements ComponentFramework.StandardContro
                     (input as HTMLElement).style.boxShadow = "none";
                 };
             }
+            
+            // Add focus styles for checkbox
+            if (!isReadOnlyField && fieldTypeLower === "checkbox") {
+                const checkboxContainer = input as HTMLDivElement;
+                const checkboxInput = checkboxContainer.querySelector('input[type="checkbox"]') as HTMLInputElement;
+                if (checkboxInput) {
+                    checkboxInput.onfocus = () => {
+                        checkboxContainer.style.outline = "2px solid #004687";
+                        checkboxContainer.style.outlineOffset = "2px";
+                        checkboxContainer.style.borderRadius = "4px";
+                    };
+                    checkboxInput.onblur = () => {
+                        checkboxContainer.style.outline = "none";
+                    };
+                }
+            }
         }
 
         // Set value (skip for selections as it handles its own value)
         if (fieldTypeLower !== "selections") {
             if (fieldTypeLower === "checkbox") {
-                (input as HTMLInputElement).checked = fieldValue.value === true || fieldValue.value === "true" || fieldValue.value === "Yes";
+                const checkboxContainer = input as HTMLDivElement;
+                const checkboxInput = checkboxContainer.querySelector('input[type="checkbox"]') as HTMLInputElement;
+                if (checkboxInput) {
+                    checkboxInput.checked = fieldValue.value === true || fieldValue.value === "true" || fieldValue.value === "Yes";
+                }
             } else if (fieldTypeLower === "date" && fieldValue.value) {
                 const dateValue = typeof fieldValue.value === "string" ? fieldValue.value : String(fieldValue.value);
                 (input as HTMLInputElement).value = dateValue.split("T")[0];
@@ -1717,17 +1826,29 @@ export class LogSheetFormPCFType4V1 implements ComponentFramework.StandardContro
         // Update on change (only in edit mode, skip for selections as it handles its own updates)
         if (!isReadOnlyField && fieldTypeLower !== "selections") {
             if (fieldTypeLower === "checkbox") {
-                (input as HTMLInputElement).onchange = () => {
-                    fieldValue.value = (input as HTMLInputElement).checked;
-                    
-                    // Update border color based on whether field has value
-                    const hasValueNow = this.fieldHasValue(field, fieldValue);
-                    const borderColorNow = (field.isRequired && this.showRequiredBorders && !hasValueNow) ? "#FF3B30" : "#E5E7EB";
-                    (input as HTMLElement).style.borderColor = borderColorNow;
-                    
-                    record.isDirty = true;
-                    this.updateOutput();
-                };
+                const checkboxContainer = input as HTMLDivElement;
+                const checkboxInput = checkboxContainer.querySelector('input[type="checkbox"]') as HTMLInputElement;
+                if (checkboxInput) {
+                    checkboxInput.onchange = () => {
+                        fieldValue.value = checkboxInput.checked;
+                        
+                        // Update border color based on whether field has value
+                        const hasValueNow = this.fieldHasValue(field, fieldValue);
+                        if (field.isRequired && this.showRequiredBorders && !hasValueNow) {
+                            checkboxContainer.style.border = "1px solid #FF3B30";
+                            checkboxContainer.style.borderRadius = "8px";
+                            checkboxContainer.style.padding = "12px 16px";
+                            checkboxContainer.style.backgroundColor = "#FFF5F5";
+                        } else {
+                            checkboxContainer.style.border = "none";
+                            checkboxContainer.style.padding = "0";
+                            checkboxContainer.style.backgroundColor = "transparent";
+                        }
+                        
+                        record.isDirty = true;
+                        this.updateOutput();
+                    };
+                }
             } else {
                 input.oninput = () => {
                     const fieldTypeLower = field.fieldType.toLowerCase();
@@ -1754,22 +1875,42 @@ export class LogSheetFormPCFType4V1 implements ComponentFramework.StandardContro
             }
         }
 
-        fieldDiv.appendChild(label);
+        // For checkbox, don't append the separate label (it's already in the container)
         // For master and attachment types, the container is already returned, so don't append input
-        // For selections type, append the selections container
-        if (fieldTypeLower !== "master" && fieldTypeLower !== "attachment" && fieldTypeLower !== "file") {
+        // For selections and checkbox types, append the container
+        if (fieldTypeLower === "checkbox") {
+            // Don't append the separate label for checkbox, it's already in the container
+            fieldDiv.appendChild(input as HTMLDivElement);
+        } else if (fieldTypeLower !== "master" && fieldTypeLower !== "attachment" && fieldTypeLower !== "file") {
+            if (label) {
+                fieldDiv.appendChild(label);
+            }
             if (fieldTypeLower === "selections") {
                 fieldDiv.appendChild(input as HTMLDivElement);
             } else {
                 fieldDiv.appendChild(input);
             }
+        } else {
+            // For master and attachment, label is already in their containers
         }
 
-        if (field.unit) {
+        if (field.unit && label) {
             const unitSpan = document.createElement("span");
             unitSpan.textContent = ` (${field.unit})`;
             unitSpan.style.cssText = "color: #9CA3AF; font-size: 13px; font-weight: 400; margin-left: 4px; font-family: 'Inter', sans-serif;";
             label.appendChild(unitSpan);
+        }
+        
+        // For checkbox, add unit to the checkbox label if it exists
+        if (field.unit && fieldTypeLower === "checkbox") {
+            const checkboxContainer = input as HTMLDivElement;
+            const checkboxLabel = checkboxContainer.querySelector('label') as HTMLLabelElement;
+            if (checkboxLabel) {
+                const unitSpan = document.createElement("span");
+                unitSpan.textContent = ` (${field.unit})`;
+                unitSpan.style.cssText = "color: #9CA3AF; font-size: 13px; font-weight: 400; margin-left: 4px; font-family: 'Inter', sans-serif;";
+                checkboxLabel.appendChild(unitSpan);
+            }
         }
         
         // Add hint text if available

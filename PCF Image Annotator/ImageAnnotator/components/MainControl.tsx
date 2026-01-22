@@ -16,9 +16,10 @@ export interface IMainControlProps {
     resetKey?: number;
     containerWidth: number;
     containerHeight: number;
+    showCamera: boolean;
 }
 
-export const MainControl: React.FC<IMainControlProps> = React.memo(({ onSave, onCapture, onCameraOpen, theme, resetKey, containerWidth, containerHeight }) => {
+export const MainControl: React.FC<IMainControlProps> = React.memo(({ onSave, onCapture, onCameraOpen, theme, resetKey, containerWidth, containerHeight, showCamera }) => {
     const [mode, setMode] = React.useState<'camera' | 'editor'>('camera');
     const [capturedImage, setCapturedImage] = React.useState<string | null>(null);
     const previousResetKeyRef = React.useRef<number | undefined>(undefined);
@@ -63,7 +64,7 @@ export const MainControl: React.FC<IMainControlProps> = React.memo(({ onSave, on
     return (
         <div style={{ width: '100%', height: '100%', overflow: 'hidden', fontFamily: 'Segoe UI, sans-serif' }}>
             {mode === 'camera' ? (
-                <CameraCapture onCapture={handleCapture} theme={theme} />
+                <CameraCapture onCapture={handleCapture} theme={theme} showCamera={showCamera} />
             ) : (
                 capturedImage && (
                     <ImageEditor

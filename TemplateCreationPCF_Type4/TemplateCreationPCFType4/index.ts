@@ -27,23 +27,21 @@ interface FieldMap {
     fieldid: string;
     sectionid: string;
     fieldlabel: string;
-    fieldtype: "text" | "selections"; // Limited to text and selections only
-    options?: string | null; // For selections type
+    fieldtype: "text" | "number" | "dropdown" | "selections" | "checkbox" | "date" | "time";
+    options?: string | null; // For dropdown, selections, and checkbox types
     hinttexts?: string | null;
     isrequired?: boolean;
     sortorder: number;
 }
 
-const FIELD_TYPES = ["text", "selections"];
+const FIELD_TYPES = ["text", "number", "dropdown", "selections", "checkbox", "date", "time"];
 
 interface HeaderFooterField {
     type: "Text" | "Dropdown" | "Date" | "Boolean";
     data: string | string[] | boolean | null;
 }
 
-interface HeaderFooterFields {
-    [key: string]: HeaderFooterField;
-}
+type HeaderFooterFields = Record<string, HeaderFooterField>;
 
 export class TemplateCreationPCFType4 implements ComponentFramework.StandardControl<IInputs, IOutputs> {
     private context!: ComponentFramework.Context<IInputs>;
@@ -64,7 +62,7 @@ export class TemplateCreationPCFType4 implements ComponentFramework.StandardCont
     private editingPageId: string | null = null;
     private editingSectionId: string | null = null;
     private editingFieldMapId: string | null = null;
-    private expandedSections: Set<string> = new Set(); // Track which sections are expanded
+    private expandedSections = new Set<string>(); // Track which sections are expanded
     
     // Header and Footer state
     private headerFields: HeaderFooterFields = {};
@@ -177,7 +175,7 @@ export class TemplateCreationPCFType4 implements ComponentFramework.StandardCont
         if (!parameter) return "";
         
         // Try to get the raw value
-        const raw = (parameter as any).raw;
+        const raw = (parameter as { raw?: unknown }).raw;
         
         // If raw is a string, return it
         if (typeof raw === "string") {
@@ -186,11 +184,12 @@ export class TemplateCreationPCFType4 implements ComponentFramework.StandardCont
         
         // If raw is an object, try to get a value property
         if (raw && typeof raw === "object" && raw !== null) {
-            if (typeof (raw as any).value === "string") {
-                return (raw as any).value.trim();
+            const rawObj = raw as { value?: string; val?: string };
+            if (typeof rawObj.value === "string") {
+                return rawObj.value.trim();
             }
-            if (typeof (raw as any).val === "string") {
-                return (raw as any).val.trim();
+            if (typeof rawObj.val === "string") {
+                return rawObj.val.trim();
             }
             // If it's already a JSON object, stringify it
             try {
@@ -252,7 +251,7 @@ export class TemplateCreationPCFType4 implements ComponentFramework.StandardCont
                 const pagesData = JSON.parse(pagesJson);
                 const pagesArray = Array.isArray(pagesData) ? pagesData : [pagesData];
                 
-                this.pages = pagesArray.map((page: any) => ({
+                this.pages = pagesArray.map((page: { pageid?: string; pagename?: string; templateid?: string; sortorder?: number }) => ({
                     pageid: page.pageid || this.generateGuid(),
                     pagename: page.pagename || "",
                     templateid: page.templateid || this.template.templateid,
@@ -269,7 +268,7 @@ export class TemplateCreationPCFType4 implements ComponentFramework.StandardCont
                 const sectionsData = JSON.parse(sectionsJson);
                 const sectionsArray = Array.isArray(sectionsData) ? sectionsData : [sectionsData];
                 
-                this.sections = sectionsArray.map((section: any) => ({
+                this.sections = sectionsArray.map((section: { sectionid?: string; sectionname?: string; templateid?: string; pageid?: string | null; parentsectionid?: string | null; sortorder?: number }) => ({
                     sectionid: section.sectionid || this.generateGuid(),
                     sectionname: section.sectionname || "",
                     templateid: section.templateid || this.template.templateid,
@@ -288,16 +287,20 @@ export class TemplateCreationPCFType4 implements ComponentFramework.StandardCont
                 const fieldmapsData = JSON.parse(fieldMapsJson);
                 const fieldmapsArray = Array.isArray(fieldmapsData) ? fieldmapsData : [fieldmapsData];
                 
-                this.fieldmaps = fieldmapsArray.map((fieldmap: any) => ({
-                    fieldid: fieldmap.fieldid || this.generateGuid(),
-                    sectionid: fieldmap.sectionid || "",
-                    fieldlabel: fieldmap.fieldlabel || "",
-                    fieldtype: (fieldmap.fieldtype === "text" || fieldmap.fieldtype === "selections") ? fieldmap.fieldtype : "text",
-                    options: fieldmap.options || null,
-                    hinttexts: fieldmap.hinttexts || null,
-                    isrequired: fieldmap.isrequired === true || fieldmap.isrequired === 1 || String(fieldmap.isrequired) === "1" || false,
-                    sortorder: Number(fieldmap.sortorder || 0)
-                }));
+                this.fieldmaps = fieldmapsArray.map((fieldmap: { fieldid?: string; sectionid?: string; fieldlabel?: string; fieldtype?: string; options?: string | null; hinttexts?: string | null; isrequired?: boolean | number | string; sortorder?: number }) => {
+                    const validFieldTypes: string[] = ["text", "number", "dropdown", "selections", "checkbox", "date", "time"];
+                    const fieldType = fieldmap.fieldtype && validFieldTypes.includes(fieldmap.fieldtype) ? fieldmap.fieldtype : "text";
+                    return {
+                        fieldid: fieldmap.fieldid || this.generateGuid(),
+                        sectionid: fieldmap.sectionid || "",
+                        fieldlabel: fieldmap.fieldlabel || "",
+                        fieldtype: fieldType as FieldMap["fieldtype"],
+                        options: fieldmap.options || null,
+                        hinttexts: fieldmap.hinttexts || null,
+                        isrequired: fieldmap.isrequired === true || fieldmap.isrequired === 1 || String(fieldmap.isrequired) === "1" || false,
+                        sortorder: Number(fieldmap.sortorder || 0)
+                    };
+                });
             } catch (parseError) {
                 console.error("Invalid fieldMaps JSON:", parseError);
             }
@@ -750,11 +753,16 @@ export class TemplateCreationPCFType4 implements ComponentFramework.StandardCont
                 
                 // Edit
                 const editBtn = document.createElement("button");
-                editBtn.textContent = "Edit";
+                editBtn.innerHTML = `
+                    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M11.3333 2.00001C11.5084 1.82491 11.7163 1.686 11.9447 1.59129C12.1731 1.49659 12.4173 1.44824 12.6633 1.44824C12.9094 1.44824 13.1536 1.49659 13.382 1.59129C13.6104 1.686 13.8183 1.82491 13.9933 2.00001C14.1684 2.1751 14.3073 2.383 14.402 2.61141C14.4967 2.83982 14.545 3.08401 14.545 3.33001C14.545 3.57601 14.4967 3.8202 14.402 4.04861C14.3073 4.27702 14.1684 4.48492 13.9933 4.66001L5.05333 13.6L1.33333 14.6667L2.4 10.9467L11.3333 2.00001Z" stroke="${primaryColor}" stroke-width="1.33333" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                `;
+                editBtn.title = "Edit";
                 editBtn.style.cssText = `
                     padding: 6px 12px;
-                    background: ${primaryColor};
-                    color: white;
+                    background: white;
+                    color: ${primaryColor};
                     border: none;
                     border-radius: 6px;
                     font-size: 12px;
@@ -762,7 +770,22 @@ export class TemplateCreationPCFType4 implements ComponentFramework.StandardCont
                     font-family: 'Inter', sans-serif;
                     cursor: pointer;
                     transition: all 0.2s ease;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
                 `;
+                editBtn.onmouseenter = () => {
+                    editBtn.style.backgroundColor = primaryColor;
+                    editBtn.style.color = "white";
+                    const svg = editBtn.querySelector("svg path");
+                    if (svg) svg.setAttribute("stroke", "white");
+                };
+                editBtn.onmouseleave = () => {
+                    editBtn.style.backgroundColor = "white";
+                    editBtn.style.color = primaryColor;
+                    const svg = editBtn.querySelector("svg path");
+                    if (svg) svg.setAttribute("stroke", primaryColor);
+                };
                 editBtn.onclick = () => {
                     this.editingPageId = page.pageid;
                     this.showPageModal();
@@ -771,13 +794,10 @@ export class TemplateCreationPCFType4 implements ComponentFramework.StandardCont
                 // Delete
                 const dangerColor = this.getDangerColor();
                 const deleteBtn = document.createElement("button");
+                const dangerColorPage = this.getDangerColor();
                 deleteBtn.innerHTML = `
                     <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
-                        <path d="M2 4H14" stroke="#FF3B30" stroke-width="1.33333" stroke-linecap="round" stroke-linejoin="round"/>
-                        <path d="M12.6666 4V13.3333C12.6666 14 11.9999 14.6667 11.3333 14.6667H4.66659C3.99992 14.6667 3.33325 14 3.33325 13.3333V4" stroke="#FF3B30" stroke-width="1.33333" stroke-linecap="round" stroke-linejoin="round"/>
-                        <path d="M5.33325 4.00001V2.66668C5.33325 2.00001 5.99992 1.33334 6.66659 1.33334H9.33325C9.99992 1.33334 10.6666 2.00001 10.6666 2.66668V4.00001" stroke="#FF3B30" stroke-width="1.33333" stroke-linecap="round" stroke-linejoin="round"/>
-                        <path d="M6.66675 7.33334V11.3333" stroke="#FF3B30" stroke-width="1.33333" stroke-linecap="round" stroke-linejoin="round"/>
-                        <path d="M9.33325 7.33334V11.3333" stroke="#FF3B30" stroke-width="1.33333" stroke-linecap="round" stroke-linejoin="round"/>
+                        <path d="M2 4H14M12.6667 4V13.3333C12.6667 13.6869 12.5262 14.0261 12.2761 14.2761C12.0261 14.5262 11.6869 14.6667 11.3333 14.6667H4.66667C4.31305 14.6667 3.97391 14.5262 3.72386 14.2761C3.47381 14.0261 3.33333 13.6869 3.33333 13.3333V4M5.33333 4V2.66667C5.33333 2.31305 5.47381 1.97391 5.72386 1.72386C5.97391 1.47381 6.31305 1.33333 6.66667 1.33333H9.33333C9.68696 1.33333 10.0261 1.47381 10.2761 1.72386C10.5262 1.97391 10.6667 2.31305 10.6667 2.66667V4M6.66667 7.33333V11.3333M9.33333 7.33333V11.3333" stroke="${dangerColorPage}" stroke-width="1.33333" stroke-linecap="round" stroke-linejoin="round"/>
                     </svg>
                 `;
                 deleteBtn.title = "Delete Page";
@@ -1230,26 +1250,39 @@ export class TemplateCreationPCFType4 implements ComponentFramework.StandardCont
         }
         
         // Edit Section button
+        const primaryColorSection = this.getPrimaryColor();
         const editBtn = document.createElement("button");
-        editBtn.textContent = "✎";
+        editBtn.innerHTML = `
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M11.3333 2.00001C11.5084 1.82491 11.7163 1.686 11.9447 1.59129C12.1731 1.49659 12.4173 1.44824 12.6633 1.44824C12.9094 1.44824 13.1536 1.49659 13.382 1.59129C13.6104 1.686 13.8183 1.82491 13.9933 2.00001C14.1684 2.1751 14.3073 2.383 14.402 2.61141C14.4967 2.83982 14.545 3.08401 14.545 3.33001C14.545 3.57601 14.4967 3.8202 14.402 4.04861C14.3073 4.27702 14.1684 4.48492 13.9933 4.66001L5.05333 13.6L1.33333 14.6667L2.4 10.9467L11.3333 2.00001Z" stroke="${primaryColorSection}" stroke-width="1.33333" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+        `;
         editBtn.title = "Edit Section";
         editBtn.style.cssText = `
             padding: 6px 10px;
             background: white;
-            color: #1F2937;
-            border: 1px solid #fff;
+            color: ${primaryColorSection};
+            border: none;
             border-radius: 10px;
             font-size: 14px;
             font-family: 'Inter', sans-serif;
             cursor: pointer;
             transition: all 0.2s ease;
-            transform: rotateY(180deg);
+            display: flex;
+            align-items: center;
+            justify-content: center;
         `;
         editBtn.onmouseenter = () => {
-            editBtn.style.background = "#F5F5F7";
+            editBtn.style.backgroundColor = primaryColorSection;
+            editBtn.style.color = "white";
+            const svg = editBtn.querySelector("svg path");
+            if (svg) svg.setAttribute("stroke", "white");
         };
         editBtn.onmouseleave = () => {
-            editBtn.style.background = "white";
+            editBtn.style.backgroundColor = "white";
+            editBtn.style.color = primaryColorSection;
+            const svg = editBtn.querySelector("svg path");
+            if (svg) svg.setAttribute("stroke", primaryColorSection);
         };
         editBtn.onclick = (e) => {
             e.stopPropagation();
@@ -1261,18 +1294,15 @@ export class TemplateCreationPCFType4 implements ComponentFramework.StandardCont
         // Delete Section button
         const dangerColor = this.getDangerColor();
         const deleteBtn = document.createElement("button");
+        const dangerColorSection = this.getDangerColor();
         deleteBtn.innerHTML = `
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <path d="M2 4H14" stroke="#FF3B30" stroke-width="1.33333" stroke-linecap="round" stroke-linejoin="round"/>
-                <path d="M12.6666 4V13.3333C12.6666 14 11.9999 14.6667 11.3333 14.6667H4.66659C3.99992 14.6667 3.33325 14 3.33325 13.3333V4" stroke="#FF3B30" stroke-width="1.33333" stroke-linecap="round" stroke-linejoin="round"/>
-                <path d="M5.33325 4.00001V2.66668C5.33325 2.00001 5.99992 1.33334 6.66659 1.33334H9.33325C9.99992 1.33334 10.6666 2.00001 10.6666 2.66668V4.00001" stroke="#FF3B30" stroke-width="1.33333" stroke-linecap="round" stroke-linejoin="round"/>
-                <path d="M6.66675 7.33334V11.3333" stroke="#FF3B30" stroke-width="1.33333" stroke-linecap="round" stroke-linejoin="round"/>
-                <path d="M9.33325 7.33334V11.3333" stroke="#FF3B30" stroke-width="1.33333" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M2 4H14M12.6667 4V13.3333C12.6667 13.6869 12.5262 14.0261 12.2761 14.2761C12.0261 14.5262 11.6869 14.6667 11.3333 14.6667H4.66667C4.31305 14.6667 3.97391 14.5262 3.72386 14.2761C3.47381 14.0261 3.33333 13.6869 3.33333 13.3333V4M5.33333 4V2.66667C5.33333 2.31305 5.47381 1.97391 5.72386 1.72386C5.97391 1.47381 6.31305 1.33333 6.66667 1.33333H9.33333C9.68696 1.33333 10.0261 1.47381 10.2761 1.72386C10.5262 1.97391 10.6667 2.31305 10.6667 2.66667V4M6.66667 7.33333V11.3333M9.33333 7.33333V11.3333" stroke="${dangerColorSection}" stroke-width="1.33333" stroke-linecap="round" stroke-linejoin="round"/>
             </svg>
         `;
         deleteBtn.title = "Delete Section";
         deleteBtn.style.cssText = `
-            padding: 6px 10px;
+            padding: 6px;
             background: #fff;
             color: white;
             border: none;
@@ -1702,16 +1732,37 @@ export class TemplateCreationPCFType4 implements ComponentFramework.StandardCont
         
         // Edit
         const editBtn = document.createElement("button");
-        editBtn.textContent = "Edit";
+        editBtn.innerHTML = `
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M11.3333 2.00001C11.5084 1.82491 11.7163 1.686 11.9447 1.59129C12.1731 1.49659 12.4173 1.44824 12.6633 1.44824C12.9094 1.44824 13.1536 1.49659 13.382 1.59129C13.6104 1.686 13.8183 1.82491 13.9933 2.00001C14.1684 2.1751 14.3073 2.383 14.402 2.61141C14.4967 2.83982 14.545 3.08401 14.545 3.33001C14.545 3.57601 14.4967 3.8202 14.402 4.04861C14.3073 4.27702 14.1684 4.48492 13.9933 4.66001L5.05333 13.6L1.33333 14.6667L2.4 10.9467L11.3333 2.00001Z" stroke="${primaryColor}" stroke-width="1.33333" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+        `;
+        editBtn.title = "Edit";
         editBtn.style.cssText = `
             padding: 6px 12px;
-            background: ${primaryColor};
-            color: white;
+            background: white;
+            color: ${primaryColor};
             border: none;
             border-radius: 6px;
             font-size: 12px;
             cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s ease;
         `;
+        editBtn.onmouseenter = () => {
+            editBtn.style.backgroundColor = primaryColor;
+            editBtn.style.color = "white";
+            const svg = editBtn.querySelector("svg path");
+            if (svg) svg.setAttribute("stroke", "white");
+        };
+        editBtn.onmouseleave = () => {
+            editBtn.style.backgroundColor = "white";
+            editBtn.style.color = primaryColor;
+            const svg = editBtn.querySelector("svg path");
+            if (svg) svg.setAttribute("stroke", primaryColor);
+        };
         editBtn.onclick = () => {
             this.editingSectionId = section.sectionid;
             this.showSectionModal();
@@ -1720,18 +1771,34 @@ export class TemplateCreationPCFType4 implements ComponentFramework.StandardCont
         // Delete
         const dangerColor = this.getDangerColor();
         const deleteBtn = document.createElement("button");
-        deleteBtn.textContent = "Delete";
+        deleteBtn.innerHTML = `
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M2 4H14M12.6667 4V13.3333C12.6667 13.6869 12.5262 14.0261 12.2761 14.2761C12.0261 14.5262 11.6869 14.6667 11.3333 14.6667H4.66667C4.31305 14.6667 3.97391 14.5262 3.72386 14.2761C3.47381 14.0261 3.33333 13.6869 3.33333 13.3333V4M5.33333 4V2.66667C5.33333 2.31305 5.47381 1.97391 5.72386 1.72386C5.97391 1.47381 6.31305 1.33333 6.66667 1.33333H9.33333C9.68696 1.33333 10.0261 1.47381 10.2761 1.72386C10.5262 1.97391 10.6667 2.31305 10.6667 2.66667V4M6.66667 7.33333V11.3333M9.33333 7.33333V11.3333" stroke="${dangerColor}" stroke-width="1.33333" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+        `;
+        deleteBtn.title = "Delete";
         deleteBtn.style.cssText = `
-            padding: 6px 12px;
-            background: ${dangerColor};
-            color: white;
-            border: none;
+            padding: 6px;
+            background: white;
+            border: 1px solid #E5E7EB;
             border-radius: 6px;
             font-size: 12px;
             cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s ease;
         `;
-        deleteBtn.onclick = () => {
-            if (confirm(`Delete section "${section.sectionname}"? This will also delete all fields for this section.`)) {
+        deleteBtn.onmouseenter = () => {
+            deleteBtn.style.borderColor = dangerColor;
+            deleteBtn.style.backgroundColor = "#FFF5F5";
+        };
+        deleteBtn.onmouseleave = () => {
+            deleteBtn.style.borderColor = "#E5E7EB";
+            deleteBtn.style.backgroundColor = "white";
+        };
+        deleteBtn.onclick = async () => {
+            if (await this.showConfirm(`Delete section "${section.sectionname}"? This will also delete all fields for this section.`)) {
                 // Delete associated fields and child sections
                 const sectionIds = this.getSectionAndChildrenIds(section.sectionid);
                 this.sections = this.sections.filter(s => !sectionIds.includes(s.sectionid));
@@ -1931,7 +1998,8 @@ export class TemplateCreationPCFType4 implements ComponentFramework.StandardCont
         fieldInfo.appendChild(fieldName);
         
         const fieldDetails = document.createElement("div");
-        const optionsText = field.fieldtype === "selections" && field.options ? ` | Options: ${field.options}` : "";
+        const optionsSupportedTypes = ["dropdown", "selections", "checkbox"];
+        const optionsText = optionsSupportedTypes.includes(field.fieldtype) && field.options ? ` | Options: ${field.options}` : "";
         fieldDetails.textContent = `Type: ${field.fieldtype}${field.isrequired ? " | Required" : ""} | Sort: ${field.sortorder}${optionsText}`;
         fieldDetails.style.cssText = `
             font-size: 11px;
@@ -2016,21 +2084,40 @@ export class TemplateCreationPCFType4 implements ComponentFramework.StandardCont
         };
         
         // Edit
+        const primaryColorField = this.getPrimaryColor();
         const editBtn = document.createElement("button");
-        editBtn.textContent = "✎";
+        editBtn.innerHTML = `
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M11.3333 2.00001C11.5084 1.82491 11.7163 1.686 11.9447 1.59129C12.1731 1.49659 12.4173 1.44824 12.6633 1.44824C12.9094 1.44824 13.1536 1.49659 13.382 1.59129C13.6104 1.686 13.8183 1.82491 13.9933 2.00001C14.1684 2.1751 14.3073 2.383 14.402 2.61141C14.4967 2.83982 14.545 3.08401 14.545 3.33001C14.545 3.57601 14.4967 3.8202 14.402 4.04861C14.3073 4.27702 14.1684 4.48492 13.9933 4.66001L5.05333 13.6L1.33333 14.6667L2.4 10.9467L11.3333 2.00001Z" stroke="${primaryColorField}" stroke-width="1.33333" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+        `;
         editBtn.title = "Edit Field";
         editBtn.style.cssText = `
             padding: 6px 10px;
-            background: #fff;
-            color: black;
+            background: white;
+            color: ${primaryColorField};
             border: none;
             border-radius: 10px;
             font-size: 13px;
             font-family: 'Inter', sans-serif;
             cursor: pointer;
-            border: 1px solid #E5E7EB;
-            transform: rotateY(180deg);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s ease;
         `;
+        editBtn.onmouseenter = () => {
+            editBtn.style.backgroundColor = primaryColorField;
+            editBtn.style.color = "white";
+            const svg = editBtn.querySelector("svg path");
+            if (svg) svg.setAttribute("stroke", "white");
+        };
+        editBtn.onmouseleave = () => {
+            editBtn.style.backgroundColor = "white";
+            editBtn.style.color = primaryColorField;
+            const svg = editBtn.querySelector("svg path");
+            if (svg) svg.setAttribute("stroke", primaryColorField);
+        };
         editBtn.onclick = (e) => {
             e.stopPropagation();
             this.editingFieldMapId = field.fieldid;
@@ -2040,13 +2127,10 @@ export class TemplateCreationPCFType4 implements ComponentFramework.StandardCont
         // Delete
         const dangerColor = this.getDangerColor();
         const deleteBtn = document.createElement("button");
+        const dangerColorField = this.getDangerColor();
         deleteBtn.innerHTML = `
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <path d="M2 4H14" stroke="#FF3B30" stroke-width="1.33333" stroke-linecap="round" stroke-linejoin="round"/>
-                <path d="M12.6666 4V13.3333C12.6666 14 11.9999 14.6667 11.3333 14.6667H4.66659C3.99992 14.6667 3.33325 14 3.33325 13.3333V4" stroke="#FF3B30" stroke-width="1.33333" stroke-linecap="round" stroke-linejoin="round"/>
-                <path d="M5.33325 4.00001V2.66668C5.33325 2.00001 5.99992 1.33334 6.66659 1.33334H9.33325C9.99992 1.33334 10.6666 2.00001 10.6666 2.66668V4.00001" stroke="#FF3B30" stroke-width="1.33333" stroke-linecap="round" stroke-linejoin="round"/>
-                <path d="M6.66675 7.33334V11.3333" stroke="#FF3B30" stroke-width="1.33333" stroke-linecap="round" stroke-linejoin="round"/>
-                <path d="M9.33325 7.33334V11.3333" stroke="#FF3B30" stroke-width="1.33333" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M2 4H14M12.6667 4V13.3333C12.6667 13.6869 12.5262 14.0261 12.2761 14.2761C12.0261 14.5262 11.6869 14.6667 11.3333 14.6667H4.66667C4.31305 14.6667 3.97391 14.5262 3.72386 14.2761C3.47381 14.0261 3.33333 13.6869 3.33333 13.3333V4M5.33333 4V2.66667C5.33333 2.31305 5.47381 1.97391 5.72386 1.72386C5.97391 1.47381 6.31305 1.33333 6.66667 1.33333H9.33333C9.68696 1.33333 10.0261 1.47381 10.2761 1.72386C10.5262 1.97391 10.6667 2.31305 10.6667 2.66667V4M6.66667 7.33333V11.3333M9.33333 7.33333V11.3333" stroke="${dangerColorField}" stroke-width="1.33333" stroke-linecap="round" stroke-linejoin="round"/>
             </svg>
         `;
         deleteBtn.title = "Delete Field";
@@ -2223,9 +2307,9 @@ export class TemplateCreationPCFType4 implements ComponentFramework.StandardCont
         saveBtn.onmouseleave = () => {
             saveBtn.style.opacity = "1";
         };
-        saveBtn.onclick = () => {
+        saveBtn.onclick = async () => {
             if (!formData.pagename) {
-                alert("Please fill in required fields");
+                await this.showAlert("Please fill in required fields");
                 return;
             }
             
@@ -2470,15 +2554,23 @@ export class TemplateCreationPCFType4 implements ComponentFramework.StandardCont
         const cancelBtn = document.createElement("button");
         cancelBtn.textContent = "Cancel";
         cancelBtn.style.cssText = `
-            padding: 12px 24px;
-            background: #f3f2f1;
-            color: #1d1d1f;
-            border: none;
+            padding: 8px 16px;
+            background: white;
+            color: #1F2937;
+            border: 1px solid #E5E7EB;
             border-radius: 8px;
-            font-size: 14px;
+            font-size: 13px;
             font-weight: 600;
             cursor: pointer;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
+            transition: background-color 0.2s ease;
         `;
+        cancelBtn.onmouseenter = () => {
+            cancelBtn.style.backgroundColor = "#F5F5F7";
+        };
+        cancelBtn.onmouseleave = () => {
+            cancelBtn.style.backgroundColor = "white";
+        };
         cancelBtn.onclick = () => {
             document.body.removeChild(modal);
         };
@@ -2486,18 +2578,26 @@ export class TemplateCreationPCFType4 implements ComponentFramework.StandardCont
         const saveBtn = document.createElement("button");
         saveBtn.textContent = "Save";
         saveBtn.style.cssText = `
-            padding: 12px 24px;
+            padding: 8px 16px;
             background: ${this.getPrimaryColor()};
             color: white;
             border: none;
             border-radius: 8px;
-            font-size: 14px;
+            font-size: 13px;
             font-weight: 600;
             cursor: pointer;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
+            transition: opacity 0.2s ease;
         `;
-        saveBtn.onclick = () => {
+        saveBtn.onmouseenter = () => {
+            saveBtn.style.opacity = "0.9";
+        };
+        saveBtn.onmouseleave = () => {
+            saveBtn.style.opacity = "1";
+        };
+        saveBtn.onclick = async () => {
             if (!formData.sectionname || !formData.pageid) {
-                alert("Please fill in required fields");
+                await this.showAlert("Please fill in required fields");
                 return;
             }
             
@@ -2554,7 +2654,7 @@ export class TemplateCreationPCFType4 implements ComponentFramework.StandardCont
                 fieldid: this.generateGuid(),
                 sectionid: preSelectedSectionId || "",
                 fieldlabel: "",
-                fieldtype: "text" as "text" | "selections",
+                fieldtype: "text" as FieldMap["fieldtype"],
                 options: null,
                 hinttexts: null,
                 isrequired: false,
@@ -2596,7 +2696,7 @@ export class TemplateCreationPCFType4 implements ComponentFramework.StandardCont
         `;
         modalContent.appendChild(title);
         
-        const formData: Record<string, any> = { ...field };
+        const formData: Record<string, string | number | boolean | null | undefined> = { ...field, _fieldMode: "new" };
         
         // Section selector
         const sectionDiv = document.createElement("div");
@@ -2645,6 +2745,242 @@ export class TemplateCreationPCFType4 implements ComponentFramework.StandardCont
         sectionDiv.appendChild(sectionSelect);
         modalContent.appendChild(sectionDiv);
         
+        // Extract unique fields from existing fieldmaps for reuse
+        const getUniqueFields = (): FieldMap[] => {
+            const fieldsMap = new Map<string, FieldMap>();
+            this.fieldmaps.forEach(fm => {
+                // Use fieldlabel + fieldtype as unique key
+                const key = `${fm.fieldlabel}|${fm.fieldtype}|${fm.options || ""}`;
+                if (!fieldsMap.has(key)) {
+                    fieldsMap.set(key, {
+                        fieldid: fm.fieldid,
+                        sectionid: fm.sectionid,
+                        fieldlabel: fm.fieldlabel,
+                        fieldtype: fm.fieldtype,
+                        options: fm.options,
+                        hinttexts: fm.hinttexts,
+                        isrequired: fm.isrequired,
+                        sortorder: fm.sortorder
+                    });
+                }
+            });
+            return Array.from(fieldsMap.values());
+        };
+        
+        const existingFields = getUniqueFields();
+        const hasExistingFields = existingFields.length > 0;
+        
+        // Field Mode Selection (Use Existing vs Create New) - Tab Interface
+        const fieldModeDiv = document.createElement("div");
+        fieldModeDiv.style.cssText = "margin-bottom: 24px;";
+        
+        // Tab Container
+        const tabsContainer = document.createElement("div");
+        tabsContainer.style.cssText = `
+            display: flex;
+            border-bottom: 2px solid #e5e5e7;
+            margin-bottom: 20px;
+            gap: 0;
+        `;
+        
+        // Create New Tab (Default Active)
+        const createNewTab = document.createElement("button");
+        createNewTab.type = "button";
+        createNewTab.id = "tab-create-new";
+        createNewTab.textContent = "Create New";
+        createNewTab.style.cssText = `
+            flex: 1;
+            padding: 12px 20px;
+            background: transparent;
+            border: none;
+            border-bottom: 3px solid ${this.getPrimaryColor()};
+            color: ${this.getPrimaryColor()};
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
+        `;
+        
+        // Use Existing Tab
+        const useExistingTab = document.createElement("button");
+        useExistingTab.type = "button";
+        useExistingTab.id = "tab-use-existing";
+        useExistingTab.textContent = "Use Existing";
+        useExistingTab.style.cssText = `
+            flex: 1;
+            padding: 12px 20px;
+            background: transparent;
+            border: none;
+            border-bottom: 3px solid transparent;
+            color: ${hasExistingFields ? "#86868b" : "#c0c0c0"};
+            font-size: 14px;
+            font-weight: 600;
+            cursor: ${hasExistingFields ? "pointer" : "not-allowed"};
+            transition: all 0.2s ease;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
+            opacity: ${hasExistingFields ? "1" : "0.6"};
+        `;
+        if (!hasExistingFields) {
+            useExistingTab.disabled = true;
+        }
+        
+        tabsContainer.appendChild(createNewTab);
+        tabsContainer.appendChild(useExistingTab);
+        fieldModeDiv.appendChild(tabsContainer);
+        
+        // Field selector (for existing fields)
+        const fieldSelectDiv = document.createElement("div");
+        fieldSelectDiv.id = "field-select-container";
+        fieldSelectDiv.style.cssText = `margin-bottom: 20px; display: none;`;
+        
+        const fieldSelectLabel = document.createElement("label");
+        fieldSelectLabel.textContent = "Select Existing Field *";
+        fieldSelectLabel.style.cssText = `
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #1d1d1f;
+            font-size: 14px;
+        `;
+        fieldSelectDiv.appendChild(fieldSelectLabel);
+        
+        const fieldSelect = document.createElement("select");
+        fieldSelect.style.cssText = `
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e5e5e7;
+            border-radius: 8px;
+            font-size: 14px;
+            box-sizing: border-box;
+        `;
+        
+        const emptyOption = document.createElement("option");
+        emptyOption.value = "";
+        emptyOption.textContent = "-- Select Field --";
+        fieldSelect.appendChild(emptyOption);
+        
+        existingFields.forEach(field => {
+            const option = document.createElement("option");
+            option.value = field.fieldid;
+            option.textContent = `${field.fieldlabel} (${field.fieldtype})`;
+            fieldSelect.appendChild(option);
+        });
+        
+        fieldSelect.onchange = () => {
+            const selectedField = existingFields.find(f => f.fieldid === fieldSelect.value);
+            if (selectedField) {
+                // Auto-populate form with selected field's properties
+                formData.fieldlabel = selectedField.fieldlabel;
+                formData.fieldtype = selectedField.fieldtype;
+                formData.options = selectedField.options || null;
+                formData.hinttexts = selectedField.hinttexts || null;
+                formData.isrequired = selectedField.isrequired || false;
+                
+                // Update UI fields
+                if (fieldLabelInput) fieldLabelInput.value = String(selectedField.fieldlabel);
+                if (fieldTypeSelect) {
+                    fieldTypeSelect.value = String(selectedField.fieldtype);
+                    fieldTypeSelect.dispatchEvent(new Event("change"));
+                }
+                if (optionsInput) optionsInput.value = String(selectedField.options || "");
+                if (hintTextsInput) hintTextsInput.value = String(selectedField.hinttexts || "");
+                if (isRequiredCheckbox) isRequiredCheckbox.checked = selectedField.isrequired || false;
+            }
+        };
+        
+        fieldSelectDiv.appendChild(fieldSelect);
+        fieldModeDiv.appendChild(fieldSelectDiv);
+        modalContent.appendChild(fieldModeDiv);
+        
+        // Field creation form container (for new fields)
+        const fieldCreateDiv = document.createElement("div");
+        fieldCreateDiv.id = "field-create-container";
+        fieldCreateDiv.style.cssText = "display: block;";
+        
+        // Function to switch tabs
+        const switchTab = (activeTab: "create" | "existing") => {
+            const primaryColor = this.getPrimaryColor();
+            
+            if (activeTab === "create") {
+                // Activate Create New tab
+                createNewTab.style.borderBottomColor = primaryColor;
+                createNewTab.style.color = primaryColor;
+                useExistingTab.style.borderBottomColor = "transparent";
+                useExistingTab.style.color = hasExistingFields ? "#86868b" : "#c0c0c0";
+                
+                // Show create form, hide existing selector
+                fieldSelectDiv.style.display = "none";
+                fieldCreateDiv.style.display = "block";
+                formData._fieldMode = "new";
+                
+                // Reset form data for new field
+                formData.fieldlabel = "";
+                formData.fieldtype = "text";
+                formData.options = null;
+                formData.hinttexts = null;
+                formData.isrequired = false;
+                
+                // Reset UI fields
+                if (fieldLabelInput) fieldLabelInput.value = "";
+                if (fieldTypeSelect) {
+                    fieldTypeSelect.value = "text";
+                    fieldTypeSelect.dispatchEvent(new Event("change"));
+                }
+                if (optionsInput) optionsInput.value = "";
+                if (hintTextsInput) hintTextsInput.value = "";
+                if (isRequiredCheckbox) isRequiredCheckbox.checked = false;
+                if (fieldSelect) fieldSelect.value = "";
+            } else {
+                // Activate Use Existing tab
+                useExistingTab.style.borderBottomColor = primaryColor;
+                useExistingTab.style.color = primaryColor;
+                createNewTab.style.borderBottomColor = "transparent";
+                createNewTab.style.color = "#86868b";
+                
+                // Show existing selector, hide create form
+                fieldSelectDiv.style.display = "block";
+                fieldCreateDiv.style.display = "none";
+                formData._fieldMode = "existing";
+            }
+        };
+        
+        // Tab click handlers
+        createNewTab.onclick = () => {
+            if (!createNewTab.disabled) {
+                switchTab("create");
+            }
+        };
+        
+        useExistingTab.onclick = () => {
+            if (!useExistingTab.disabled && hasExistingFields) {
+                switchTab("existing");
+            }
+        };
+        
+        // Hover effects
+        createNewTab.onmouseenter = () => {
+            if (createNewTab.style.color !== this.getPrimaryColor()) {
+                createNewTab.style.color = "#1d1d1f";
+            }
+        };
+        createNewTab.onmouseleave = () => {
+            if (createNewTab.style.color !== this.getPrimaryColor()) {
+                createNewTab.style.color = "#86868b";
+            }
+        };
+        
+        useExistingTab.onmouseenter = () => {
+            if (hasExistingFields && useExistingTab.style.color !== this.getPrimaryColor()) {
+                useExistingTab.style.color = "#1d1d1f";
+            }
+        };
+        useExistingTab.onmouseleave = () => {
+            if (hasExistingFields && useExistingTab.style.color !== this.getPrimaryColor()) {
+                useExistingTab.style.color = "#86868b";
+            }
+        };
+        
         // Field Label
         const fieldLabelDiv = document.createElement("div");
         fieldLabelDiv.style.cssText = "margin-bottom: 20px;";
@@ -2675,7 +3011,7 @@ export class TemplateCreationPCFType4 implements ComponentFramework.StandardCont
             formData.fieldlabel = fieldLabelInput.value || "";
         };
         fieldLabelDiv.appendChild(fieldLabelInput);
-        modalContent.appendChild(fieldLabelDiv);
+        fieldCreateDiv.appendChild(fieldLabelDiv);
         
         // Field Type
         const fieldTypeDiv = document.createElement("div");
@@ -2712,7 +3048,7 @@ export class TemplateCreationPCFType4 implements ComponentFramework.StandardCont
             fieldTypeSelect.appendChild(option);
         });
         
-        // Options field (only for selections type)
+        // Options field (for selections, checkbox, and radio types)
         const optionsDiv = document.createElement("div");
         optionsDiv.style.cssText = "margin-bottom: 20px; display: none;";
         
@@ -2745,8 +3081,9 @@ export class TemplateCreationPCFType4 implements ComponentFramework.StandardCont
         optionsDiv.appendChild(optionsInput);
         
         fieldTypeSelect.onchange = () => {
-            formData.fieldtype = fieldTypeSelect.value as "text" | "selections";
-            if (formData.fieldtype === "selections") {
+            formData.fieldtype = fieldTypeSelect.value as FieldMap["fieldtype"];
+            const optionsRequiredTypes = ["dropdown", "selections", "checkbox"];
+            if (optionsRequiredTypes.includes(String(formData.fieldtype))) {
                 optionsDiv.style.display = "block";
             } else {
                 optionsDiv.style.display = "none";
@@ -2754,14 +3091,15 @@ export class TemplateCreationPCFType4 implements ComponentFramework.StandardCont
             }
         };
         
-        // Show options field if type is selections
-        if (formData.fieldtype === "selections") {
+        // Show options field if type requires options
+        const optionsRequiredTypes = ["dropdown", "selections", "checkbox"];
+        if (optionsRequiredTypes.includes(String(formData.fieldtype))) {
             optionsDiv.style.display = "block";
         }
         
         fieldTypeDiv.appendChild(fieldTypeSelect);
-        modalContent.appendChild(fieldTypeDiv);
-        modalContent.appendChild(optionsDiv);
+        fieldCreateDiv.appendChild(fieldTypeDiv);
+        fieldCreateDiv.appendChild(optionsDiv);
         
         // Hint Texts
         const hintTextsDiv = document.createElement("div");
@@ -2793,7 +3131,7 @@ export class TemplateCreationPCFType4 implements ComponentFramework.StandardCont
             formData.hinttexts = hintTextsInput.value || null;
         };
         hintTextsDiv.appendChild(hintTextsInput);
-        modalContent.appendChild(hintTextsDiv);
+        fieldCreateDiv.appendChild(hintTextsDiv);
         
         // Is Required checkbox
         const isRequiredDiv = document.createElement("div");
@@ -2812,7 +3150,7 @@ export class TemplateCreationPCFType4 implements ComponentFramework.StandardCont
         
         const isRequiredCheckbox = document.createElement("input");
         isRequiredCheckbox.type = "checkbox";
-        isRequiredCheckbox.checked = formData.isrequired || false;
+        isRequiredCheckbox.checked = (formData.isrequired === true || formData.isrequired === "true" || formData.isrequired === 1);
         isRequiredCheckbox.style.cssText = `
             width: 18px;
             height: 18px;
@@ -2825,7 +3163,10 @@ export class TemplateCreationPCFType4 implements ComponentFramework.StandardCont
         isRequiredLabel.appendChild(isRequiredCheckbox);
         isRequiredLabel.appendChild(document.createTextNode("Required Field"));
         isRequiredDiv.appendChild(isRequiredLabel);
-        modalContent.appendChild(isRequiredDiv);
+        fieldCreateDiv.appendChild(isRequiredDiv);
+        
+        // Append fieldCreateDiv to modalContent
+        modalContent.appendChild(fieldCreateDiv);
         
         const buttons = document.createElement("div");
         buttons.style.cssText = `
@@ -2838,15 +3179,23 @@ export class TemplateCreationPCFType4 implements ComponentFramework.StandardCont
         const cancelBtn = document.createElement("button");
         cancelBtn.textContent = "Cancel";
         cancelBtn.style.cssText = `
-            padding: 12px 24px;
-            background: #f3f2f1;
-            color: #1d1d1f;
-            border: none;
+            padding: 8px 16px;
+            background: white;
+            color: #1F2937;
+            border: 1px solid #E5E7EB;
             border-radius: 8px;
-            font-size: 14px;
+            font-size: 13px;
             font-weight: 600;
             cursor: pointer;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
+            transition: background-color 0.2s ease;
         `;
+        cancelBtn.onmouseenter = () => {
+            cancelBtn.style.backgroundColor = "#F5F5F7";
+        };
+        cancelBtn.onmouseleave = () => {
+            cancelBtn.style.backgroundColor = "white";
+        };
         cancelBtn.onclick = () => {
             document.body.removeChild(modal);
         };
@@ -2854,24 +3203,51 @@ export class TemplateCreationPCFType4 implements ComponentFramework.StandardCont
         const saveBtn = document.createElement("button");
         saveBtn.textContent = "Save";
         saveBtn.style.cssText = `
-            padding: 12px 24px;
+            padding: 8px 16px;
             background: ${this.getPrimaryColor()};
             color: white;
             border: none;
             border-radius: 8px;
-            font-size: 14px;
+            font-size: 13px;
             font-weight: 600;
             cursor: pointer;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
+            transition: opacity 0.2s ease;
         `;
-        saveBtn.onclick = () => {
-            if (!formData.sectionid || !formData.fieldlabel || !formData.fieldtype) {
-                alert("Please fill in required fields");
+        saveBtn.onmouseenter = () => {
+            saveBtn.style.opacity = "0.9";
+        };
+        saveBtn.onmouseleave = () => {
+            saveBtn.style.opacity = "1";
+        };
+        saveBtn.onclick = async () => {
+            // Check if using existing field mode
+            const isUsingExisting = formData._fieldMode === "existing";
+            
+            if (!formData.sectionid) {
+                await this.showAlert("Please select a section");
                 return;
             }
             
-            if (formData.fieldtype === "selections" && !formData.options) {
-                alert("Please provide options for selections field type");
-                return;
+            if (isUsingExisting) {
+                // Using existing field - validate that a field is selected
+                const fieldSelect = fieldSelectDiv.querySelector("select") as HTMLSelectElement;
+                if (!fieldSelect || !fieldSelect.value) {
+                    await this.showAlert("Please select an existing field");
+                    return;
+                }
+            } else {
+                // Creating new field - validate required fields
+                if (!formData.fieldlabel || !formData.fieldtype) {
+                    await this.showAlert("Please fill in required fields");
+                    return;
+                }
+                
+                const optionsRequiredTypes = ["dropdown", "selections", "checkbox"];
+                if (optionsRequiredTypes.includes(String(formData.fieldtype)) && !formData.options) {
+                    await this.showAlert(`Please provide options for ${String(formData.fieldtype)} field type`);
+                    return;
+                }
             }
             
             // Set sort order if new field
@@ -2886,18 +3262,19 @@ export class TemplateCreationPCFType4 implements ComponentFramework.StandardCont
                     fieldid: String(formData.fieldid),
                     sectionid: String(formData.sectionid),
                     fieldlabel: String(formData.fieldlabel),
-                    fieldtype: formData.fieldtype as "text" | "selections",
+                    fieldtype: formData.fieldtype as FieldMap["fieldtype"],
                     options: formData.options ? String(formData.options) : null,
                     hinttexts: formData.hinttexts ? String(formData.hinttexts) : null,
                     isrequired: Boolean(formData.isrequired),
                     sortorder: Number(formData.sortorder)
                 };
             } else {
+                // Always generate new fieldid for new fieldmap entry (even when reusing existing field properties)
                 this.fieldmaps.push({
-                    fieldid: String(formData.fieldid),
+                    fieldid: this.generateGuid(),
                     sectionid: String(formData.sectionid),
                     fieldlabel: String(formData.fieldlabel),
-                    fieldtype: formData.fieldtype as "text" | "selections",
+                    fieldtype: formData.fieldtype as FieldMap["fieldtype"],
                     options: formData.options ? String(formData.options) : null,
                     hinttexts: formData.hinttexts ? String(formData.hinttexts) : null,
                     isrequired: Boolean(formData.isrequired),
@@ -2937,7 +3314,7 @@ export class TemplateCreationPCFType4 implements ComponentFramework.StandardCont
 
     // Generate values JSON based on template structure
     private generateValuesJson(): string {
-        const valuesArray: Array<{sectionname: string; fieldlabel: string; value: string | null}> = [];
+        const valuesArray: {sectionname: string; fieldlabel: string; value: string | null}[] = [];
         
         // Iterate through all sections and their fields
         this.sections.forEach(section => {
@@ -3176,27 +3553,40 @@ export class TemplateCreationPCFType4 implements ComponentFramework.StandardCont
             align-items: center;
         `;
         
+        const primaryColorHeaderFooter = this.getPrimaryColor();
         const editBtn = document.createElement("button");
-        editBtn.textContent = "Edit";
+        editBtn.innerHTML = `
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M11.3333 2.00001C11.5084 1.82491 11.7163 1.686 11.9447 1.59129C12.1731 1.49659 12.4173 1.44824 12.6633 1.44824C12.9094 1.44824 13.1536 1.49659 13.382 1.59129C13.6104 1.686 13.8183 1.82491 13.9933 2.00001C14.1684 2.1751 14.3073 2.383 14.402 2.61141C14.4967 2.83982 14.545 3.08401 14.545 3.33001C14.545 3.57601 14.4967 3.8202 14.402 4.04861C14.3073 4.27702 14.1684 4.48492 13.9933 4.66001L5.05333 13.6L1.33333 14.6667L2.4 10.9467L11.3333 2.00001Z" stroke="${primaryColorHeaderFooter}" stroke-width="1.33333" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+        `;
+        editBtn.title = "Edit";
         editBtn.style.cssText = `
             padding: 6px 12px;
             background: white;
-            color: ${primaryColor};
-            border: 1px solid ${primaryColor};
+            color: ${primaryColorHeaderFooter};
+            border: none;
             border-radius: 6px;
             font-size: 12px;
             font-weight: 500;
             font-family: 'Inter', sans-serif;
             cursor: pointer;
             transition: all 0.2s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
         `;
         editBtn.onmouseenter = () => {
-            editBtn.style.backgroundColor = primaryColor;
+            editBtn.style.backgroundColor = primaryColorHeaderFooter;
             editBtn.style.color = "white";
+            const svg = editBtn.querySelector("svg path");
+            if (svg) svg.setAttribute("stroke", "white");
         };
         editBtn.onmouseleave = () => {
             editBtn.style.backgroundColor = "white";
-            editBtn.style.color = primaryColor;
+            editBtn.style.color = primaryColorHeaderFooter;
+            const svg = editBtn.querySelector("svg path");
+            if (svg) svg.setAttribute("stroke", primaryColorHeaderFooter);
         };
         editBtn.onclick = () => {
             this.showHeaderFooterFieldModal("", fieldName, allFields, onUpdate);
@@ -3204,27 +3594,34 @@ export class TemplateCreationPCFType4 implements ComponentFramework.StandardCont
         actions.appendChild(editBtn);
         
         const deleteBtn = document.createElement("button");
-        deleteBtn.textContent = "Delete";
         const dangerColor = this.getDangerColor();
+        deleteBtn.innerHTML = `
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M2 4H14M12.6667 4V13.3333C12.6667 13.6869 12.5262 14.0261 12.2761 14.2761C12.0261 14.5262 11.6869 14.6667 11.3333 14.6667H4.66667C4.31305 14.6667 3.97391 14.5262 3.72386 14.2761C3.47381 14.0261 3.33333 13.6869 3.33333 13.3333V4M5.33333 4V2.66667C5.33333 2.31305 5.47381 1.97391 5.72386 1.72386C5.97391 1.47381 6.31305 1.33333 6.66667 1.33333H9.33333C9.68696 1.33333 10.0261 1.47381 10.2761 1.72386C10.5262 1.97391 10.6667 2.31305 10.6667 2.66667V4M6.66667 7.33333V11.3333M9.33333 7.33333V11.3333" stroke="${dangerColor}" stroke-width="1.33333" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+        `;
+        deleteBtn.title = "Delete";
         deleteBtn.style.cssText = `
-            padding: 6px 12px;
+            padding: 6px;
             background: white;
-            color: ${dangerColor};
-            border: 1px solid ${dangerColor};
+            border: 1px solid #E5E7EB;
             border-radius: 6px;
             font-size: 12px;
             font-weight: 500;
             font-family: 'Inter', sans-serif;
             cursor: pointer;
             transition: all 0.2s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
         `;
         deleteBtn.onmouseenter = () => {
-            deleteBtn.style.backgroundColor = dangerColor;
-            deleteBtn.style.color = "white";
+            deleteBtn.style.borderColor = dangerColor;
+            deleteBtn.style.backgroundColor = "#FFF5F5";
         };
         deleteBtn.onmouseleave = () => {
+            deleteBtn.style.borderColor = "#E5E7EB";
             deleteBtn.style.backgroundColor = "white";
-            deleteBtn.style.color = dangerColor;
         };
         deleteBtn.onclick = async () => {
             if (await this.showConfirm(`Are you sure you want to delete the field "${fieldName}"?`)) {
@@ -3427,17 +3824,23 @@ export class TemplateCreationPCFType4 implements ComponentFramework.StandardCont
         const cancelBtn = document.createElement("button");
         cancelBtn.textContent = "Cancel";
         cancelBtn.style.cssText = `
-            padding: 10px 20px;
-            background: #F3F4F6;
+            padding: 8px 16px;
+            background: white;
             color: #1F2937;
-            border: none;
+            border: 1px solid #E5E7EB;
             border-radius: 8px;
-            font-size: 14px;
-            font-weight: 500;
-            font-family: 'Inter', sans-serif;
+            font-size: 13px;
+            font-weight: 600;
             cursor: pointer;
-            transition: all 0.2s ease;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
+            transition: background-color 0.2s ease;
         `;
+        cancelBtn.onmouseenter = () => {
+            cancelBtn.style.backgroundColor = "#F5F5F7";
+        };
+        cancelBtn.onmouseleave = () => {
+            cancelBtn.style.backgroundColor = "white";
+        };
         cancelBtn.onclick = () => {
             document.body.removeChild(overlay);
         };
@@ -3447,17 +3850,23 @@ export class TemplateCreationPCFType4 implements ComponentFramework.StandardCont
         saveBtn.textContent = isEdit ? "Update" : "Add";
         const primaryColor = this.getPrimaryColor();
         saveBtn.style.cssText = `
-            padding: 10px 20px;
+            padding: 8px 16px;
             background: ${primaryColor};
             color: white;
             border: none;
             border-radius: 8px;
-            font-size: 14px;
-            font-weight: 500;
-            font-family: 'Inter', sans-serif;
+            font-size: 13px;
+            font-weight: 600;
             cursor: pointer;
-            transition: all 0.2s ease;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
+            transition: opacity 0.2s ease;
         `;
+        saveBtn.onmouseenter = () => {
+            saveBtn.style.opacity = "0.9";
+        };
+        saveBtn.onmouseleave = () => {
+            saveBtn.style.opacity = "1";
+        };
         saveBtn.onclick = async () => {
             const newFieldName = fieldNameInput.value.trim();
             const fieldType = fieldTypeSelect.value as "Text" | "Dropdown" | "Date" | "Boolean";
@@ -3685,10 +4094,9 @@ export class TemplateCreationPCFType4 implements ComponentFramework.StandardCont
             
             const confirmBtn = document.createElement("button");
             confirmBtn.textContent = "Confirm";
-            const dangerColor = this.getDangerColor();
             confirmBtn.style.cssText = `
                 padding: 8px 16px;
-                background: ${dangerColor};
+                background: ${this.getPrimaryColor()};
                 color: white;
                 border: none;
                 border-radius: 8px;

@@ -9,7 +9,7 @@ interface HeaderFields {
     [key: string]: HeaderField;
 }
 
-export class FormHeaderV2 implements ComponentFramework.StandardControl<IInputs, IOutputs> {
+export class FormHeaderV3 implements ComponentFramework.StandardControl<IInputs, IOutputs> {
     private context!: ComponentFramework.Context<IInputs>;
     private notifyOutputChanged!: () => void;
     private container!: HTMLDivElement;
@@ -20,6 +20,7 @@ export class FormHeaderV2 implements ComponentFramework.StandardControl<IInputs,
     private lastMasterItemsJson: string = "";
     private fieldValues: { [fieldName: string]: string | boolean | null } = {};
     private lastValuesJson: string = "";
+    private fieldCount: number = 0;
 
     constructor() {
         // Empty
@@ -103,20 +104,30 @@ export class FormHeaderV2 implements ComponentFramework.StandardControl<IInputs,
         try {
             if (!jsonString || jsonString.trim() === "") {
                 this.headerFields = {};
+                this.fieldCount = 0;
+                this.updateOutput();
                 return;
             }
 
             const parsed = JSON.parse(jsonString);
             this.headerFields = parsed || {};
             
+            // Calculate and update field count
+            this.fieldCount = Object.keys(this.headerFields).length;
+            
             // Normalize all header fields to ensure they have default data values
             this.normalizeHeaderFields();
             
             // Normalize field values to ensure all fields are present
             this.normalizeFieldValues();
+            
+            // Update output to reflect the new field count
+            this.updateOutput();
         } catch (error) {
             console.error("Error parsing header fields JSON:", error);
             this.headerFields = {};
+            this.fieldCount = 0;
+            this.updateOutput();
         }
     }
 
@@ -825,13 +836,19 @@ export class FormHeaderV2 implements ComponentFramework.StandardControl<IInputs,
             // Get normalized output with all fields
             const normalizedOutput = this.getNormalizedOutput();
             const outputJson = JSON.stringify(normalizedOutput);
+            
+            // Calculate current field count (in case it wasn't updated)
+            this.fieldCount = Object.keys(this.headerFields).length;
+            
             return {
-                headerFieldsOutput: outputJson
+                headerFieldsOutput: outputJson,
+                fieldCountOutput: this.fieldCount
             };
         } catch (error) {
             console.error("Error getting outputs:", error);
             return {
-                headerFieldsOutput: ""
+                headerFieldsOutput: "",
+                fieldCountOutput: 0
             };
         }
     }

@@ -52,7 +52,7 @@ const FIELD_TYPES = [
     "master"
 ];
 
-export class TemplateCreationPCFType1V2 implements ComponentFramework.StandardControl<IInputs, IOutputs> {
+export class TemplateCreationPCFType1V3 implements ComponentFramework.StandardControl<IInputs, IOutputs> {
     private context!: ComponentFramework.Context<IInputs>;
     private notifyOutputChanged!: () => void;
     private container!: HTMLDivElement;
@@ -883,26 +883,39 @@ export class TemplateCreationPCFType1V2 implements ComponentFramework.StandardCo
         `;
         
         const editBtn = document.createElement("button");
-        editBtn.textContent = "Edit";
+        const primaryColorHeader = "#002581";
+        editBtn.innerHTML = `
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M11.3333 2.00001C11.5084 1.82491 11.7163 1.686 11.9447 1.59129C12.1731 1.49659 12.4173 1.44824 12.6633 1.44824C12.9094 1.44824 13.1536 1.49659 13.382 1.59129C13.6104 1.686 13.8183 1.82491 13.9933 2.00001C14.1684 2.1751 14.3073 2.383 14.402 2.61141C14.4967 2.83982 14.545 3.08401 14.545 3.33001C14.545 3.57601 14.4967 3.8202 14.402 4.04861C14.3073 4.27702 14.1684 4.48492 13.9933 4.66001L5.05333 13.6L1.33333 14.6667L2.4 10.9467L11.3333 2.00001Z" stroke="${primaryColorHeader}" stroke-width="1.33333" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+        `;
+        editBtn.title = "Edit";
         editBtn.style.cssText = `
             padding: 6px 12px;
             background: white;
-            color: #002581;
-            border: 1px solid #002581;
+            color: ${primaryColorHeader};
+            border: none;
             border-radius: 6px;
             font-size: 12px;
             font-weight: 500;
             font-family: 'Inter', sans-serif;
             cursor: pointer;
             transition: all 0.2s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
         `;
         editBtn.onmouseenter = () => {
-            editBtn.style.backgroundColor = "#002581";
+            editBtn.style.backgroundColor = primaryColorHeader;
             editBtn.style.color = "white";
+            const svg = editBtn.querySelector("svg path");
+            if (svg) svg.setAttribute("stroke", "white");
         };
         editBtn.onmouseleave = () => {
             editBtn.style.backgroundColor = "white";
-            editBtn.style.color = "#002581";
+            editBtn.style.color = primaryColorHeader;
+            const svg = editBtn.querySelector("svg path");
+            if (svg) svg.setAttribute("stroke", primaryColorHeader);
         };
         editBtn.onclick = () => {
             this.showHeaderFooterFieldModal("", fieldName, allFields, onUpdate);
@@ -910,26 +923,34 @@ export class TemplateCreationPCFType1V2 implements ComponentFramework.StandardCo
         actions.appendChild(editBtn);
         
         const deleteBtn = document.createElement("button");
-        deleteBtn.textContent = "Delete";
+        const dangerColor = this.getDangerColor();
+        deleteBtn.innerHTML = `
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M2 4H14M12.6667 4V13.3333C12.6667 13.6869 12.5262 14.0261 12.2761 14.2761C12.0261 14.5262 11.6869 14.6667 11.3333 14.6667H4.66667C4.31305 14.6667 3.97391 14.5262 3.72386 14.2761C3.47381 14.0261 3.33333 13.6869 3.33333 13.3333V4M5.33333 4V2.66667C5.33333 2.31305 5.47381 1.97391 5.72386 1.72386C5.97391 1.47381 6.31305 1.33333 6.66667 1.33333H9.33333C9.68696 1.33333 10.0261 1.47381 10.2761 1.72386C10.5262 1.97391 10.6667 2.31305 10.6667 2.66667V4M6.66667 7.33333V11.3333M9.33333 7.33333V11.3333" stroke="${dangerColor}" stroke-width="1.33333" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+        `;
+        deleteBtn.title = "Delete";
         deleteBtn.style.cssText = `
             padding: 6px 12px;
             background: white;
-            color: #FF3B30;
-            border: 1px solid #FF3B30;
+            border: 1px solid #E5E7EB;
             border-radius: 6px;
             font-size: 12px;
             font-weight: 500;
             font-family: 'Inter', sans-serif;
             cursor: pointer;
             transition: all 0.2s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
         `;
         deleteBtn.onmouseenter = () => {
-            deleteBtn.style.backgroundColor = "#FF3B30";
-            deleteBtn.style.color = "white";
+            deleteBtn.style.borderColor = dangerColor;
+            deleteBtn.style.backgroundColor = "#FFF5F5";
         };
         deleteBtn.onmouseleave = () => {
+            deleteBtn.style.borderColor = "#E5E7EB";
             deleteBtn.style.backgroundColor = "white";
-            deleteBtn.style.color = "#FF3B30";
         };
         deleteBtn.onclick = async () => {
             if (await this.showConfirm(`Are you sure you want to delete the field "${fieldName}"?`)) {
@@ -1132,17 +1153,23 @@ export class TemplateCreationPCFType1V2 implements ComponentFramework.StandardCo
         const cancelBtn = document.createElement("button");
         cancelBtn.textContent = "Cancel";
         cancelBtn.style.cssText = `
-            padding: 10px 20px;
-            background: #F3F4F6;
+            padding: 8px 16px;
+            background: white;
             color: #1F2937;
-            border: none;
+            border: 1px solid #E5E7EB;
             border-radius: 8px;
-            font-size: 14px;
-            font-weight: 500;
-            font-family: 'Inter', sans-serif;
+            font-size: 13px;
+            font-weight: 600;
             cursor: pointer;
-            transition: all 0.2s ease;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
+            transition: background-color 0.2s ease;
         `;
+        cancelBtn.onmouseenter = () => {
+            cancelBtn.style.backgroundColor = "#F5F5F7";
+        };
+        cancelBtn.onmouseleave = () => {
+            cancelBtn.style.backgroundColor = "white";
+        };
         cancelBtn.onclick = () => {
             document.body.removeChild(overlay);
         };
@@ -1151,17 +1178,23 @@ export class TemplateCreationPCFType1V2 implements ComponentFramework.StandardCo
         const saveBtn = document.createElement("button");
         saveBtn.textContent = isEdit ? "Update" : "Add";
         saveBtn.style.cssText = `
-            padding: 10px 20px;
-            background: #002581;
+            padding: 8px 16px;
+            background: ${this.getPrimaryColor()};
             color: white;
             border: none;
             border-radius: 8px;
-            font-size: 14px;
-            font-weight: 500;
-            font-family: 'Inter', sans-serif;
+            font-size: 13px;
+            font-weight: 600;
             cursor: pointer;
-            transition: all 0.2s ease;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
+            transition: opacity 0.2s ease;
         `;
+        saveBtn.onmouseenter = () => {
+            saveBtn.style.opacity = "0.9";
+        };
+        saveBtn.onmouseleave = () => {
+            saveBtn.style.opacity = "1";
+        };
         saveBtn.onclick = async () => {
             const newFieldName = fieldNameInput.value.trim();
             const fieldType = fieldTypeSelect.value as "Text" | "Dropdown" | "Date" | "Boolean";
@@ -1589,25 +1622,37 @@ export class TemplateCreationPCFType1V2 implements ComponentFramework.StandardCo
         
         // Edit Section button
         const editBtn = document.createElement("button");
-        editBtn.textContent = "✎";
+        editBtn.innerHTML = `
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M11.3333 2.00001C11.5084 1.82491 11.7163 1.686 11.9447 1.59129C12.1731 1.49659 12.4173 1.44824 12.6633 1.44824C12.9094 1.44824 13.1536 1.49659 13.382 1.59129C13.6104 1.686 13.8183 1.82491 13.9933 2.00001C14.1684 2.1751 14.3073 2.383 14.402 2.61141C14.4967 2.83982 14.545 3.08401 14.545 3.33001C14.545 3.57601 14.4967 3.8202 14.402 4.04861C14.3073 4.27702 14.1684 4.48492 13.9933 4.66001L5.05333 13.6L1.33333 14.6667L2.4 10.9467L11.3333 2.00001Z" stroke="${primaryColor}" stroke-width="1.33333" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+        `;
         editBtn.title = "Edit Section";
         editBtn.style.cssText = `
             padding: 6px 10px;
             background: white;
-            color: #1F2937;
-            border: 1px solid #fff;
+            color: ${primaryColor};
+            border: none;
             border-radius: 10px;
             font-size: 14px;
             font-family: 'Inter', sans-serif;
             cursor: pointer;
             transition: all 0.2s ease;
-            transform: rotateY(180deg);
+            display: flex;
+            align-items: center;
+            justify-content: center;
         `;
         editBtn.onmouseenter = () => {
-            editBtn.style.background = "#F5F5F7";
+            editBtn.style.backgroundColor = primaryColor;
+            editBtn.style.color = "white";
+            const svg = editBtn.querySelector("svg path");
+            if (svg) svg.setAttribute("stroke", "white");
         };
         editBtn.onmouseleave = () => {
-            editBtn.style.background = "white";
+            editBtn.style.backgroundColor = "white";
+            editBtn.style.color = primaryColor;
+            const svg = editBtn.querySelector("svg path");
+            if (svg) svg.setAttribute("stroke", primaryColor);
         };
         editBtn.onclick = (e) => {
             e.stopPropagation();
@@ -1621,11 +1666,7 @@ export class TemplateCreationPCFType1V2 implements ComponentFramework.StandardCo
         const deleteBtn = document.createElement("button");
         deleteBtn.innerHTML = `
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <path d="M2 4H14" stroke="#FF3B30" stroke-width="1.33333" stroke-linecap="round" stroke-linejoin="round"/>
-                <path d="M12.6666 4V13.3333C12.6666 14 11.9999 14.6667 11.3333 14.6667H4.66659C3.99992 14.6667 3.33325 14 3.33325 13.3333V4" stroke="#FF3B30" stroke-width="1.33333" stroke-linecap="round" stroke-linejoin="round"/>
-                <path d="M5.33325 4.00001V2.66668C5.33325 2.00001 5.99992 1.33334 6.66659 1.33334H9.33325C9.99992 1.33334 10.6666 2.00001 10.6666 2.66668V4.00001" stroke="#FF3B30" stroke-width="1.33333" stroke-linecap="round" stroke-linejoin="round"/>
-                <path d="M6.66675 7.33334V11.3333" stroke="#FF3B30" stroke-width="1.33333" stroke-linecap="round" stroke-linejoin="round"/>
-                <path d="M9.33325 7.33334V11.3333" stroke="#FF3B30" stroke-width="1.33333" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M2 4H14M12.6667 4V13.3333C12.6667 13.6869 12.5262 14.0261 12.2761 14.2761C12.0261 14.5262 11.6869 14.6667 11.3333 14.6667H4.66667C4.31305 14.6667 3.97391 14.5262 3.72386 14.2761C3.47381 14.0261 3.33333 13.6869 3.33333 13.3333V4M5.33333 4V2.66667C5.33333 2.31305 5.47381 1.97391 5.72386 1.72386C5.97391 1.47381 6.31305 1.33333 6.66667 1.33333H9.33333C9.68696 1.33333 10.0261 1.47381 10.2761 1.72386C10.5262 1.97391 10.6667 2.31305 10.6667 2.66667V4M6.66667 7.33333V11.3333M9.33333 7.33333V11.3333" stroke="${dangerColor}" stroke-width="1.33333" stroke-linecap="round" stroke-linejoin="round"/>
             </svg>
         `;
         deleteBtn.title = "Delete Section";
@@ -1858,21 +1899,40 @@ export class TemplateCreationPCFType1V2 implements ComponentFramework.StandardCo
         actions.appendChild(moveDownBtn);
         
         // Edit
+        const primaryColorField = this.getPrimaryColor();
         const editBtn = document.createElement("button");
-        editBtn.textContent = "✎";
+        editBtn.innerHTML = `
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M11.3333 2.00001C11.5084 1.82491 11.7163 1.686 11.9447 1.59129C12.1731 1.49659 12.4173 1.44824 12.6633 1.44824C12.9094 1.44824 13.1536 1.49659 13.382 1.59129C13.6104 1.686 13.8183 1.82491 13.9933 2.00001C14.1684 2.1751 14.3073 2.383 14.402 2.61141C14.4967 2.83982 14.545 3.08401 14.545 3.33001C14.545 3.57601 14.4967 3.8202 14.402 4.04861C14.3073 4.27702 14.1684 4.48492 13.9933 4.66001L5.05333 13.6L1.33333 14.6667L2.4 10.9467L11.3333 2.00001Z" stroke="${primaryColorField}" stroke-width="1.33333" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+        `;
         editBtn.title = "Edit Field";
         editBtn.style.cssText = `
             padding: 6px 10px;
-            background: #fff;
-            color: black;
+            background: white;
+            color: ${primaryColorField};
             border: none;
             border-radius: 10px;
             font-size: 13px;
             font-family: 'Inter', sans-serif;
             cursor: pointer;
-            border: 1px solid #E5E7EB;
-            transform: rotateY(180deg);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s ease;
         `;
+        editBtn.onmouseenter = () => {
+            editBtn.style.backgroundColor = primaryColorField;
+            editBtn.style.color = "white";
+            const svg = editBtn.querySelector("svg path");
+            if (svg) svg.setAttribute("stroke", "white");
+        };
+        editBtn.onmouseleave = () => {
+            editBtn.style.backgroundColor = "white";
+            editBtn.style.color = primaryColorField;
+            const svg = editBtn.querySelector("svg path");
+            if (svg) svg.setAttribute("stroke", primaryColorField);
+        };
         editBtn.onclick = (e) => {
             e.stopPropagation();
             this.editingFieldMapId = fieldmap.fieldid;
@@ -2116,16 +2176,38 @@ export class TemplateCreationPCFType1V2 implements ComponentFramework.StandardCo
                 };
                 
                 const parentEditBtn = document.createElement("button");
-                parentEditBtn.textContent = "Edit";
+                const primaryColorParent = this.getPrimaryColor();
+                parentEditBtn.innerHTML = `
+                    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M11.3333 2.00001C11.5084 1.82491 11.7163 1.686 11.9447 1.59129C12.1731 1.49659 12.4173 1.44824 12.6633 1.44824C12.9094 1.44824 13.1536 1.49659 13.382 1.59129C13.6104 1.686 13.8183 1.82491 13.9933 2.00001C14.1684 2.1751 14.3073 2.383 14.402 2.61141C14.4967 2.83982 14.545 3.08401 14.545 3.33001C14.545 3.57601 14.4967 3.8202 14.402 4.04861C14.3073 4.27702 14.1684 4.48492 13.9933 4.66001L5.05333 13.6L1.33333 14.6667L2.4 10.9467L11.3333 2.00001Z" stroke="${primaryColorParent}" stroke-width="1.33333" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                `;
+                parentEditBtn.title = "Edit";
                 parentEditBtn.style.cssText = `
                     padding: 8px 16px;
-                    background: ${this.getPrimaryColor()};
-                    color: white;
+                    background: white;
+                    color: ${primaryColorParent};
                     border: none;
                     border-radius: 6px;
                     font-size: 13px;
                     cursor: pointer;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    transition: all 0.2s ease;
                 `;
+                parentEditBtn.onmouseenter = () => {
+                    parentEditBtn.style.backgroundColor = primaryColorParent;
+                    parentEditBtn.style.color = "white";
+                    const svg = parentEditBtn.querySelector("svg path");
+                    if (svg) svg.setAttribute("stroke", "white");
+                };
+                parentEditBtn.onmouseleave = () => {
+                    parentEditBtn.style.backgroundColor = "white";
+                    parentEditBtn.style.color = primaryColorParent;
+                    const svg = parentEditBtn.querySelector("svg path");
+                    if (svg) svg.setAttribute("stroke", primaryColorParent);
+                };
                 parentEditBtn.onclick = (e) => {
                     e.stopPropagation();
                     this.editingSectionId = parentSection.sectionid;
@@ -2134,16 +2216,32 @@ export class TemplateCreationPCFType1V2 implements ComponentFramework.StandardCo
                 
                 const dangerColorParent = this.getDangerColor();
                 const parentDeleteBtn = document.createElement("button");
-                parentDeleteBtn.textContent = "Delete";
+                parentDeleteBtn.innerHTML = `
+                    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M2 4H14M12.6667 4V13.3333C12.6667 13.6869 12.5262 14.0261 12.2761 14.2761C12.0261 14.5262 11.6869 14.6667 11.3333 14.6667H4.66667C4.31305 14.6667 3.97391 14.5262 3.72386 14.2761C3.47381 14.0261 3.33333 13.6869 3.33333 13.3333V4M5.33333 4V2.66667C5.33333 2.31305 5.47381 1.97391 5.72386 1.72386C5.97391 1.47381 6.31305 1.33333 6.66667 1.33333H9.33333C9.68696 1.33333 10.0261 1.47381 10.2761 1.72386C10.5262 1.97391 10.6667 2.31305 10.6667 2.66667V4M6.66667 7.33333V11.3333M9.33333 7.33333V11.3333" stroke="${dangerColorParent}" stroke-width="1.33333" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                `;
+                parentDeleteBtn.title = "Delete";
                 parentDeleteBtn.style.cssText = `
-                    padding: 8px 16px;
-                    background: ${dangerColorParent};
-                    color: white;
-                    border: none;
+                    padding: 6px;
+                    background: white;
+                    border: 1px solid #E5E7EB;
                     border-radius: 6px;
                     font-size: 13px;
                     cursor: pointer;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    transition: all 0.2s ease;
                 `;
+                parentDeleteBtn.onmouseenter = () => {
+                    parentDeleteBtn.style.borderColor = dangerColorParent;
+                    parentDeleteBtn.style.backgroundColor = "#FFF5F5";
+                };
+                parentDeleteBtn.onmouseleave = () => {
+                    parentDeleteBtn.style.borderColor = "#E5E7EB";
+                    parentDeleteBtn.style.backgroundColor = "white";
+                };
                 parentDeleteBtn.onclick = async (e) => {
                     e.stopPropagation();
                     if (await this.showConfirm(`Delete section "${parentSection.sectionname}" and all its sub-sections? This will also delete all field maps for these sections.`)) {
@@ -2283,16 +2381,38 @@ export class TemplateCreationPCFType1V2 implements ComponentFramework.StandardCo
                         };
                         
                         const childEditBtn = document.createElement("button");
-                        childEditBtn.textContent = "Edit";
+                        const primaryColorChild = this.getPrimaryColor();
+                        childEditBtn.innerHTML = `
+                            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                <path d="M11.3333 2.00001C11.5084 1.82491 11.7163 1.686 11.9447 1.59129C12.1731 1.49659 12.4173 1.44824 12.6633 1.44824C12.9094 1.44824 13.1536 1.49659 13.382 1.59129C13.6104 1.686 13.8183 1.82491 13.9933 2.00001C14.1684 2.1751 14.3073 2.383 14.402 2.61141C14.4967 2.83982 14.545 3.08401 14.545 3.33001C14.545 3.57601 14.4967 3.8202 14.402 4.04861C14.3073 4.27702 14.1684 4.48492 13.9933 4.66001L5.05333 13.6L1.33333 14.6667L2.4 10.9467L11.3333 2.00001Z" stroke="${primaryColorChild}" stroke-width="1.33333" stroke-linecap="round" stroke-linejoin="round"/>
+                            </svg>
+                        `;
+                        childEditBtn.title = "Edit";
                         childEditBtn.style.cssText = `
                             padding: 6px 12px;
-                            background: ${this.getPrimaryColor()};
-                            color: white;
+                            background: white;
+                            color: ${primaryColorChild};
                             border: none;
                             border-radius: 6px;
                             font-size: 12px;
                             cursor: pointer;
+                            display: flex;
+                            align-items: center;
+                            justify-content: center;
+                            transition: all 0.2s ease;
                         `;
+                        childEditBtn.onmouseenter = () => {
+                            childEditBtn.style.backgroundColor = primaryColorChild;
+                            childEditBtn.style.color = "white";
+                            const svg = childEditBtn.querySelector("svg path");
+                            if (svg) svg.setAttribute("stroke", "white");
+                        };
+                        childEditBtn.onmouseleave = () => {
+                            childEditBtn.style.backgroundColor = "white";
+                            childEditBtn.style.color = primaryColorChild;
+                            const svg = childEditBtn.querySelector("svg path");
+                            if (svg) svg.setAttribute("stroke", primaryColorChild);
+                        };
                         childEditBtn.onclick = (e) => {
                             e.stopPropagation();
                             this.editingSectionId = childSection.sectionid;
@@ -2301,16 +2421,32 @@ export class TemplateCreationPCFType1V2 implements ComponentFramework.StandardCo
                         
                         const dangerColorChild = this.getDangerColor();
                         const childDeleteBtn = document.createElement("button");
-                        childDeleteBtn.textContent = "Delete";
+                        childDeleteBtn.innerHTML = `
+                            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                <path d="M2 4H14M12.6667 4V13.3333C12.6667 13.6869 12.5262 14.0261 12.2761 14.2761C12.0261 14.5262 11.6869 14.6667 11.3333 14.6667H4.66667C4.31305 14.6667 3.97391 14.5262 3.72386 14.2761C3.47381 14.0261 3.33333 13.6869 3.33333 13.3333V4M5.33333 4V2.66667C5.33333 2.31305 5.47381 1.97391 5.72386 1.72386C5.97391 1.47381 6.31305 1.33333 6.66667 1.33333H9.33333C9.68696 1.33333 10.0261 1.47381 10.2761 1.72386C10.5262 1.97391 10.6667 2.31305 10.6667 2.66667V4M6.66667 7.33333V11.3333M9.33333 7.33333V11.3333" stroke="${dangerColorChild}" stroke-width="1.33333" stroke-linecap="round" stroke-linejoin="round"/>
+                            </svg>
+                        `;
+                        childDeleteBtn.title = "Delete";
                         childDeleteBtn.style.cssText = `
-                            padding: 6px 12px;
-                            background: ${dangerColorChild};
-                            color: white;
-                            border: none;
+                            padding: 6px;
+                            background: white;
+                            border: 1px solid #E5E7EB;
                             border-radius: 6px;
                             font-size: 12px;
                             cursor: pointer;
+                            display: flex;
+                            align-items: center;
+                            justify-content: center;
+                            transition: all 0.2s ease;
                         `;
+                        childDeleteBtn.onmouseenter = () => {
+                            childDeleteBtn.style.borderColor = dangerColorChild;
+                            childDeleteBtn.style.backgroundColor = "#FFF5F5";
+                        };
+                        childDeleteBtn.onmouseleave = () => {
+                            childDeleteBtn.style.borderColor = "#E5E7EB";
+                            childDeleteBtn.style.backgroundColor = "white";
+                        };
                         childDeleteBtn.onclick = async (e) => {
                             e.stopPropagation();
                             if (await this.showConfirm(`Delete sub-section "${childSection.sectionname}"? This will also delete all field maps for this section.`)) {
@@ -2909,16 +3045,38 @@ export class TemplateCreationPCFType1V2 implements ComponentFramework.StandardCo
         };
         
         const editBtn = document.createElement("button");
-        editBtn.textContent = "Edit";
+        const primaryColorFieldMap = this.getPrimaryColor();
+        editBtn.innerHTML = `
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M11.3333 2.00001C11.5084 1.82491 11.7163 1.686 11.9447 1.59129C12.1731 1.49659 12.4173 1.44824 12.6633 1.44824C12.9094 1.44824 13.1536 1.49659 13.382 1.59129C13.6104 1.686 13.8183 1.82491 13.9933 2.00001C14.1684 2.1751 14.3073 2.383 14.402 2.61141C14.4967 2.83982 14.545 3.08401 14.545 3.33001C14.545 3.57601 14.4967 3.8202 14.402 4.04861C14.3073 4.27702 14.1684 4.48492 13.9933 4.66001L5.05333 13.6L1.33333 14.6667L2.4 10.9467L11.3333 2.00001Z" stroke="${primaryColorFieldMap}" stroke-width="1.33333" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+        `;
+        editBtn.title = "Edit";
         editBtn.style.cssText = `
             padding: 6px 12px;
-            background: ${this.getPrimaryColor()};
-            color: white;
+            background: white;
+            color: ${primaryColorFieldMap};
             border: none;
             border-radius: 4px;
             font-size: 12px;
             cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s ease;
         `;
+        editBtn.onmouseenter = () => {
+            editBtn.style.backgroundColor = primaryColorFieldMap;
+            editBtn.style.color = "white";
+            const svg = editBtn.querySelector("svg path");
+            if (svg) svg.setAttribute("stroke", "white");
+        };
+        editBtn.onmouseleave = () => {
+            editBtn.style.backgroundColor = "white";
+            editBtn.style.color = primaryColorFieldMap;
+            const svg = editBtn.querySelector("svg path");
+            if (svg) svg.setAttribute("stroke", primaryColorFieldMap);
+        };
         editBtn.onclick = () => {
             this.editingFieldMapId = fieldmap.fieldid;
             this.showFieldmapModal(sectionId);
@@ -2926,16 +3084,32 @@ export class TemplateCreationPCFType1V2 implements ComponentFramework.StandardCo
         
         const dangerColorFieldmap = this.getDangerColor();
         const deleteBtn = document.createElement("button");
-        deleteBtn.textContent = "Delete";
+        deleteBtn.innerHTML = `
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M2 4H14M12.6667 4V13.3333C12.6667 13.6869 12.5262 14.0261 12.2761 14.2761C12.0261 14.5262 11.6869 14.6667 11.3333 14.6667H4.66667C4.31305 14.6667 3.97391 14.5262 3.72386 14.2761C3.47381 14.0261 3.33333 13.6869 3.33333 13.3333V4M5.33333 4V2.66667C5.33333 2.31305 5.47381 1.97391 5.72386 1.72386C5.97391 1.47381 6.31305 1.33333 6.66667 1.33333H9.33333C9.68696 1.33333 10.0261 1.47381 10.2761 1.72386C10.5262 1.97391 10.6667 2.31305 10.6667 2.66667V4M6.66667 7.33333V11.3333M9.33333 7.33333V11.3333" stroke="${dangerColorFieldmap}" stroke-width="1.33333" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+        `;
+        deleteBtn.title = "Delete";
         deleteBtn.style.cssText = `
-            padding: 6px 12px;
-            background: ${dangerColorFieldmap};
-            color: white;
-            border: none;
+            padding: 6px;
+            background: white;
+            border: 1px solid #E5E7EB;
             border-radius: 4px;
             font-size: 12px;
             cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s ease;
         `;
+        deleteBtn.onmouseenter = () => {
+            deleteBtn.style.borderColor = dangerColorFieldmap;
+            deleteBtn.style.backgroundColor = "#FFF5F5";
+        };
+        deleteBtn.onmouseleave = () => {
+            deleteBtn.style.borderColor = "#E5E7EB";
+            deleteBtn.style.backgroundColor = "white";
+        };
         deleteBtn.onclick = async () => {
             if (await this.showConfirm(`Delete field map for "${fieldmap.fieldlabel}"?`)) {
                 this.fieldmaps = this.fieldmaps.filter(fm => fm.fieldid !== fieldmap.fieldid);

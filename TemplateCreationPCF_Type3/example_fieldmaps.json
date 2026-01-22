@@ -3,55 +3,126 @@
     "sectionfieldmapid": "map-001",
     "sectionid": "section-product-details-hourly",
     "fieldid": "field-product-name",
-    "sortorder": 1
+    "sortorder": 1,
+    "fieldlabel": "Product Name",
+    "fieldtype": "text",
+    "options": null,
+    "placeholders": "Enter product name",
+    "unit": null,
+    "minvalue": null,
+    "maxvalue": null,
+    "isrequired": true
   },
   {
     "sectionfieldmapid": "map-002",
     "sectionid": "section-product-details-hourly",
     "fieldid": "field-product-temperature",
-    "sortorder": 2
+    "sortorder": 2,
+    "fieldlabel": "Temperature",
+    "fieldtype": "number",
+    "options": null,
+    "placeholders": "Enter temperature",
+    "unit": "°C",
+    "minvalue": "0",
+    "maxvalue": "100",
+    "isrequired": true
   },
   {
     "sectionfieldmapid": "map-003",
     "sectionid": "section-packing-details-hourly",
     "fieldid": "field-sale-date-english",
-    "sortorder": 1
+    "sortorder": 1,
+    "fieldlabel": "Sale Date (English)",
+    "fieldtype": "date",
+    "options": null,
+    "placeholders": "Select sale date",
+    "unit": null,
+    "minvalue": null,
+    "maxvalue": null,
+    "isrequired": true
   },
   {
     "sectionfieldmapid": "map-004",
     "sectionid": "section-packing-details-hourly",
     "fieldid": "field-sale-date-arabic",
-    "sortorder": 2
+    "sortorder": 2,
+    "fieldlabel": "Sale Date (Arabic)",
+    "fieldtype": "date",
+    "options": null,
+    "placeholders": "اختر تاريخ البيع",
+    "unit": null,
+    "minvalue": null,
+    "maxvalue": null,
+    "isrequired": true
   },
   {
     "sectionfieldmapid": "map-005",
     "sectionid": "section-product-details-4hours",
     "fieldid": "field-product-name-4h",
-    "sortorder": 1
+    "sortorder": 1,
+    "fieldlabel": "Product Name (4 Hours)",
+    "fieldtype": "text",
+    "options": null,
+    "placeholders": "Enter product name",
+    "unit": null,
+    "minvalue": null,
+    "maxvalue": null,
+    "isrequired": true
   },
   {
     "sectionfieldmapid": "map-006",
     "sectionid": "section-quality-checks-4hours",
     "fieldid": "field-ph-level",
-    "sortorder": 1
+    "sortorder": 1,
+    "fieldlabel": "pH Level",
+    "fieldtype": "number",
+    "options": null,
+    "placeholders": "Enter pH level",
+    "unit": null,
+    "minvalue": "0",
+    "maxvalue": "14",
+    "isrequired": true
   },
   {
     "sectionfieldmapid": "map-007",
     "sectionid": "section-quality-checks-4hours",
     "fieldid": "field-moisture-content",
-    "sortorder": 2
+    "sortorder": 2,
+    "fieldlabel": "Moisture Content",
+    "fieldtype": "number",
+    "options": null,
+    "placeholders": "Enter moisture content",
+    "unit": "%",
+    "minvalue": "0",
+    "maxvalue": "100",
+    "isrequired": true
   },
   {
     "sectionfieldmapid": "map-008",
     "sectionid": "section-quality-checks-4hours",
     "fieldid": "field-status",
-    "sortorder": 3
+    "sortorder": 3,
+    "fieldlabel": "Status",
+    "fieldtype": "dropdown",
+    "options": "Pass,Fail,Pending",
+    "placeholders": "Select status",
+    "unit": null,
+    "minvalue": null,
+    "maxvalue": null,
+    "isrequired": true
   },
   {
     "sectionfieldmapid": "map-009",
     "sectionid": "section-product-details-hourly",
     "fieldid": "field-approved",
-    "sortorder": 3
+    "sortorder": 3,
+    "fieldlabel": "Approved",
+    "fieldtype": "yesno",
+    "options": null,
+    "placeholders": null,
+    "unit": null,
+    "minvalue": null,
+    "maxvalue": null,
+    "isrequired": false
   }
 ]
-

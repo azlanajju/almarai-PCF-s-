@@ -8,7 +8,7 @@ import type { Root } from "react-dom/client";
 const ReactDOMClient = require("react-dom/client") as typeof import("react-dom/client");
 const { createRoot } = ReactDOMClient;
 
-export class ImageAnnotatorV7 implements ComponentFramework.StandardControl<IInputs, IOutputs> {
+export class ImageAnnotatorV8 implements ComponentFramework.StandardControl<IInputs, IOutputs> {
     private _notifyOutputChanged: () => void;
     private _container: HTMLDivElement;
     private _root: Root;
@@ -91,6 +91,9 @@ export class ImageAnnotatorV7 implements ComponentFramework.StandardControl<IInp
             this._lastTheme.textColor !== theme.textColor ||
             this._lastTheme.borderRadius !== theme.borderRadius;
 
+        // Get showCamera property (default to true if not set)
+        const showCamera = context.parameters.showCamera?.raw !== false;
+
         if (this._shouldRender || themeChanged || dimensionsChanged) {
             this._lastTheme = theme;
             this._shouldRender = false;
@@ -103,7 +106,8 @@ export class ImageAnnotatorV7 implements ComponentFramework.StandardControl<IInp
                     theme: theme,
                     resetKey: this._resetKey,
                     containerWidth: containerWidth,
-                    containerHeight: containerHeight
+                    containerHeight: containerHeight,
+                    showCamera: showCamera
                 })
             );
         }

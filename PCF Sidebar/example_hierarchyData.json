@@ -1,0 +1,31 @@
+[
+  {
+    "hierarchy_id": 1,
+    "location": "India",
+    "site": "Bangalore",
+    "plant": "Electronics",
+    "area": "Assembly"
+  },
+  {
+    "hierarchy_id": 2,
+    "location": "India",
+    "site": "Bangalore",
+    "plant": "Electronics",
+    "area": "Quality Control"
+  },
+  {
+    "hierarchy_id": 3,
+    "location": "India",
+    "site": "Chennai",
+    "plant": "Automobile",
+    "area": "Welding"
+  },
+  {
+    "hierarchy_id": 4,
+    "location": "USA",
+    "site": "Texas",
+    "plant": "Oil Refinery",
+    "area": "Safety"
+  }
+]
+

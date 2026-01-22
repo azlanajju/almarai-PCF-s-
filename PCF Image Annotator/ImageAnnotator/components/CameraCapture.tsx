@@ -4,9 +4,10 @@ import { ITheme } from './MainControl';
 export interface ICameraCaptureProps {
     onCapture: (imageSrc: string) => void;
     theme: ITheme;
+    showCamera: boolean;
 }
 
-export const CameraCapture: React.FC<ICameraCaptureProps> = React.memo(({ onCapture, theme }) => {
+export const CameraCapture: React.FC<ICameraCaptureProps> = React.memo(({ onCapture, theme, showCamera }) => {
     const videoRef = React.useRef<HTMLVideoElement>(null);
     const streamRef = React.useRef<MediaStream | null>(null);
     const [error, setError] = React.useState<string | null>(null);
@@ -16,22 +17,27 @@ export const CameraCapture: React.FC<ICameraCaptureProps> = React.memo(({ onCapt
 
     React.useEffect(() => {
         isMountedRef.current = true;
-        getDevices();
+        if (showCamera) {
+            getDevices();
+        }
         return () => {
             isMountedRef.current = false;
             stopCamera();
         };
-    }, []);
+    }, [showCamera]);
 
     React.useEffect(() => {
-        if (devices.length > 0 && isMountedRef.current) {
+        if (showCamera && devices.length > 0 && isMountedRef.current) {
             startCamera(currentDeviceId);
+        } else if (!showCamera) {
+            // Stop camera if showCamera becomes false
+            stopCamera();
         }
         return () => {
             // Cleanup on device change
             stopCamera();
         };
-    }, [currentDeviceId]);
+    }, [currentDeviceId, showCamera, devices.length]);
 
     const getDevices = async () => {
         if (!isMountedRef.current) return;
@@ -186,7 +192,47 @@ export const CameraCapture: React.FC<ICameraCaptureProps> = React.memo(({ onCapt
                 onChange={handleFileChange}
             />
 
-            {error ? (
+            {!showCamera ? (
+                <div style={{ 
+                    display: 'flex', 
+                    flexDirection: 'column', 
+                    alignItems: 'center', 
+                    justifyContent: 'center',
+                    color: 'white', 
+                    padding: '20px',
+                    textAlign: 'center',
+                    gap: '20px'
+                }}>
+                    <div style={{ fontSize: '16px', marginBottom: '10px' }}>
+                        Camera is disabled. Please upload an image.
+                    </div>
+                    <button
+                        onClick={handleUploadClick}
+                        style={{
+                            padding: '12px 24px',
+                            backgroundColor: theme.primaryColor,
+                            color: theme.textColor,
+                            border: 'none',
+                            borderRadius: `${theme.borderRadius}px`,
+                            cursor: 'pointer',
+                            fontSize: '16px',
+                            fontWeight: 600,
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '10px',
+                            boxShadow: '0 2px 8px rgba(0,0,0,0.3)'
+                        }}
+                        title="Upload Image"
+                    >
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                            <polyline points="17 8 12 3 7 8"></polyline>
+                            <line x1="12" y1="3" x2="12" y2="15"></line>
+                        </svg>
+                        Upload Image
+                    </button>
+                </div>
+            ) : error ? (
                 <div style={{ 
                     display: 'flex', 
                     flexDirection: 'column', 
