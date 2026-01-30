@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <manifest>
-  <control namespace="novigo.Controls" constructor="Sidebar" version="0.0.1" display-name-key="Sidebar" description-key="Sidebar description" control-type="standard" >
+  <control namespace="novigo.Controls" constructor="SidebarV2" version="0.0.1" display-name-key="SidebarV2" description-key="SidebarV2 description" control-type="standard" >
     <!--external-service-usage node declares whether this 3rd party PCF control is using external service or not, if yes, this control will be considered as premium and please also add the external domain it is using.
     If it is not using any external service, please set the enabled="false" and DO NOT add any domain below. The "enabled" will be false by default.
     Example1:
@@ -20,6 +20,8 @@
     <!-- property node identifies a specific, configurable piece of data that the control expects from CDS -->
     <property name="hierarchyDataJson" display-name-key="Hierarchy_Data_JSON" description-key="JSON data containing hierarchy items with location, site, plant, and area" of-type="SingleLine.Text" usage="input" required="true" />
     <property name="selectedPath" display-name-key="Selected_Path" description-key="The selected path in the hierarchy (e.g., Location/Site/Plant/Area)" of-type="SingleLine.Text" usage="output" required="false" />
+    <property name="selectedLevel" display-name-key="Selected_Level" description-key="The level of the selected item (location, site, plant, or area)" of-type="SingleLine.Text" usage="output" required="false" />
+    <property name="selectedHierarchyId" display-name-key="Selected_Hierarchy_ID" description-key="The hierarchy ID of the selected item" of-type="Whole.None" usage="output" required="false" />
     <!--
       Property node's of-type attribute can be of-type-group attribute.
       Example:
@@ -35,8 +37,12 @@
       <code path="index.ts" order="1"/>
       <css path="css/Sidebar.css" order="1" />
       <img path="assets/icons/chevronDown.svg" />
+      <img path="assets/icons/location.svg" />
+      <img path="assets/icons/site.svg" />
+      <img path="assets/icons/plant.svg" />
+      <img path="assets/icons/area.svg" />
       <!-- UNCOMMENT TO ADD MORE RESOURCES
-      <resx path="strings/Sidebar.1033.resx" version="1.0.0" />
+      <resx path="strings/SidebarV2.1033.resx" version="1.0.0" />
       -->
     </resources>
     <!-- UNCOMMENT TO ENABLE THE SPECIFIED API

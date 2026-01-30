@@ -1,4 +1,4 @@
-.sidebar-container {
+.SidebarV2-container {
     width: 100%;
     height: 100%;
     font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
@@ -19,11 +19,13 @@
 .tree-item {
     display: block;
     width: 100%;
-    padding: 8px 12px;
+    padding: 8px 2px;
     cursor: pointer;
     position: relative;
-    transition: background-color 0.15s ease;
+    transition: background-color 0.15s ease, border-radius 0.15s ease;
     box-sizing: border-box;
+    border-radius: 8px;
+
 }
 
 .tree-item-inner {
@@ -39,11 +41,77 @@
 
 .tree-item.selected {
     background-color: #002581 !important;
-    color: #ffffff;
+    color: #ffffff !important;
+    border-radius: 8px;
+    margin: 2px 8px;
+    width: calc(100% - 16px);
+}
+
+.tree-item.selected .tree-item-inner,
+.tree-item.selected .tree-item-inner * {
+    color: #ffffff !important;
 }
 
 .tree-item.expanded:not(.selected) {
     background-color: #E8F2FF;
+}
+
+.tree-item.selected .tree-children {
+    background-color: transparent !important;
+    padding: 0;
+}
+
+.tree-item.selected .tree-children .tree-item {
+    background-color: transparent !important;
+    color: #333 !important;
+    margin: 2px 0;
+    width: 100%;
+}
+
+.tree-item.selected .tree-children .tree-item .tree-item-label {
+    color: #333 !important;
+}
+
+.tree-item.selected .tree-children .tree-item .tree-item-icon svg {
+    stroke: #666 !important;
+    color: #666 !important;
+}
+
+.tree-item.selected .tree-children .tree-item .tree-item-icon svg path {
+    stroke: #666 !important;
+}
+
+.tree-item.selected .tree-children .tree-item .tree-expand-icon svg {
+    color: #666 !important;
+}
+
+.tree-item.selected .tree-children .tree-item .tree-expand-icon svg path {
+    stroke: #666 !important;
+}
+
+.tree-item.selected .tree-children .tree-item.selected {
+    background-color: #002581 !important;
+    color: #ffffff !important;
+    border-radius: 8px;
+    margin: 2px 8px;
+    width: calc(100% - 16px);
+}
+
+.tree-item.selected .tree-children .tree-item.selected .tree-item-inner,
+.tree-item.selected .tree-children .tree-item.selected .tree-item-inner * {
+    color: #ffffff !important;
+}
+
+.tree-item.selected .tree-children .tree-item.selected .tree-item-icon svg,
+.tree-item.selected .tree-children .tree-item.selected .tree-item-icon svg *,
+.tree-item.selected .tree-children .tree-item.selected .tree-item-icon svg path {
+    stroke: #ffffff !important;
+    fill: none !important;
+    color: #ffffff !important;
+}
+
+.tree-item.selected .tree-children .tree-item:not(.selected):hover {
+    background-color: #f5f5f5 !important;
 }
 
 .tree-item-content {
@@ -64,17 +132,42 @@
 }
 
 .tree-item-icon svg {
-    width: 18px;
-    height: 18px;
-    fill: #666;
+    width: 20px;
+    height: 20px;
+    fill: none;
+    stroke: none;
+    color: #666;
+}
+
+.tree-item-icon svg path {
+    stroke: currentColor;
 }
 
 .tree-item.selected .tree-item-icon svg {
-    fill: #ffffff;
+    color: #ffffff !important;
+}
+
+.tree-item.selected .tree-item-icon svg path {
+    stroke: #ffffff !important;
+    fill: none !important;
+}
+
+.tree-item.selected .tree-item-icon svg path[fill="currentColor"] {
+    fill: #ffffff !important;
+}
+
+.tree-item.selected .tree-item-icon svg * {
+    stroke: #ffffff !important;
 }
 
 .tree-item.expanded:not(.selected) .tree-item-icon svg {
-    fill: #002581;
+    fill: none;
+    stroke: #002581;
+    color: #002581;
+}
+
+.tree-item.expanded:not(.selected) .tree-item-icon svg path {
+    stroke: #002581;
 }
 
 .tree-expand-icon {
@@ -97,18 +190,42 @@
     transform: rotate(-90deg);
 }
 
+.tree-item.selected .tree-expand-icon.expanded {
+    transform: rotate(0deg);
+}
+
+.tree-item.selected .tree-expand-icon:not(.expanded) {
+    transform: rotate(-90deg);
+}
+
 .tree-expand-icon svg {
     width: 16px;
     height: 16px;
     color: #666;
 }
 
+.tree-expand-icon svg path {
+    stroke: currentColor;
+}
+
 .tree-item.selected .tree-expand-icon svg {
-    color: #ffffff;
+    color: #ffffff !important;
+}
+
+.tree-item.selected .tree-expand-icon svg path {
+    stroke: #ffffff !important;
+}
+
+.tree-item.selected .tree-expand-icon svg * {
+    stroke: #ffffff !important;
 }
 
 .tree-item.expanded:not(.selected) .tree-expand-icon svg {
     color: #002581;
+}
+
+.tree-item.expanded:not(.selected) .tree-expand-icon svg path {
+    stroke: #002581;
 }
 
 .tree-item-label {
@@ -123,7 +240,15 @@
 }
 
 .tree-item.selected .tree-item-label {
-    color: #ffffff;
+    color: #ffffff !important;
+}
+
+.tree-item.selected .tree-item-inner {
+    color: #ffffff !important;
+}
+
+.tree-item.selected .tree-item-inner * {
+    color: #ffffff !important;
 }
 
 .tree-item.expanded:not(.selected) .tree-item-label {
@@ -181,5 +306,13 @@
     padding-left: 20px;
     position: relative;
     display: block;
+}
+
+.tree-item.expanded:not(.selected) .tree-children {
+    background-color: transparent;
+}
+
+.tree-item.selected .tree-children {
+    padding-left: 20px;
 }
 
