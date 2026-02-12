@@ -1,4 +1,4 @@
-.SidebarV2-container {
+.SidebarV3-container {
     width: 100%;
     height: 100%;
     font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
@@ -6,6 +6,7 @@
     overflow-y: auto;
     overflow-x: hidden;
     box-sizing: border-box;
+    padding-right: 20px;
 }
 
 .tree-view {
@@ -19,13 +20,11 @@
 .tree-item {
     display: block;
     width: 100%;
-    padding: 8px 2px;
+    padding: 2px 0px;
     cursor: pointer;
     position: relative;
     transition: background-color 0.15s ease, border-radius 0.15s ease;
     box-sizing: border-box;
-    border-radius: 8px;
-
 }
 
 .tree-item-inner {
@@ -33,27 +32,34 @@
     align-items: center;
     width: 100%;
     text-align: left;
+    padding: 3px 8px;
+    border-radius: 6px;
+    min-height: 24px;
+    line-height: 20px;
+    color: #292D32;
 }
 
-.tree-item:hover:not(.selected):not(.expanded) {
+.tree-item:hover:not(.selected):not(.expanded) > .tree-item-inner {
     background-color: #f5f5f5;
 }
 
-.tree-item.selected {
+/* Only the direct inner row (this item only) is active when selected - not children */
+.tree-item.selected > .tree-item-inner {
     background-color: #002581 !important;
     color: #ffffff !important;
-    border-radius: 8px;
-    margin: 2px 8px;
+    border-radius: 4px;
+    margin: 0 8px;
     width: calc(100% - 16px);
 }
 
-.tree-item.selected .tree-item-inner,
-.tree-item.selected .tree-item-inner * {
+.tree-item.selected > .tree-item-inner,
+.tree-item.selected > .tree-item-inner * {
     color: #ffffff !important;
 }
 
-.tree-item.expanded:not(.selected) {
+.tree-item.expanded:not(.selected) > .tree-item-inner {
     background-color: #E8F2FF;
+    color: #002581;
 }
 
 .tree-item.selected .tree-children {
@@ -61,56 +67,63 @@
     padding: 0;
 }
 
-.tree-item.selected .tree-children .tree-item {
-    background-color: transparent !important;
-    color: #333 !important;
-    margin: 2px 0;
+/* Children of a selected parent: only layout, no active background */
+.tree-item.selected .tree-children .tree-item > .tree-item-inner {
+    margin: 0;
     width: 100%;
+    background-color: transparent !important;
 }
-
-.tree-item.selected .tree-children .tree-item .tree-item-label {
+.tree-item.selected .tree-children .tree-item {
     color: #333 !important;
 }
 
-.tree-item.selected .tree-children .tree-item .tree-item-icon svg {
-    stroke: #666 !important;
-    color: #666 !important;
+.tree-item.selected .tree-children .tree-item:not(.selected) .tree-item-label {
+    color: #292D32 !important;
 }
 
-.tree-item.selected .tree-children .tree-item .tree-item-icon svg path {
-    stroke: #666 !important;
+.tree-item.selected .tree-children .tree-item:not(.selected) > .tree-item-inner {
+    color: #292D32;
 }
 
-.tree-item.selected .tree-children .tree-item .tree-expand-icon svg {
-    color: #666 !important;
+.tree-item.selected .tree-children .tree-item:not(.selected) .tree-item-icon,
+.tree-item.selected .tree-children .tree-item:not(.selected) .tree-item-icon svg {
+    color: inherit !important;
 }
 
-.tree-item.selected .tree-children .tree-item .tree-expand-icon svg path {
-    stroke: #666 !important;
+.tree-item.selected .tree-children .tree-item:not(.selected) .tree-expand-icon,
+.tree-item.selected .tree-children .tree-item:not(.selected) .tree-expand-icon svg {
+    color: inherit !important;
 }
 
-.tree-item.selected .tree-children .tree-item.selected {
+/* Only the selected child row gets active background, not its siblings */
+.tree-item.selected .tree-children .tree-item.selected > .tree-item-inner {
     background-color: #002581 !important;
     color: #ffffff !important;
-    border-radius: 8px;
-    margin: 2px 8px;
+    border-radius: 4px;
+    margin: 0 8px;
     width: calc(100% - 16px);
 }
-
-.tree-item.selected .tree-children .tree-item.selected .tree-item-inner,
-.tree-item.selected .tree-children .tree-item.selected .tree-item-inner * {
+.tree-item.selected .tree-children .tree-item.selected {
     color: #ffffff !important;
 }
 
-.tree-item.selected .tree-children .tree-item.selected .tree-item-icon svg,
-.tree-item.selected .tree-children .tree-item.selected .tree-item-icon svg *,
-.tree-item.selected .tree-children .tree-item.selected .tree-item-icon svg path {
-    stroke: #ffffff !important;
+.tree-item.selected .tree-children .tree-item.selected > .tree-item-inner,
+.tree-item.selected .tree-children .tree-item.selected > .tree-item-inner * {
+    color: #ffffff !important;
+}
+
+.tree-item.selected .tree-children .tree-item.selected > .tree-item-inner .tree-item-icon,
+.tree-item.selected .tree-children .tree-item.selected > .tree-item-inner .tree-item-icon svg {
+    color: inherit !important;
+}
+
+.tree-item.selected .tree-children .tree-item.selected > .tree-item-inner .tree-item-icon svg path,
+.tree-item.selected .tree-children .tree-item.selected > .tree-item-inner .tree-item-icon svg * {
+    stroke: currentColor !important;
     fill: none !important;
-    color: #ffffff !important;
 }
 
-.tree-item.selected .tree-children .tree-item:not(.selected):hover {
+.tree-item.selected .tree-children .tree-item:not(.selected):hover > .tree-item-inner {
     background-color: #f5f5f5 !important;
 }
 
@@ -129,6 +142,7 @@
     align-items: center;
     justify-content: flex-start;
     flex-shrink: 0;
+    color: inherit;
 }
 
 .tree-item-icon svg {
@@ -136,38 +150,36 @@
     height: 20px;
     fill: none;
     stroke: none;
-    color: #666;
+    color: inherit;
 }
 
 .tree-item-icon svg path {
     stroke: currentColor;
 }
 
-.tree-item.selected .tree-item-icon svg {
-    color: #ffffff !important;
+.tree-item.selected > .tree-item-inner .tree-item-icon,
+.tree-item.selected > .tree-item-inner .tree-item-icon svg {
+    color: inherit !important;
 }
 
-.tree-item.selected .tree-item-icon svg path {
-    stroke: #ffffff !important;
+.tree-item.selected > .tree-item-inner .tree-item-icon svg path,
+.tree-item.selected > .tree-item-inner .tree-item-icon svg * {
+    stroke: currentColor !important;
     fill: none !important;
 }
 
-.tree-item.selected .tree-item-icon svg path[fill="currentColor"] {
-    fill: #ffffff !important;
+.tree-item.selected > .tree-item-inner .tree-item-icon svg path[fill="currentColor"] {
+    fill: currentColor !important;
 }
 
-.tree-item.selected .tree-item-icon svg * {
-    stroke: #ffffff !important;
+.tree-item.expanded:not(.selected) > .tree-item-inner .tree-item-icon,
+.tree-item.expanded:not(.selected) > .tree-item-inner .tree-item-icon svg {
+    color: inherit !important;
 }
 
-.tree-item.expanded:not(.selected) .tree-item-icon svg {
-    fill: none;
-    stroke: #002581;
-    color: #002581;
-}
-
-.tree-item.expanded:not(.selected) .tree-item-icon svg path {
-    stroke: #002581;
+.tree-item.expanded:not(.selected) > .tree-item-inner .tree-item-icon svg path,
+.tree-item.expanded:not(.selected) > .tree-item-inner .tree-item-icon svg * {
+    stroke: currentColor !important;
 }
 
 .tree-expand-icon {
@@ -190,42 +202,45 @@
     transform: rotate(-90deg);
 }
 
-.tree-item.selected .tree-expand-icon.expanded {
+.tree-item.selected > .tree-item-inner .tree-expand-icon.expanded {
     transform: rotate(0deg);
 }
 
-.tree-item.selected .tree-expand-icon:not(.expanded) {
+.tree-item.selected > .tree-item-inner .tree-expand-icon:not(.expanded) {
     transform: rotate(-90deg);
+}
+
+.tree-expand-icon {
+    color: inherit;
 }
 
 .tree-expand-icon svg {
     width: 16px;
     height: 16px;
-    color: #666;
+    color: inherit;
 }
 
 .tree-expand-icon svg path {
     stroke: currentColor;
 }
 
-.tree-item.selected .tree-expand-icon svg {
-    color: #ffffff !important;
+.tree-item.selected > .tree-item-inner .tree-expand-icon,
+.tree-item.selected > .tree-item-inner .tree-expand-icon svg {
+    color: inherit !important;
 }
 
-.tree-item.selected .tree-expand-icon svg path {
-    stroke: #ffffff !important;
+.tree-item.selected > .tree-item-inner .tree-expand-icon svg path,
+.tree-item.selected > .tree-item-inner .tree-expand-icon svg * {
+    stroke: currentColor !important;
 }
 
-.tree-item.selected .tree-expand-icon svg * {
-    stroke: #ffffff !important;
+.tree-item.expanded:not(.selected) > .tree-item-inner .tree-expand-icon,
+.tree-item.expanded:not(.selected) > .tree-item-inner .tree-expand-icon svg {
+    color: inherit !important;
 }
 
-.tree-item.expanded:not(.selected) .tree-expand-icon svg {
-    color: #002581;
-}
-
-.tree-item.expanded:not(.selected) .tree-expand-icon svg path {
-    stroke: #002581;
+.tree-item.expanded:not(.selected) > .tree-item-inner .tree-expand-icon svg path {
+    stroke: currentColor !important;
 }
 
 .tree-item-label {
@@ -236,23 +251,15 @@
     font-size: 14px;
     line-height: 20px;
     text-align: left;
-    color: #333;
+    color: inherit;
 }
 
-.tree-item.selected .tree-item-label {
-    color: #ffffff !important;
+.tree-item.selected > .tree-item-inner .tree-item-label {
+    color: inherit !important;
 }
 
-.tree-item.selected .tree-item-inner {
-    color: #ffffff !important;
-}
-
-.tree-item.selected .tree-item-inner * {
-    color: #ffffff !important;
-}
-
-.tree-item.expanded:not(.selected) .tree-item-label {
-    color: #002581;
+.tree-item.expanded:not(.selected) > .tree-item-inner .tree-item-label {
+    color: inherit !important;
     font-weight: 500;
 }
 
@@ -276,7 +283,7 @@
     opacity: 1;
 }
 
-.tree-item.selected .tree-item-add-button {
+.tree-item.selected > .tree-item-inner .tree-item-add-button {
     border-color: #ffffff;
     background-color: rgba(255, 255, 255, 0.2);
 }
@@ -285,7 +292,7 @@
     background-color: #f0f0f0;
 }
 
-.tree-item.selected .tree-item-add-button:hover {
+.tree-item.selected > .tree-item-inner .tree-item-add-button:hover {
     background-color: rgba(255, 255, 255, 0.3);
 }
 
@@ -295,7 +302,7 @@
     fill: #666;
 }
 
-.tree-item.selected .tree-item-add-button svg {
+.tree-item.selected > .tree-item-inner .tree-item-add-button svg {
     fill: #ffffff;
 }
 

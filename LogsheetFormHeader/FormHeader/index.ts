@@ -9,7 +9,7 @@ interface HeaderFields {
     [key: string]: HeaderField;
 }
 
-export class FormHeaderV3 implements ComponentFramework.StandardControl<IInputs, IOutputs> {
+export class FormHeaderV4 implements ComponentFramework.StandardControl<IInputs, IOutputs> {
     private context!: ComponentFramework.Context<IInputs>;
     private notifyOutputChanged!: () => void;
     private container!: HTMLDivElement;
@@ -21,6 +21,8 @@ export class FormHeaderV3 implements ComponentFramework.StandardControl<IInputs,
     private fieldValues: { [fieldName: string]: string | boolean | null } = {};
     private lastValuesJson: string = "";
     private fieldCount: number = 0;
+    private rowCount: number = 0;
+    private lastAllocatedWidth: number = 0;
 
     constructor() {
         // Empty
@@ -92,6 +94,48 @@ export class FormHeaderV3 implements ComponentFramework.StandardControl<IInputs,
         if (height > 0) {
             this.container.style.height = `${height}px`;
         }
+
+        // Recompute row count when width or field count changes (matches grid: minmax(280px, 1fr), gap 20px)
+        const prevRowCount = this.rowCount;
+        const availableWidth = this.getGridAvailableWidth(width);
+        this.computeRowCount(availableWidth);
+        if (this.rowCount !== prevRowCount) {
+            this.updateOutput();
+        }
+    }
+
+    /**
+     * Gets the width available for the grid (used to compute columns/rows).
+     * Uses allocatedWidth when valid; otherwise reads the rendered grid width from DOM.
+     * If still unknown, uses a desktop fallback so we don't report 1 column (12 rows) before layout.
+     */
+    private getGridAvailableWidth(allocatedWidth: number): number {
+        if (allocatedWidth > 80) {
+            return allocatedWidth - 80; // card margin 20+20, padding 20+20
+        }
+        const grid = this.container?.querySelector("[data-header-grid]") as HTMLElement | null;
+        if (grid?.clientWidth && grid.clientWidth > 0) {
+            return grid.clientWidth;
+        }
+        // Fallback when host hasn't provided width yet (e.g. Power Apps): assume desktop so row count isn't 12
+        return 900;
+    }
+
+    /**
+     * Computes how many rows the header grid uses at the current width.
+     * Matches CSS: grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px.
+     */
+    private computeRowCount(availableWidth: number): void {
+        this.lastAllocatedWidth = availableWidth;
+        const n = this.fieldCount;
+        if (n <= 0) {
+            this.rowCount = 0;
+            return;
+        }
+        const minColWidth = 280;
+        const gap = 20;
+        const columns = Math.max(1, Math.floor((availableWidth + gap) / (minColWidth + gap)));
+        this.rowCount = Math.ceil(n / columns);
     }
 
     private getParameterString(parameter: ComponentFramework.PropertyTypes.Property | null | undefined): string {
@@ -247,6 +291,7 @@ export class FormHeaderV3 implements ComponentFramework.StandardControl<IInputs,
         `;
 
         const fieldsContainer = document.createElement("div");
+        fieldsContainer.setAttribute("data-header-grid", "true");
         fieldsContainer.style.cssText = `
             display: grid;
             grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
@@ -577,11 +622,13 @@ export class FormHeaderV3 implements ComponentFramework.StandardControl<IInputs,
 
         select.style.cssText = `
             width: 100%;
-            height: 38px;
-            padding: 12px 16px;
+            min-height: 42px;
+            height: 42px;
+            padding: 10px 16px;
             border: 1px solid #E5E7EB;
             border-radius: 8px;
             font-size: 14px;
+            line-height: 1.4;
             box-sizing: border-box;
             font-family: 'Inter', sans-serif;
             transition: all 0.2s ease;
@@ -839,16 +886,21 @@ export class FormHeaderV3 implements ComponentFramework.StandardControl<IInputs,
             
             // Calculate current field count (in case it wasn't updated)
             this.fieldCount = Object.keys(this.headerFields).length;
+            // Ensure row count is up to date; use measured width when host hasn't provided allocated width yet
+            const availableWidth = this.lastAllocatedWidth > 0 ? this.lastAllocatedWidth : this.getGridAvailableWidth(0);
+            this.computeRowCount(availableWidth);
             
             return {
                 headerFieldsOutput: outputJson,
-                fieldCountOutput: this.fieldCount
+                fieldCountOutput: this.fieldCount,
+                rowCountOutput: this.rowCount
             };
         } catch (error) {
             console.error("Error getting outputs:", error);
             return {
                 headerFieldsOutput: "",
-                fieldCountOutput: 0
+                fieldCountOutput: 0,
+                rowCountOutput: 0
             };
         }
     }

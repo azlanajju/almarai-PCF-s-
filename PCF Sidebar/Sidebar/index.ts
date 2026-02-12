@@ -20,7 +20,7 @@ interface TreeNode {
     hierarchyId?: number;
 }
 
-export class SidebarV2 implements ComponentFramework.StandardControl<IInputs, IOutputs> {
+export class SidebarV3 implements ComponentFramework.StandardControl<IInputs, IOutputs> {
     private context!: ComponentFramework.Context<IInputs>;
     private notifyOutputChanged!: () => void;
     private container!: HTMLDivElement;
@@ -42,7 +42,7 @@ export class SidebarV2 implements ComponentFramework.StandardControl<IInputs, IO
         this.notifyOutputChanged = notifyOutputChanged;
         this.container = container;
 
-        this.container.className = "SidebarV2-container";
+        this.container.className = "SidebarV3-container";
         this.container.style.cssText = `
             width: 100%;
             height: 100%;
@@ -147,19 +147,22 @@ export class SidebarV2 implements ComponentFramework.StandardControl<IInputs, IO
                     siteNode.children.push(plantNode);
                 }
 
-                // Area level
-                const areaNode: TreeNode = {
-                    id: `area-${plantKey}|${item.area}`,
-                    label: item.area,
-                    level: 'area',
-                    path: `${item.location}/${item.site}/${item.plant}/${item.area}`,
-                    children: [],
-                    expanded: false,
-                    selected: false,
-                    parent: plantNode,
-                    hierarchyId: item.hierarchy_id
-                };
-                plantNode.children.push(areaNode);
+                // Area level (department) - only add when area is non-empty; otherwise stop at plant level
+                const areaValue = (item.area ?? "").toString().trim();
+                if (areaValue !== "") {
+                    const areaNode: TreeNode = {
+                        id: `area-${plantKey}|${areaValue}`,
+                        label: areaValue,
+                        level: 'area',
+                        path: `${item.location}/${item.site}/${item.plant}/${areaValue}`,
+                        children: [],
+                        expanded: false,
+                        selected: false,
+                        parent: plantNode,
+                        hierarchyId: item.hierarchy_id
+                    };
+                    plantNode.children.push(areaNode);
+                }
             });
 
             // Restore selected node
@@ -315,53 +318,31 @@ export class SidebarV2 implements ComponentFramework.StandardControl<IInputs, IO
 
     private setNodeIcon(iconElement: HTMLDivElement, level: 'location' | 'site' | 'plant' | 'area'): void {
         let svgContent: string = "";
-        
         try {
             switch (level) {
                 case 'location':
-                    // Use location.svg icon - exact content from file with currentColor
-                    svgContent = `<svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
-                        <path d="M16.6667 8.33268C16.6667 12.4935 12.0509 16.8268 10.5009 18.1652C10.3565 18.2738 10.1807 18.3325 10 18.3325C9.81938 18.3325 9.6436 18.2738 9.49921 18.1652C7.94921 16.8268 3.33337 12.4935 3.33337 8.33268C3.33337 6.56457 4.03575 4.86888 5.286 3.61864C6.53624 2.36839 8.23193 1.66602 10 1.66602C11.7682 1.66602 13.4638 2.36839 14.7141 3.61864C15.9643 4.86888 16.6667 6.56457 16.6667 8.33268Z" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/>
-                        <path d="M10 10.834C11.3807 10.834 12.5 9.7147 12.5 8.33398C12.5 6.95327 11.3807 5.83398 10 5.83398C8.61929 5.83398 7.5 6.95327 7.5 8.33398C7.5 9.7147 8.61929 10.834 10 10.834Z" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/>
-                    </svg>`;
+                    // From assets/icons/location.svg - stroke uses currentColor (inherits from row)
+                    svgContent = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style="color:inherit">
+<path d="M12 13.4299C13.7231 13.4299 15.12 12.0331 15.12 10.3099C15.12 8.58681 13.7231 7.18994 12 7.18994C10.2769 7.18994 8.88 8.58681 8.88 10.3099C8.88 12.0331 10.2769 13.4299 12 13.4299Z" stroke="currentColor" stroke-width="0.36"/>
+<path d="M3.62001 8.49C5.59001 -0.169998 18.42 -0.159997 20.38 8.5C21.53 13.58 18.37 17.88 15.6 20.54C13.59 22.48 10.41 22.48 8.39001 20.54C5.63001 17.88 2.47001 13.57 3.62001 8.49Z" stroke="currentColor" stroke-width="0.36"/>
+</svg>`;
                     break;
                 case 'site':
-                    // Use site.svg icon - exact content from file with currentColor
-                    svgContent = `<svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
-                        <path d="M5 18.3327V3.33268C5 2.89065 5.17559 2.46673 5.48816 2.15417C5.80072 1.84161 6.22464 1.66602 6.66667 1.66602H13.3333C13.7754 1.66602 14.1993 1.84161 14.5118 2.15417C14.8244 2.46673 15 2.89065 15 3.33268V18.3327H5Z" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/>
-                        <path d="M4.99996 10H3.33329C2.89127 10 2.46734 10.1756 2.15478 10.4882C1.84222 10.8007 1.66663 11.2246 1.66663 11.6667V16.6667C1.66663 17.1087 1.84222 17.5326 2.15478 17.8452C2.46734 18.1577 2.89127 18.3333 3.33329 18.3333H4.99996" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/>
-                        <path d="M15 7.5H16.6667C17.1087 7.5 17.5326 7.6756 17.8452 7.98816C18.1577 8.30072 18.3333 8.72464 18.3333 9.16667V16.6667C18.3333 17.1087 18.1577 17.5326 17.8452 17.8452C17.5326 18.1577 17.1087 18.3333 16.6667 18.3333H15" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/>
-                        <path d="M8.33337 5H11.6667" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/>
-                        <path d="M8.33337 8.33398H11.6667" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/>
-                        <path d="M8.33337 11.666H11.6667" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/>
-                        <path d="M8.33337 15H11.6667" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/>
-                    </svg>`;
+                    svgContent = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style="color:inherit">
+<path d="M7.5 11H4.6C4.03995 11 3.75992 11 3.54601 11.109C3.35785 11.2049 3.20487 11.3578 3.10899 11.546C3 11.7599 3 12.0399 3 12.6V21M16.5 11H19.4C19.9601 11 20.2401 11 20.454 11.109C20.6422 11.2049 20.7951 11.3578 20.891 11.546C21 11.7599 21 12.0399 21 12.6V21M16.5 21V6.2C16.5 5.0799 16.5 4.51984 16.282 4.09202C16.0903 3.71569 15.7843 3.40973 15.408 3.21799C14.9802 3 14.4201 3 13.3 3H10.7C9.57989 3 9.01984 3 8.59202 3.21799C8.21569 3.40973 7.90973 3.71569 7.71799 4.09202C7.5 4.51984 7.5 5.0799 7.5 6.2V21M22 21H2M11 7H13M11 11H13M11 15H13" stroke="currentColor" stroke-width="0.36" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>`;
                     break;
                 case 'plant':
-                    // Use plant.svg icon - updated version
-                    svgContent = `<svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
-                        <g clip-path="url(#clip_plant)">
-                            <path d="M13.3333 8.49667V4.33L6.66667 8.49667V1.66667H7.5V0H0V1.66667H0.833333V17.5C0.833333 18.8783 1.955 20 3.33333 20H17.5C18.8783 20 20 18.8783 20 17.5V4.33L13.3333 8.49667ZM18.3333 17.5C18.3333 17.9592 17.96 18.3333 17.5 18.3333H3.33333C2.87333 18.3333 2.5 17.9592 2.5 17.5V1.66667H5V15.8333H6.66667V10.4625L11.6667 7.3375V11.5042L18.3333 7.3375V17.5ZM9.16667 13.3333H11.6667V15.8333H9.16667V13.3333ZM15.8333 15.8333H13.3333V13.3333H15.8333V15.8333Z" fill="currentColor"/>
-                        </g>
-                        <defs>
-                            <clipPath id="clip_plant">
-                                <rect width="20" height="20" fill="white"/>
-                            </clipPath>
-                        </defs>
-                    </svg>`;
+                    svgContent = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style="color:inherit">
+<path d="M7 16H8M11.5 16H12.5M16 16H17M18.4 20H5.6C5.03995 20 4.75992 20 4.54601 19.891C4.35785 19.7951 4.20487 19.6422 4.10899 19.454C4 19.2401 4 18.9601 4 18.4V4.8C4 4.51997 4 4.37996 4.0545 4.273C4.10243 4.17892 4.17892 4.10243 4.273 4.0545C4.37996 4 4.51997 4 4.8 4H7.2C7.48003 4 7.62004 4 7.727 4.0545C7.82108 4.10243 7.89757 4.17892 7.9455 4.273C8 4.37996 8 4.51997 8 4.8V9.06863C8 9.67445 8 9.97735 8.1198 10.1176C8.22374 10.2393 8.37967 10.3039 8.53923 10.2914C8.72312 10.2769 8.93731 10.0627 9.36569 9.63431L12.6343 6.36569C13.0627 5.93731 13.2769 5.72312 13.4608 5.70865C13.6203 5.69609 13.7763 5.76068 13.8802 5.88238C14 6.02265 14 6.32556 14 6.93137V9.06863C14 9.67445 14 9.97735 14.1198 10.1176C14.2237 10.2393 14.3797 10.3039 14.5392 10.2914C14.7231 10.2769 14.9373 10.0627 15.3657 9.63431L18.6343 6.36569C19.0627 5.93731 19.2769 5.72312 19.4608 5.70865C19.6203 5.69609 19.7763 5.76068 19.8802 5.88238C20 6.02265 20 6.32556 20 6.93137V18.4C20 18.9601 20 19.2401 19.891 19.454C19.7951 19.6422 19.6422 19.7951 19.454 19.891C19.2401 20 18.9601 20 18.4 20Z" stroke="currentColor" stroke-width="0.36" stroke-linecap="round"/>
+</svg>`;
                     break;
                 case 'area':
-                    // Use area.svg icon - updated version
-                    svgContent = `<svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
-                        <g clip-path="url(#clip_area)">
-                            <path d="M18.2008 8.33333H17.075C16.9658 8.64333 16.835 8.945 16.6858 9.23833L17.3792 13.3333H13.0575L12.2833 14.0908L12.8158 18.3333H7.18583L7.7175 14.0917L6.9425 13.3333H2.62167L3.35 9.29917C3.18667 8.98667 3.04583 8.665 2.92917 8.33333H1.79917L0.0125 18.6075L0 20H20V18.75L18.2008 8.33333ZM5.5075 18.3333H1.75167L2.33167 15H5.89167L5.50667 18.3333H5.5075ZM14.4925 18.3333L14.1075 15H17.6683L18.2483 18.3333H14.4925ZM10 13.9925L14.1242 9.95833C15.2258 8.85667 15.8333 7.39167 15.8333 5.83333C15.8333 4.275 15.2258 2.81083 14.1242 1.70833C13.0233 0.606667 11.5583 0 10 0C8.44167 0 6.9775 0.606667 5.875 1.70833C3.60083 3.9825 3.60083 7.68333 5.88167 9.96417L10 13.9925ZM7.05333 2.88667C7.84 2.1 8.88667 1.66667 10 1.66667C11.1133 1.66667 12.1592 2.1 12.9458 2.88667C13.7325 3.67333 14.1667 4.72 14.1667 5.83333C14.1667 6.94667 13.7325 7.9925 12.9525 8.77333L10 11.6617L7.05333 8.78C5.42917 7.155 5.42917 4.51083 7.05333 2.88667ZM7.49917 5.825C7.49917 4.44417 8.61833 3.325 9.99917 3.325C11.38 3.325 12.4992 4.44417 12.4992 5.825C12.4992 7.20583 11.38 8.325 9.99917 8.325C8.61833 8.325 7.49917 7.20583 7.49917 5.825Z" fill="currentColor"/>
-                        </g>
-                        <defs>
-                            <clipPath id="clip_area">
-                                <rect width="20" height="20" fill="white"/>
-                            </clipPath>
-                        </defs>
-                    </svg>`;
+                    svgContent = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style="color:inherit">
+<path d="M12 22C17.5228 22 22 17.5228 22 12C22 6.47715 17.5228 2 12 2C6.47715 2 2 6.47715 2 12C2 17.5228 6.47715 22 12 22Z" stroke="currentColor" stroke-width="0.36" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M12 18C15.3137 18 18 15.3137 18 12C18 8.68629 15.3137 6 12 6C8.68629 6 6 8.68629 6 12C6 15.3137 8.68629 18 12 18Z" stroke="currentColor" stroke-width="0.36" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M12 14C13.1046 14 14 13.1046 14 12C14 10.8954 13.1046 10 12 10C10.8954 10 10 10.8954 10 12C10 13.1046 10.8954 14 12 14Z" stroke="currentColor" stroke-width="0.36" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>`;
                     break;
                 default:
                     svgContent = `<svg viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg">
@@ -372,7 +353,6 @@ export class SidebarV2 implements ComponentFramework.StandardControl<IInputs, IO
             iconElement.innerHTML = svgContent;
         } catch (error) {
             console.error("Error loading icon:", error);
-            // Fallback to simple icon
             iconElement.innerHTML = `<svg viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg">
                 <path d="M2 2h12v12H2V2zm1 1v10h10V3H3z" stroke="currentColor" fill="none"/>
                 </svg>`;
@@ -380,10 +360,9 @@ export class SidebarV2 implements ComponentFramework.StandardControl<IInputs, IO
     }
 
     private getExpandIcon(): string {
-        // Use chevronDown.svg - it points down, will rotate to point right when collapsed
-        return `<svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <path d="M5 7.5L10 12.5L15 7.5" stroke="currentColor" stroke-width="1.66667" stroke-linecap="round" stroke-linejoin="round"/>
-        </svg>`;
+        return `<svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg" style="color:inherit">
+<path d="M5 7.5L10 12.5L15 7.5" stroke="currentColor" stroke-width="1.66667" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>`;
     }
 
     private getAddIcon(): string {

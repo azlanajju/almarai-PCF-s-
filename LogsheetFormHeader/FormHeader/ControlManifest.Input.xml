@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <manifest>
-  <control namespace="novigo.Controls" constructor="FormHeaderV3" version="0.0.1" display-name-key="FormHeaderV3" description-key="FormHeaderV3 description" control-type="standard" >
+  <control namespace="novigo.Controls" constructor="FormHeaderV4" version="0.0.1" display-name-key="FormHeaderV4" description-key="FormHeaderV4 description" control-type="standard" >
     <!--external-service-usage node declares whether this 3rd party PCF control is using external service or not, if yes, this control will be considered as premium and please also add the external domain it is using.
     If it is not using any external service, please set the enabled="false" and DO NOT add any domain below. The "enabled" will be false by default.
     Example1:
@@ -27,6 +27,8 @@
     <property name="headerFieldsOutput" display-name-key="HeaderFieldsOutput_Display" description-key="Output JSON for updated header fields" of-type="SingleLine.Text" usage="output" required="false" />
     <!-- Output property for field count -->
     <property name="fieldCountOutput" display-name-key="FieldCountOutput_Display" description-key="Output number for total count of fields in header" of-type="Whole.None" usage="output" required="false" />
+    <!-- Output property for row count (how many rows the header grid uses at current screen size: PC/tablet/phone) -->
+    <property name="rowCountOutput" display-name-key="RowCountOutput_Display" description-key="Number of rows taken by the header grid at current viewport (e.g. 2 on PC, 3 on tablet, 6 on phone for 6 items)" of-type="Whole.None" usage="output" required="false" />
     <!--
       Property node's of-type attribute can be of-type-group attribute.
       Example:
@@ -41,8 +43,8 @@
     <resources>
       <code path="index.ts" order="1"/>
       <!-- UNCOMMENT TO ADD MORE RESOURCES
-      <css path="css/FormHeaderV3.css" order="1" />
-      <resx path="strings/FormHeaderV3.1033.resx" version="1.0.0" />
+      <css path="css/FormHeaderV4.css" order="1" />
+      <resx path="strings/FormHeaderV4.1033.resx" version="1.0.0" />
       -->
     </resources>
     <!-- UNCOMMENT TO ENABLE THE SPECIFIED API
