@@ -121,6 +121,13 @@ export class LogSheetFormPCFType4V1 implements ComponentFramework.StandardContro
         const mode = this.context.parameters.displayMode?.raw?.trim().toLowerCase() || "edit";
         return mode === "view" ? "view" : "edit";
     }
+
+    private get fontSize(): number {
+        const raw = this.context.parameters.fontSize?.raw?.trim() || "";
+        if (!raw) return 10;
+        const n = parseInt(raw, 10);
+        return (isNaN(n) || n < 6 || n > 72) ? 10 : n;
+    }
     
     private get isViewMode(): boolean {
         return this.displayMode === "view";
@@ -177,6 +184,27 @@ export class LogSheetFormPCFType4V1 implements ComponentFramework.StandardContro
             }
         }
 
+        return null;
+    }
+
+    // Get file name from master data by fileId (Attachments items with key/name/link)
+    private getFileNameFromMaster(fileId: string): string | null {
+        const masterData = this.masterItemsData;
+        if (!masterData || !fileId) {
+            return null;
+        }
+        const categoryKey = "Attachments";
+        if (masterData[categoryKey] && masterData[categoryKey].Items) {
+            const items = masterData[categoryKey].Items;
+            if (items.length > 0 && typeof items[0] === 'object' && items[0] !== null && !Array.isArray(items[0])) {
+                const fileItem = items.find((item: any) =>
+                    item && typeof item === 'object' && 'key' in item && item.key === fileId
+                ) as { key: string; name?: string } | undefined;
+                if (fileItem && 'name' in fileItem && typeof fileItem.name === 'string' && fileItem.name.trim()) {
+                    return String(fileItem.name).trim();
+                }
+            }
+        }
         return null;
     }
 
@@ -1004,7 +1032,7 @@ export class LogSheetFormPCFType4V1 implements ComponentFramework.StandardContro
             // Left side: Page indicator
             const pageIndicator = document.createElement("div");
             pageIndicator.style.cssText = `
-                font-size: 15px;
+                font-size: ${this.fontSize}px;
                 font-weight: normal;
                 color: #1F2937;
                 font-family: 'Inter', sans-serif;
@@ -1032,7 +1060,7 @@ export class LogSheetFormPCFType4V1 implements ComponentFramework.StandardContro
             const pageSelectorLabel = document.createElement("label");
             pageSelectorLabel.textContent = "Go to:";
             pageSelectorLabel.style.cssText = `
-                font-size: 14px;
+                font-size: ${this.fontSize}px;
                 font-weight: 500;
                 color: #6B7280;
                 font-family: 'Inter', sans-serif;
@@ -1045,7 +1073,7 @@ export class LogSheetFormPCFType4V1 implements ComponentFramework.StandardContro
                 padding: 8px 16px;
                 border: 1px solid #E5E7EB;
                 border-radius: 8px;
-                font-size: 14px;
+                font-size: ${this.fontSize}px;
                 font-family: 'Inter', sans-serif;
                 background: white;
                 color: #1F2937;
@@ -1144,7 +1172,7 @@ export class LogSheetFormPCFType4V1 implements ComponentFramework.StandardContro
                     background: ${isFirstPage ? "#F5F5F7" : "white"};
                     color: ${isFirstPage ? "#9CA3AF" : "#1F2937"};
                     border-radius: 8px;
-                    font-size: 15px;
+                    font-size: ${this.fontSize}px;
                     font-weight: 600;
                     cursor: ${isFirstPage ? "not-allowed" : "pointer"};
                     font-family: 'Inter', sans-serif;
@@ -1185,7 +1213,7 @@ export class LogSheetFormPCFType4V1 implements ComponentFramework.StandardContro
                     background: ${isLastPage ? "#F5F5F7" : "#004687"};
                     color: ${isLastPage ? "#9CA3AF" : "white"};
                     border-radius: 8px;
-                    font-size: 15px;
+                    font-size: ${this.fontSize}px;
                     font-weight: 600;
                     cursor: ${isLastPage ? "not-allowed" : "pointer"};
                     font-family: 'Inter', sans-serif;
@@ -1330,7 +1358,7 @@ export class LogSheetFormPCFType4V1 implements ComponentFramework.StandardContro
             // Section name
             const sectionNameSpan = document.createElement("span");
             sectionNameSpan.textContent = section.sectionName;
-            sectionNameSpan.style.cssText = "flex: 1; font-size: 14px; font-family: 'Inter', sans-serif; text-align: left; user-select: none; -webkit-user-select: none; -moz-user-select: none; -ms-user-select: none;";
+            sectionNameSpan.style.cssText = `flex: 1; font-size: ${this.fontSize}px; font-family: 'Inter', sans-serif; text-align: left; user-select: none; -webkit-user-select: none; -moz-user-select: none; -ms-user-select: none;`;
             
             // Chevron icon (on the right side)
             const chevronIcon = document.createElement("span");
@@ -1462,7 +1490,7 @@ export class LogSheetFormPCFType4V1 implements ComponentFramework.StandardContro
                 margin-bottom: 8px;
                 font-weight: 500;
                 color: #6B7280;
-                font-size: 14px;
+                font-size: ${this.fontSize}px;
                 text-align: left;
                 font-family: 'Inter', sans-serif;
             `;
@@ -1588,7 +1616,7 @@ export class LogSheetFormPCFType4V1 implements ComponentFramework.StandardContro
                     margin: 0;
                     font-weight: 500;
                     color: ${this.isViewMode ? "#9CA3AF" : "#1F2937"};
-                    font-size: 14px;
+                    font-size: ${this.fontSize}px;
                     cursor: ${this.isViewMode ? "default" : "pointer"};
                     font-family: 'Inter', sans-serif;
                     user-select: none;
@@ -1632,7 +1660,7 @@ export class LogSheetFormPCFType4V1 implements ComponentFramework.StandardContro
                     margin-bottom: 8px;
                     font-weight: 500;
                     color: #6B7280;
-                    font-size: 14px;
+                    font-size: ${this.fontSize}px;
                     text-align: left;
                     font-family: 'Inter', sans-serif;
                 `;
@@ -1643,7 +1671,7 @@ export class LogSheetFormPCFType4V1 implements ComponentFramework.StandardContro
                 if (field.placeholderText) {
                     const hintDiv = document.createElement("div");
                     hintDiv.textContent = field.placeholderText;
-                    hintDiv.style.cssText = "margin-top: 6px; color: #9CA3AF; font-size: 12px; font-style: italic; text-align: left; font-family: 'Inter', sans-serif;";
+                    hintDiv.style.cssText = `margin-top: 6px; color: #9CA3AF; font-size: ${this.fontSize}px; font-style: italic; text-align: left; font-family: 'Inter', sans-serif;`;
                     masterFieldDiv.appendChild(hintDiv);
                 }
                 
@@ -1673,7 +1701,7 @@ export class LogSheetFormPCFType4V1 implements ComponentFramework.StandardContro
                 if (field.placeholderText) {
                     const hintDiv = document.createElement("div");
                     hintDiv.textContent = field.placeholderText;
-                    hintDiv.style.cssText = "margin-top: 6px; color: #9CA3AF; font-size: 12px; font-style: italic; text-align: left; font-family: 'Inter', sans-serif;";
+                    hintDiv.style.cssText = `margin-top: 6px; color: #9CA3AF; font-size: ${this.fontSize}px; font-style: italic; text-align: left; font-family: 'Inter', sans-serif;`;
                     attachmentFieldDiv.appendChild(hintDiv);
                 }
                 
@@ -1699,7 +1727,7 @@ export class LogSheetFormPCFType4V1 implements ComponentFramework.StandardContro
                 padding: 12px 16px;
                 border: 1px solid #E5E7EB;
                 border-radius: 8px;
-                font-size: 14px;
+                font-size: ${this.fontSize}px;
                 box-sizing: border-box;
                 font-family: 'Inter', sans-serif;
                 transition: all 0.2s ease;
@@ -1752,7 +1780,7 @@ export class LogSheetFormPCFType4V1 implements ComponentFramework.StandardContro
                 padding: 12px 16px;
                 border: 1px solid ${borderColor};
                 border-radius: 8px;
-                font-size: 14px;
+                font-size: ${this.fontSize}px;
                 box-sizing: border-box;
                 font-family: 'Inter', sans-serif;
                 transition: all 0.2s ease;
@@ -1897,7 +1925,7 @@ export class LogSheetFormPCFType4V1 implements ComponentFramework.StandardContro
         if (field.unit && label) {
             const unitSpan = document.createElement("span");
             unitSpan.textContent = ` (${field.unit})`;
-            unitSpan.style.cssText = "color: #9CA3AF; font-size: 13px; font-weight: 400; margin-left: 4px; font-family: 'Inter', sans-serif;";
+            unitSpan.style.cssText = `color: #9CA3AF; font-size: ${this.fontSize}px; font-weight: 400; margin-left: 4px; font-family: 'Inter', sans-serif;`;
             label.appendChild(unitSpan);
         }
         
@@ -1908,7 +1936,7 @@ export class LogSheetFormPCFType4V1 implements ComponentFramework.StandardContro
             if (checkboxLabel) {
                 const unitSpan = document.createElement("span");
                 unitSpan.textContent = ` (${field.unit})`;
-                unitSpan.style.cssText = "color: #9CA3AF; font-size: 13px; font-weight: 400; margin-left: 4px; font-family: 'Inter', sans-serif;";
+                unitSpan.style.cssText = `color: #9CA3AF; font-size: ${this.fontSize}px; font-weight: 400; margin-left: 4px; font-family: 'Inter', sans-serif;`;
                 checkboxLabel.appendChild(unitSpan);
             }
         }
@@ -1917,7 +1945,7 @@ export class LogSheetFormPCFType4V1 implements ComponentFramework.StandardContro
         if (field.placeholderText) {
             const hintDiv = document.createElement("div");
             hintDiv.textContent = field.placeholderText;
-            hintDiv.style.cssText = "margin-top: 6px; color: #9CA3AF; font-size: 12px; font-style: italic; text-align: left; font-family: 'Inter', sans-serif;";
+            hintDiv.style.cssText = `margin-top: 6px; color: #9CA3AF; font-size: ${this.fontSize}px; font-style: italic; text-align: left; font-family: 'Inter', sans-serif;`;
             fieldDiv.appendChild(hintDiv);
         }
         
@@ -1962,7 +1990,7 @@ export class LogSheetFormPCFType4V1 implements ComponentFramework.StandardContro
                 border: none;
                 background: transparent;
                 color: #004687;
-                font-size: 14px;
+                font-size: ${this.fontSize}px;
                 font-weight: 500;
                 cursor: ${this.isViewMode ? "default" : "pointer"};
                 font-family: 'Inter', sans-serif;
@@ -2019,7 +2047,7 @@ export class LogSheetFormPCFType4V1 implements ComponentFramework.StandardContro
                 margin-bottom: 8px;
                 font-weight: 500;
                 color: #155DFC;
-                font-size: 13px;
+                font-size: ${this.fontSize}px;
                 font-family: 'Inter', sans-serif;
                 text-align: left;
             `;
@@ -2033,7 +2061,7 @@ export class LogSheetFormPCFType4V1 implements ComponentFramework.StandardContro
                 padding: 12px 16px;
                 border: 1px solid #E5E7EB;
                 border-radius: 8px;
-                font-size: 14px;
+                font-size: ${this.fontSize}px;
                 box-sizing: border-box;
                 font-family: 'Inter', sans-serif;
                 resize: vertical;
@@ -2131,7 +2159,7 @@ export class LogSheetFormPCFType4V1 implements ComponentFramework.StandardContro
                 border: none;
                 background: transparent;
                 color: #004687;
-                font-size: 14px;
+                font-size: ${this.fontSize}px;
                 font-weight: 500;
                 cursor: ${this.isViewMode ? "default" : "pointer"};
                 font-family: 'Inter', sans-serif;
@@ -2179,11 +2207,16 @@ export class LogSheetFormPCFType4V1 implements ComponentFramework.StandardContro
             // Check if we have file data from a new upload
             if (hasFileData && attachmentFieldValue._fileData) {
                 existingFileName = attachmentFieldValue._fileData.fileName || "Attached File";
+                if (existingFileName === "Attached File" && existingFileId) {
+                    const nameFromMaster = this.getFileNameFromMaster(existingFileId);
+                    if (nameFromMaster) existingFileName = nameFromMaster;
+                }
             } else if (existingFileId && existingFileId.length > 20 && existingFileId.includes("-")) {
-                // It's a file ID (GUID), check master items for file link
                 existingFileLink = this.getFileLinkFromMaster(attachmentFieldLabel, existingFileId);
-                if (existingFileLink) {
-                    // Extract filename from URL if possible
+                const nameFromMaster = this.getFileNameFromMaster(existingFileId);
+                if (nameFromMaster) {
+                    existingFileName = nameFromMaster;
+                } else if (existingFileLink) {
                     try {
                         const urlParts = existingFileLink.split("/");
                         existingFileName = urlParts[urlParts.length - 1] || "Attached File";
@@ -2236,7 +2269,7 @@ export class LogSheetFormPCFType4V1 implements ComponentFramework.StandardContro
                 fileNameText.textContent = existingFileName;
                 fileNameText.style.cssText = `
                     color: #1F2937;
-                    font-size: 14px;
+                    font-size: ${this.fontSize}px;
                     font-weight: 500;
                     font-family: 'Inter', sans-serif;
                     overflow: hidden;
@@ -2267,7 +2300,7 @@ export class LogSheetFormPCFType4V1 implements ComponentFramework.StandardContro
                     background: white;
                     color: #004687;
                     border-radius: 6px;
-                    font-size: 13px;
+                    font-size: ${this.fontSize}px;
                     font-weight: 500;
                     cursor: pointer;
                     font-family: 'Inter', sans-serif;
@@ -2318,7 +2351,7 @@ export class LogSheetFormPCFType4V1 implements ComponentFramework.StandardContro
                         background: white;
                         color: #FF3B30;
                         border-radius: 6px;
-                        font-size: 13px;
+                        font-size: ${this.fontSize}px;
                         font-weight: 500;
                         cursor: pointer;
                         font-family: 'Inter', sans-serif;
@@ -2423,14 +2456,14 @@ export class LogSheetFormPCFType4V1 implements ComponentFramework.StandardContro
         const container = document.createElement("div");
         container.style.cssText = "position: relative; width: 100%; max-width: 100%; box-sizing: border-box; overflow-x: hidden; overflow-y: visible; z-index: 10001; isolation: isolate;";
         
-        // Get master items for this field based on field label
+        // Get master items: use options (master category name) when set, else fall back to field label
         const masterData = this.masterItemsData;
         let items: string[] = [];
         
         if (masterData) {
-            // Try to find category matching field label
+            const masterCategory = (field.options && String(field.options).trim()) || field.fieldLabel;
             const categoryKey = Object.keys(masterData).find(
-                key => key.toLowerCase() === field.fieldLabel.toLowerCase()
+                key => key.toLowerCase() === masterCategory.toLowerCase()
             );
             if (categoryKey && masterData[categoryKey] && masterData[categoryKey].Items) {
                 const masterItems = masterData[categoryKey].Items;
@@ -2460,7 +2493,7 @@ export class LogSheetFormPCFType4V1 implements ComponentFramework.StandardContro
             padding-right: 40px;
             border: 1px solid ${borderColor};
             border-radius: 8px;
-            font-size: 14px;
+            font-size: ${this.fontSize}px;
             box-sizing: border-box;
             font-family: 'Inter', sans-serif;
             transition: all 0.2s ease;
@@ -2480,7 +2513,7 @@ export class LogSheetFormPCFType4V1 implements ComponentFramework.StandardContro
             transform: translateY(-50%);
             pointer-events: none;
             color: #6B7280;
-            font-size: 12px;
+            font-size: ${this.fontSize}px;
             ${isReadOnlyField ? "opacity: 0.5;" : ""}
         `;
         
@@ -2655,7 +2688,7 @@ export class LogSheetFormPCFType4V1 implements ComponentFramework.StandardContro
                 background: white;
                 color: ${isSelected ? "#155DFC" : "#1F2937"};
                 border-radius: 8px;
-                font-size: 13px;
+                font-size: ${this.fontSize}px;
                 font-weight: ${isSelected ? "600" : "500"};
                 cursor: ${isReadOnly ? "default" : "pointer"};
                 font-family: 'Inter', sans-serif;
@@ -2763,20 +2796,32 @@ export class LogSheetFormPCFType4V1 implements ComponentFramework.StandardContro
         
         const isReadOnly = this.isViewMode;
         
-        // Parse existing value - should be a fileId (GUID) string
+        // Parse existing value - should be a fileId (GUID) string; also consider _fileData (newly uploaded)
         let existingFileId: string | null = null;
         let existingFileLink: string | null = null;
         let existingFileName = "";
+        const hasFileData = fieldValue?._fileData != null;
         
-        if (fieldValue?.value) {
+        if (hasFileData && fieldValue._fileData) {
+            existingFileName = fieldValue._fileData.fileName || "Attached File";
+            existingFileId = fieldValue._fileData.fileId || null;
+            if (existingFileId) {
+                existingFileLink = this.getFileLinkFromMaster(field.fieldLabel, existingFileId);
+                if (existingFileName === "Attached File") {
+                    const nameFromMaster = this.getFileNameFromMaster(existingFileId);
+                    if (nameFromMaster) existingFileName = nameFromMaster;
+                }
+            }
+        }
+        if (!existingFileId && fieldValue?.value) {
             const valueStr = String(fieldValue.value).trim();
-            // Check if it's a GUID (simple check: contains hyphens and is reasonably long)
             if (valueStr.length > 20 && valueStr.includes("-")) {
                 existingFileId = valueStr;
-                // Try to get file link from master data
                 existingFileLink = this.getFileLinkFromMaster(field.fieldLabel, existingFileId);
-                if (existingFileLink) {
-                    // Extract filename from URL if possible
+                const nameFromMaster = this.getFileNameFromMaster(existingFileId);
+                if (nameFromMaster) {
+                    existingFileName = nameFromMaster;
+                } else if (existingFileLink) {
                     try {
                         const urlParts = existingFileLink.split("/");
                         existingFileName = urlParts[urlParts.length - 1] || "Attached File";
@@ -2787,22 +2832,22 @@ export class LogSheetFormPCFType4V1 implements ComponentFramework.StandardContro
                     existingFileName = "File (ID: " + existingFileId.substring(0, 8) + "...)";
                 }
             } else {
-                // Legacy: might be JSON with file data
-                    try {
-                        if (valueStr.startsWith("{")) {
-                            const fileData = JSON.parse(valueStr);
-                            existingFileName = fileData.fileName || "Attached File";
-                            // If it has a fileId, use it; otherwise generate one
+                try {
+                    if (valueStr.startsWith("{")) {
+                        const fileData = JSON.parse(valueStr);
+                        existingFileName = fileData.fileName || "Attached File";
                         if (fileData.fileId && typeof fileData.fileId === 'string') {
                             existingFileId = fileData.fileId;
                             if (existingFileId) {
                                 existingFileLink = this.getFileLinkFromMaster(field.fieldLabel, existingFileId);
+                                const nameFromMaster = this.getFileNameFromMaster(existingFileId);
+                                if (nameFromMaster) existingFileName = nameFromMaster;
                             }
                         }
-                        }
-                    } catch {
-                        // Not JSON, treat as legacy base64 or ignore
                     }
+                } catch {
+                    // Not JSON, treat as legacy base64 or ignore
+                }
             }
         }
         
@@ -2844,11 +2889,11 @@ export class LogSheetFormPCFType4V1 implements ComponentFramework.StandardContro
         
         const fileIcon = document.createElement("span");
         fileIcon.innerHTML = "📎";
-        fileIcon.style.cssText = "font-size: 18px; flex-shrink: 0;";
+        fileIcon.style.cssText = `font-size: ${this.fontSize}px; flex-shrink: 0;`;
         
         const fileNameText = document.createElement("span");
         fileNameText.style.cssText = `
-            font-size: 14px;
+            font-size: ${this.fontSize}px;
             color: ${existingFileId ? "#1F2937" : "#9CA3AF"};
             overflow: hidden;
             text-overflow: ellipsis;
@@ -2882,7 +2927,7 @@ export class LogSheetFormPCFType4V1 implements ComponentFramework.StandardContro
                 color: white;
                 border-radius: 6px;
                 cursor: pointer;
-                font-size: 13px;
+                font-size: ${this.fontSize}px;
                 font-weight: 500;
                 transition: all 0.2s ease;
                 white-space: nowrap;
@@ -2923,7 +2968,7 @@ export class LogSheetFormPCFType4V1 implements ComponentFramework.StandardContro
                 color: white;
                 border-radius: 6px;
                 cursor: pointer;
-                font-size: 16px;
+                font-size: ${this.fontSize}px;
                 display: flex;
                 align-items: center;
                 justify-content: center;
@@ -3042,7 +3087,7 @@ export class LogSheetFormPCFType4V1 implements ComponentFramework.StandardContro
                             color: white;
                             border-radius: 6px;
                             cursor: pointer;
-                            font-size: 16px;
+                            font-size: ${this.fontSize}px;
                             display: flex;
                             align-items: center;
                             justify-content: center;
@@ -3144,7 +3189,7 @@ export class LogSheetFormPCFType4V1 implements ComponentFramework.StandardContro
         this.container.innerHTML = `
             <div style="padding: 60px; text-align: center; background: #F5F5F7; height: 100%; display: flex; align-items: center; justify-content: center; flex-direction: column; font-family: 'Inter', sans-serif;">
                 <div style="width: 40px; height: 40px; border: 4px solid #E5E7EB; border-top-color: #004687; border-radius: 50%; animation: spin 1s linear infinite; margin-bottom: 16px;"></div>
-                <div style="font-size: 16px; color: #1F2937; font-weight: 500; font-family: 'Inter', sans-serif;">Loading template...</div>
+                <div style="font-size: ${this.fontSize}px; color: #1F2937; font-weight: 500; font-family: 'Inter', sans-serif;">Loading template...</div>
                 <style>
                     @keyframes spin {
                         to { transform: rotate(360deg); }
@@ -3207,7 +3252,7 @@ export class LogSheetFormPCFType4V1 implements ComponentFramework.StandardContro
         const message = document.createElement("div");
         message.textContent = "Are you sure you want to delete this record?";
         message.style.cssText = `
-            font-size: 16px;
+            font-size: ${this.fontSize}px;
             color: #1F2937;
             margin-bottom: 24px;
             font-weight: 500;
@@ -3232,7 +3277,7 @@ export class LogSheetFormPCFType4V1 implements ComponentFramework.StandardContro
             border: 1px solid #E5E7EB;
             border-radius: 12px;
             cursor: pointer;
-            font-size: 14px;
+            font-size: ${this.fontSize}px;
             font-weight: 500;
             transition: all 0.2s ease;
             font-family: 'Inter', sans-serif;
@@ -3257,7 +3302,7 @@ export class LogSheetFormPCFType4V1 implements ComponentFramework.StandardContro
             border: none;
             border-radius: 12px;
             cursor: pointer;
-            font-size: 14px;
+            font-size: ${this.fontSize}px;
             font-weight: 500;
             transition: all 0.2s ease;
             font-family: 'Inter', sans-serif;
@@ -3296,10 +3341,10 @@ export class LogSheetFormPCFType4V1 implements ComponentFramework.StandardContro
         this.container.innerHTML = `
             <div style="padding: 60px; text-align: center; background: #F5F5F7; height: 100%; display: flex; align-items: center; justify-content: center; flex-direction: column; font-family: 'Inter', sans-serif;">
                 <div style="width: 64px; height: 64px; background: #FF3B30; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin-bottom: 20px; box-shadow: 0 4px 12px rgba(255, 59, 48, 0.3);">
-                    <span style="color: white; font-size: 32px;">⚠</span>
+                    <span style="color: white; font-size: ${this.fontSize}px;">⚠</span>
                 </div>
-                <div style="font-size: 18px; font-weight: 600; color: #1F2937; margin-bottom: 8px; font-family: 'Inter', sans-serif;">Error</div>
-                <div style="font-size: 14px; color: #9CA3AF; max-width: 400px; font-family: 'Inter', sans-serif;">${message}</div>
+                <div style="font-size: ${this.fontSize}px; font-weight: 600; color: #1F2937; margin-bottom: 8px; font-family: 'Inter', sans-serif;">Error</div>
+                <div style="font-size: ${this.fontSize}px; color: #9CA3AF; max-width: 400px; font-family: 'Inter', sans-serif;">${message}</div>
             </div>
         `;
     }

@@ -23,6 +23,9 @@
     <property name="masterItemsJson" display-name-key="MasterItemsJson_Display" description-key="JSON object containing master data items for Master type fields" of-type="SingleLine.Text" usage="input" required="false" />
     <!-- Input property for field values JSON -->
     <property name="valuesJson" display-name-key="ValuesJson_Display" description-key="JSON object mapping row data for pre-filled values" of-type="SingleLine.Text" usage="input" required="false" />
+    <!-- Display mode: edit or view (readonly). In view mode, all fields are read-only and Add/Delete buttons are hidden. -->
+    <property name="displayMode" display-name-key="DisplayMode_Display" description-key="DisplayMode_Desc" of-type="SingleLine.Text" usage="input" required="false" />
+    <property name="fontSize" display-name-key="FontSize_Display" description-key="FontSize_Desc" of-type="SingleLine.Text" usage="input" required="false" />
     <!-- Output property for updated footer fields -->
     <property name="footerFieldsOutput" display-name-key="FooterFieldsOutput_Display" description-key="Output JSON for updated footer fields data" of-type="SingleLine.Text" usage="output" required="false" />
     <!--

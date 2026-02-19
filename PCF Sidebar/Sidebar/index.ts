@@ -20,13 +20,14 @@ interface TreeNode {
     hierarchyId?: number;
 }
 
-export class SidebarV3 implements ComponentFramework.StandardControl<IInputs, IOutputs> {
+export class SidebarV4 implements ComponentFramework.StandardControl<IInputs, IOutputs> {
     private context!: ComponentFramework.Context<IInputs>;
     private notifyOutputChanged!: () => void;
     private container!: HTMLDivElement;
     private treeRoot: TreeNode[] = [];
     private selectedNode: TreeNode | null = null;
     private lastHierarchyJson: string = "";
+    private lastAppliedActivePath: string = "";
 
     constructor() {
         // Empty
@@ -42,11 +43,12 @@ export class SidebarV3 implements ComponentFramework.StandardControl<IInputs, IO
         this.notifyOutputChanged = notifyOutputChanged;
         this.container = container;
 
-        this.container.className = "SidebarV3-container";
+        this.container.className = "SidebarV4-container";
         this.container.style.cssText = `
             width: 100%;
             height: 100%;
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            font-family: Arial, sans-serif;
+            font-size: 10px;
             background-color: #ffffff;
             overflow-y: auto;
             overflow-x: hidden;
@@ -54,8 +56,19 @@ export class SidebarV3 implements ComponentFramework.StandardControl<IInputs, IO
         `;
     }
 
+    private getFontSizePx(context: ComponentFramework.Context<IInputs>): number {
+        const param = context.parameters.fontSize;
+        if (!param || param.raw === undefined || param.raw === null) return 10;
+        const n = typeof param.raw === "number" ? param.raw : parseInt(String(param.raw).trim(), 10);
+        return Number.isNaN(n) || n < 1 ? 10 : n;
+    }
+
     public updateView(context: ComponentFramework.Context<IInputs>): void {
         this.context = context;
+
+        const fontSizePx = this.getFontSizePx(context);
+        this.container.style.fontFamily = "Arial, sans-serif";
+        this.container.style.fontSize = `${fontSizePx}px`;
 
         const hierarchyJson = context.parameters.hierarchyDataJson.raw || "";
         
@@ -64,7 +77,56 @@ export class SidebarV3 implements ComponentFramework.StandardControl<IInputs, IO
             this.lastHierarchyJson = hierarchyJson;
             this.buildTree(hierarchyJson);
             this.renderTree();
+            this.lastAppliedActivePath = ""; // so current activePath is re-applied after data change
         }
+
+        // When activePath input value changes, navigate to that item (select it and expand parents)
+        const activePathParam = context.parameters.activePath;
+        const currentPath = this.normalizePath(activePathParam?.raw == null ? "" : String(activePathParam.raw));
+        if (currentPath !== this.lastAppliedActivePath) {
+            this.lastAppliedActivePath = currentPath;
+            this.applyActivePathFromInput(context);
+        }
+    }
+
+    /** Normalize path: trim and use forward slashes for matching tree paths */
+    private normalizePath(input: string | null | undefined): string {
+        if (input == null) return "";
+        return String(input).trim().replace(/\\/g, "/");
+    }
+
+    /** Find a node by exact path match in the tree */
+    private findNodeByPath(nodes: TreeNode[], path: string): TreeNode | null {
+        for (const node of nodes) {
+            if (node.path === path) return node;
+            const found = this.findNodeByPath(node.children, path);
+            if (found) return found;
+        }
+        return null;
+    }
+
+    /** When activePath input is set, select that item and expand parents; then re-render if selection changed */
+    private applyActivePathFromInput(context: ComponentFramework.Context<IInputs>): void {
+        const param = context.parameters.activePath;
+        const raw = param?.raw;
+        const path = this.normalizePath(raw == null ? "" : String(raw));
+        if (!path || this.treeRoot.length === 0) return;
+
+        const node = this.findNodeByPath(this.treeRoot, path);
+        if (!node) return;
+
+        if (this.selectedNode === node) return;
+
+        this.clearAllSelections(this.treeRoot);
+        node.selected = true;
+        this.selectedNode = node;
+        let parent = node.parent;
+        while (parent) {
+            parent.expanded = true;
+            parent = parent.parent;
+        }
+        this.notifyOutputChanged();
+        this.renderTree();
     }
 
     private buildTree(hierarchyJson: string): void {
@@ -75,15 +137,10 @@ export class SidebarV3 implements ComponentFramework.StandardControl<IInputs, IO
 
         try {
             const items: HierarchyItem[] = JSON.parse(hierarchyJson);
-            const locationMap = new Map<string, TreeNode>();
-            const siteMap = new Map<string, TreeNode>();
-            const plantMap = new Map<string, TreeNode>();
 
-            // Preserve expanded and selected states
+            // Preserve expanded and selected states from previous tree (before clearing)
             const expandedStates = new Map<string, boolean>();
             const selectedNodeId = this.selectedNode?.id || null;
-
-            // Save current expanded states
             const saveExpandedStates = (nodes: TreeNode[]) => {
                 nodes.forEach(node => {
                     expandedStates.set(node.id, node.expanded);
@@ -92,7 +149,14 @@ export class SidebarV3 implements ComponentFramework.StandardControl<IInputs, IO
             };
             saveExpandedStates(this.treeRoot);
 
-            // Build tree structure
+            // Clear existing tree so we rebuild from current data only (prevents duplication when input changes)
+            this.treeRoot = [];
+
+            const locationMap = new Map<string, TreeNode>();
+            const siteMap = new Map<string, TreeNode>();
+            const plantMap = new Map<string, TreeNode>();
+
+            // Build tree structure from current items
             items.forEach(item => {
                 // Location level
                 const locationKey = item.location;
@@ -308,9 +372,9 @@ export class SidebarV3 implements ComponentFramework.StandardControl<IInputs, IO
             case 'site':
                 return 'Site/Business Unit';
             case 'plant':
-                return 'Plant';
+                return 'Plant/Region';
             case 'area':
-                return 'Area';
+                return 'Area/Department';
             default:
                 return '';
         }

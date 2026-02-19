@@ -20,6 +20,7 @@
     <property name="primaryButtonColor" display-name-key="PrimaryButtonColor_Display" description-key="PrimaryButtonColor_Desc" of-type="SingleLine.Text" usage="input" required="false" />
     <property name="sectionBackgroundColor" display-name-key="SectionBackgroundColor_Display" description-key="SectionBackgroundColor_Desc" of-type="SingleLine.Text" usage="input" required="false" />
     <property name="showRequiredBorders" display-name-key="ShowRequiredBorders_Display" description-key="ShowRequiredBorders_Desc" of-type="TwoOptions" usage="input" required="false" />
+    <property name="fontSize" display-name-key="FontSize_Display" description-key="FontSize_Desc" of-type="SingleLine.Text" usage="input" required="false" />
     
     <!-- Output Properties -->
     <property name="outputData" display-name-key="OutputData_Display" description-key="OutputData_Desc" of-type="SingleLine.Text" usage="output" required="false" />

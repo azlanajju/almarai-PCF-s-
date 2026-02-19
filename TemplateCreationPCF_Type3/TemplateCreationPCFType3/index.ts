@@ -45,7 +45,7 @@ interface FieldMap {
 }
 
 interface HeaderFooterField {
-    type: "Text" | "Dropdown" | "Date" | "Boolean";
+    type: "Text" | "Dropdown" | "Date" | "Boolean" | "Master";
     data: string | string[] | boolean | null;
 }
 
@@ -102,6 +102,7 @@ export class TemplateCreationPCFType3V1 implements ComponentFramework.StandardCo
     private lastFieldMapsJson = "";
     private lastHeaderFieldsJson = "";
     private lastFooterFieldsJson = "";
+    private lastFontSizePx = 0;
     private isInitialized = false;
 
     constructor() {
@@ -118,26 +119,42 @@ export class TemplateCreationPCFType3V1 implements ComponentFramework.StandardCo
         this.notifyOutputChanged = notifyOutputChanged;
         this.container = container;
         
+        this.container.className = 'template-creation-root';
         this.container.style.cssText = `
             width: 100%;
             height: 100%;
             display: flex;
             flex-direction: column;
             font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
+            font-size: 10px;
             background: #F5F5F7;
             overflow: hidden;
             box-sizing: border-box;
         `;
-        
+        this.container.style.setProperty('--pcf-font-size', '10px');
         this.loadInterFont();
         this.loadDataFromInputs();
         this.render();
         this.updateOutput();
     }
 
+    private getFontSizePx(context: ComponentFramework.Context<IInputs>): number {
+        const param = (context.parameters as unknown as { fontSize?: { raw?: number | null } }).fontSize;
+        if (!param || param.raw === undefined || param.raw === null) return 10;
+        const n = typeof param.raw === "number" ? param.raw : parseInt(String(param.raw).trim(), 10);
+        return Number.isNaN(n) || n < 1 ? 10 : n;
+    }
+
     public updateView(context: ComponentFramework.Context<IInputs>): void {
         this.context = context;
-        
+
+        const fontSizePx = this.getFontSizePx(context);
+        this.container.style.setProperty('--pcf-font-size', `${fontSizePx}px`);
+        this.container.style.fontSize = `${fontSizePx}px`;
+
+        const fontSizeChanged = fontSizePx !== this.lastFontSizePx;
+        if (fontSizeChanged) this.lastFontSizePx = fontSizePx;
+
         // Check if input JSONs have changed
         const templatesJson = this.context.parameters.templatesJson?.raw?.trim() || "";
         const sectionsJson = this.context.parameters.sectionsJson?.raw?.trim() || "";
@@ -145,17 +162,17 @@ export class TemplateCreationPCFType3V1 implements ComponentFramework.StandardCo
         const masterItemsJson = this.context.parameters.masterItemsJson?.raw?.trim() || "";
         const headerFieldsJson = this.getParameterString(this.context.parameters.headerFieldsJson);
         const footerFieldsJson = this.getParameterString(this.context.parameters.footerFieldsJson);
-        
-        const inputsChanged = 
+
+        const inputsChanged =
             templatesJson !== this.lastTemplatesJson ||
             sectionsJson !== this.lastSectionsJson ||
             fieldMapsJson !== this.lastFieldMapsJson ||
             masterItemsJson !== this.masterItems ||
             headerFieldsJson !== this.lastHeaderFieldsJson ||
             footerFieldsJson !== this.lastFooterFieldsJson;
-        
-        if (inputsChanged) {
-            this.loadDataFromInputs();
+
+        if (inputsChanged || fontSizeChanged) {
+            if (inputsChanged) this.loadDataFromInputs();
             this.render();
             this.updateOutput();
         }
@@ -411,9 +428,18 @@ export class TemplateCreationPCFType3V1 implements ComponentFramework.StandardCo
         return "";
     }
 
+    private ensureFontInheritStyle(): void {
+        if (this.container.querySelector('style[data-pcf-font-inherit]')) return;
+        const style = document.createElement('style');
+        style.setAttribute('data-pcf-font-inherit', '1');
+        style.textContent = `.template-creation-root, .template-creation-root * { font-size: var(--pcf-font-size) !important; }`;
+        this.container.appendChild(style);
+    }
+
     // Render main UI
     private render(): void {
         this.container.innerHTML = "";
+        this.ensureFontInheritStyle();
         
         // Load Inter font
         this.loadInterFont();
@@ -433,7 +459,7 @@ export class TemplateCreationPCFType3V1 implements ComponentFramework.StandardCo
         const segmentedControl = document.createElement("div");
         segmentedControl.style.cssText = `
             background: #F5F5F7;
-            border-radius: 20px;
+            border-radius: 6px;
             display: inline-flex;
             padding: 4px;
             position: relative;
@@ -461,7 +487,7 @@ export class TemplateCreationPCFType3V1 implements ComponentFramework.StandardCo
                 font-weight: ${isActive ? "600" : "400"};
                 font-family: 'Inter', sans-serif;
                 cursor: pointer;
-                border-radius: 20px;
+                border-radius: 6px;
                 transition: all 0.2s ease;
                 white-space: nowrap;
                 outline: none;
@@ -3192,7 +3218,9 @@ export class TemplateCreationPCFType3V1 implements ComponentFramework.StandardCo
         fieldInfo.appendChild(fieldNameLabel);
         
         const fieldTypeLabel = document.createElement("div");
-        fieldTypeLabel.textContent = `Type: ${field.type}${field.type === "Dropdown" && Array.isArray(field.data) ? ` (${field.data.length} options)` : ""}`;
+        fieldTypeLabel.textContent = field.type === "Master" && typeof field.data === "string"
+            ? `Type: Master (${field.data})`
+            : `Type: ${field.type}${field.type === "Dropdown" && Array.isArray(field.data) ? ` (${field.data.length} options)` : ""}`;
         fieldTypeLabel.style.cssText = `
             font-size: 12px;
             color: #6B7280;
@@ -3357,7 +3385,6 @@ export class TemplateCreationPCFType3V1 implements ComponentFramework.StandardCo
         const fieldNameInput = document.createElement("input");
         fieldNameInput.type = "text";
         fieldNameInput.value = fieldName || "";
-        fieldNameInput.disabled = isEdit;
         fieldNameInput.placeholder = "e.g., department, location, date";
         fieldNameInput.style.cssText = `
             width: 100%;
@@ -3368,7 +3395,7 @@ export class TemplateCreationPCFType3V1 implements ComponentFramework.StandardCo
             font-size: 14px;
             font-family: 'Inter', sans-serif;
             box-sizing: border-box;
-            background: ${isEdit ? "#F5F5F7" : "white"};
+            background: white;
             color: #1F2937;
             text-align: left;
         `;
@@ -3407,7 +3434,7 @@ export class TemplateCreationPCFType3V1 implements ComponentFramework.StandardCo
             text-align: left;
         `;
         
-        const fieldTypes = ["Text", "Dropdown", "Date", "Boolean"];
+        const fieldTypes = ["Text", "Dropdown", "Date", "Boolean", "Master"];
         fieldTypes.forEach(type => {
             const option = document.createElement("option");
             option.value = type;
@@ -3420,7 +3447,7 @@ export class TemplateCreationPCFType3V1 implements ComponentFramework.StandardCo
         fieldTypeContainer.appendChild(fieldTypeSelect);
         modal.appendChild(fieldTypeContainer);
         
-        // Data Input Container (for Dropdown options)
+        // Data Input Container (for Dropdown options or Master)
         const dataContainer = document.createElement("div");
         dataContainer.style.cssText = `margin-bottom: 20px;`;
         dataContainer.id = "data-container";
@@ -3463,6 +3490,48 @@ export class TemplateCreationPCFType3V1 implements ComponentFramework.StandardCo
                 `;
                 dataTextarea.id = "data-input";
                 dataContainer.appendChild(dataTextarea);
+            } else if (selectedType === "Master") {
+                const masterLabel = document.createElement("label");
+                masterLabel.textContent = "Which Master *";
+                masterLabel.style.cssText = `
+                    display: block;
+                    margin-bottom: 8px;
+                    font-weight: 500;
+                    color: #6B7280;
+                    font-size: 14px;
+                    font-family: 'Inter', sans-serif;
+                `;
+                dataContainer.appendChild(masterLabel);
+                const masterSelect = document.createElement("select");
+                masterSelect.id = "headerfooter-master-category";
+                masterSelect.style.cssText = `
+                    width: 100%;
+                    height: 38px;
+                    padding: 8px 12px;
+                    border: 1px solid #E5E7EB;
+                    border-radius: 8px;
+                    font-size: 14px;
+                    font-family: 'Inter', sans-serif;
+                    box-sizing: border-box;
+                    background: white;
+                    color: #1F2937;
+                    cursor: pointer;
+                `;
+                const masterItemsList = (this.masterItems || "").split(",").map((item: string) => item.trim()).filter((item: string) => item.length > 0);
+                const emptyOpt = document.createElement("option");
+                emptyOpt.value = "";
+                emptyOpt.textContent = "-- Select master --";
+                masterSelect.appendChild(emptyOpt);
+                masterItemsList.forEach((item: string) => {
+                    const opt = document.createElement("option");
+                    opt.value = item;
+                    opt.textContent = item;
+                    if (existingField && existingField.type === "Master" && existingField.data === item) {
+                        opt.selected = true;
+                    }
+                    masterSelect.appendChild(opt);
+                });
+                dataContainer.appendChild(masterSelect);
             }
         };
         
@@ -3514,7 +3583,7 @@ export class TemplateCreationPCFType3V1 implements ComponentFramework.StandardCo
         `;
         saveBtn.onclick = async () => {
             const newFieldName = fieldNameInput.value.trim();
-            const fieldType = fieldTypeSelect.value as "Text" | "Dropdown" | "Date" | "Boolean";
+            const fieldType = fieldTypeSelect.value as "Text" | "Dropdown" | "Date" | "Boolean" | "Master";
             
             if (!newFieldName) {
                 await this.showAlert("Field name is required");
@@ -3535,6 +3604,13 @@ export class TemplateCreationPCFType3V1 implements ComponentFramework.StandardCo
                     return;
                 }
                 fieldData = dataInput.value.split("\n").map(s => s.trim()).filter(s => s.length > 0);
+            } else if (fieldType === "Master") {
+                const masterSelect = document.getElementById("headerfooter-master-category") as HTMLSelectElement;
+                if (!masterSelect || !masterSelect.value.trim()) {
+                    await this.showAlert("Please select a master item");
+                    return;
+                }
+                fieldData = masterSelect.value.trim();
             } else if (fieldType === "Boolean") {
                 fieldData = false;
             } else if (fieldType === "Date") {

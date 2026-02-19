@@ -23,6 +23,20 @@ export class FormHeaderV4 implements ComponentFramework.StandardControl<IInputs,
     private fieldCount: number = 0;
     private rowCount: number = 0;
     private lastAllocatedWidth: number = 0;
+    private lastDisplayMode: string = "";
+    private lastFontSize: number = -1;
+
+    private get isViewMode(): boolean {
+        const mode = this.getParameterString(this.context?.parameters?.displayMode).trim().toLowerCase();
+        return mode === "view" || mode === "readonly";
+    }
+
+    private get fontSize(): number {
+        const raw = this.getParameterString(this.context?.parameters?.fontSize).trim() || "";
+        if (!raw) return 10;
+        const n = parseInt(raw, 10);
+        return (isNaN(n) || n < 6 || n > 72) ? 10 : n;
+    }
 
     constructor() {
         // Empty
@@ -78,6 +92,15 @@ export class FormHeaderV4 implements ComponentFramework.StandardControl<IInputs,
             this.lastValuesJson = valuesJson;
             this.parseFieldValues(valuesJson);
             shouldRender = true; // Re-render to update field values
+        }
+        
+        // Re-render if display mode or fontSize changed
+        const displayMode = this.getParameterString(context.parameters.displayMode);
+        const fontSize = this.fontSize;
+        if (displayMode !== this.lastDisplayMode || fontSize !== this.lastFontSize) {
+            this.lastDisplayMode = displayMode;
+            this.lastFontSize = fontSize;
+            shouldRender = true;
         }
         
         if (shouldRender) {
@@ -347,7 +370,7 @@ export class FormHeaderV4 implements ComponentFramework.StandardControl<IInputs,
             margin-bottom: 8px;
             font-weight: 500;
             color:#6A7282;
-            font-size: 14px;
+            font-size: ${this.fontSize}px;
             text-align: left;
             font-family: 'Inter', sans-serif;
         `;
@@ -399,31 +422,34 @@ export class FormHeaderV4 implements ComponentFramework.StandardControl<IInputs,
             padding: 12px 16px;
             border: 1px solid #E5E7EB;
             border-radius: 8px;
-            font-size: 14px;
+            font-size: ${this.fontSize}px;
             box-sizing: border-box;
             font-family: 'Inter', sans-serif;
             transition: all 0.2s ease;
-            background: #faf9f7;
+            background: ${this.isViewMode ? "#F5F5F7" : "#faf9f7"};
             text-align: left;
-            color: #1F2937;
+            color: ${this.isViewMode ? "#6B7280" : "#1F2937"};
+            ${this.isViewMode ? "cursor: not-allowed;" : ""}
         `;
+        input.readOnly = this.isViewMode;
 
-        input.addEventListener("input", () => {
+        if (!this.isViewMode) input.addEventListener("input", () => {
             this.headerFields[fieldName].data = input.value;
             this.fieldValues[fieldName] = input.value;
             this.updateOutput();
         });
 
-        input.addEventListener("focus", () => {
-            input.style.borderColor = "#004687";
-            input.style.boxShadow = "0 0 0 3px rgba(0, 70, 135, 0.1)";
-            input.style.outline = "none";
-        });
-
-        input.addEventListener("blur", () => {
-            input.style.borderColor = "#E5E7EB";
-            input.style.boxShadow = "none";
-        });
+        if (!this.isViewMode) {
+            input.addEventListener("focus", () => {
+                input.style.borderColor = "#004687";
+                input.style.boxShadow = "0 0 0 3px rgba(0, 70, 135, 0.1)";
+                input.style.outline = "none";
+            });
+            input.addEventListener("blur", () => {
+                input.style.borderColor = "#E5E7EB";
+                input.style.boxShadow = "none";
+            });
+        }
 
         return input;
     }
@@ -449,14 +475,16 @@ export class FormHeaderV4 implements ComponentFramework.StandardControl<IInputs,
             padding: 12px 16px;
             border: 1px solid #E5E7EB;
             border-radius: 8px;
-            font-size: 14px;
+            font-size: ${this.fontSize}px;
             box-sizing: border-box;
             font-family: 'Inter', sans-serif;
             transition: all 0.2s ease;
-          background: #faf9f7;
+            background: ${this.isViewMode ? "#F5F5F7" : "#faf9f7"};
             text-align: left;
-            color: #1F2937;
+            color: ${this.isViewMode ? "#6B7280" : "#1F2937"};
+            ${this.isViewMode ? "cursor: not-allowed;" : ""}
         `;
+        input.readOnly = this.isViewMode;
 
         const dropdown = document.createElement("div");
         dropdown.style.cssText = `
@@ -504,7 +532,7 @@ export class FormHeaderV4 implements ComponentFramework.StandardControl<IInputs,
                     color: #9CA3AF;
                     font-style: italic;
                     font-family: 'Inter', sans-serif;
-                    font-size: 14px;
+                    font-size: ${this.fontSize}px;
                 `;
                 dropdown.appendChild(noResults);
             } else {
@@ -514,7 +542,7 @@ export class FormHeaderV4 implements ComponentFramework.StandardControl<IInputs,
                     optionDiv.style.cssText = `
                         padding: 10px 16px;
                         cursor: pointer;
-                        font-size: 14px;
+                        font-size: ${this.fontSize}px;
                         font-family: 'Inter', sans-serif;
                         color: #1F2937;
                         transition: background-color 0.15s ease;
@@ -541,40 +569,40 @@ export class FormHeaderV4 implements ComponentFramework.StandardControl<IInputs,
             }
         };
 
-        input.addEventListener("input", () => {
-            const value = input.value;
-            updateDropdown(value);
-            if (value && masterOptions.length > 0) {
-                dropdown.style.display = "block";
-            } else {
-                dropdown.style.display = "none";
-            }
-            this.headerFields[fieldName].data = value;
-            this.fieldValues[fieldName] = value;
-            this.updateOutput();
-        });
+        if (!this.isViewMode) {
+            input.addEventListener("input", () => {
+                const value = input.value;
+                updateDropdown(value);
+                if (value && masterOptions.length > 0) {
+                    dropdown.style.display = "block";
+                } else {
+                    dropdown.style.display = "none";
+                }
+                this.headerFields[fieldName].data = value;
+                this.fieldValues[fieldName] = value;
+                this.updateOutput();
+            });
+            input.addEventListener("focus", () => {
+                input.style.borderColor = "#004687";
+                input.style.boxShadow = "0 0 0 3px rgba(0, 70, 135, 0.1)";
+                input.style.outline = "none";
+                if (masterOptions.length > 0) {
+                    updateDropdown(input.value);
+                    dropdown.style.display = "block";
+                }
+            });
+            input.addEventListener("blur", () => {
+                setTimeout(() => {
+                    dropdown.style.display = "none";
+                }, 200);
+                input.style.borderColor = "#E5E7EB";
+                input.style.boxShadow = "none";
+            });
+        } else {
+            dropdown.style.display = "none";
+        }
 
-        input.addEventListener("focus", () => {
-            input.style.borderColor = "#004687";
-            input.style.boxShadow = "0 0 0 3px rgba(0, 70, 135, 0.1)";
-            input.style.outline = "none";
-            if (masterOptions.length > 0) {
-                updateDropdown(input.value);
-                dropdown.style.display = "block";
-            }
-        });
-
-        input.addEventListener("blur", () => {
-            // Delay hiding dropdown to allow click events
-            setTimeout(() => {
-                dropdown.style.display = "none";
-            }, 200);
-            input.style.borderColor = "#E5E7EB";
-            input.style.boxShadow = "none";
-        });
-
-        // Allow adding new values (if user types something not in the list)
-        input.addEventListener("keydown", (e) => {
+        if (!this.isViewMode) input.addEventListener("keydown", (e) => {
             if (e.key === "Enter") {
                 const value = input.value.trim();
                 if (value && !masterOptions.includes(value)) {
@@ -627,16 +655,17 @@ export class FormHeaderV4 implements ComponentFramework.StandardControl<IInputs,
             padding: 10px 16px;
             border: 1px solid #E5E7EB;
             border-radius: 8px;
-            font-size: 14px;
+            font-size: ${this.fontSize}px;
             line-height: 1.4;
             box-sizing: border-box;
             font-family: 'Inter', sans-serif;
             transition: all 0.2s ease;
-            background: #faf9f7;
-            cursor: pointer;
+            background: ${this.isViewMode ? "#F5F5F7" : "#faf9f7"};
+            cursor: ${this.isViewMode ? "not-allowed" : "pointer"};
             text-align: left;
-            color: #1F2937;
+            color: ${this.isViewMode ? "#6B7280" : "#1F2937"};
         `;
+        select.disabled = this.isViewMode;
 
         // Add empty option
         const emptyOption = document.createElement("option");
@@ -655,22 +684,22 @@ export class FormHeaderV4 implements ComponentFramework.StandardControl<IInputs,
             select.appendChild(optionElement);
         });
 
-        select.addEventListener("change", () => {
-            this.headerFields[fieldName].data = select.value;
-            this.fieldValues[fieldName] = select.value;
-            this.updateOutput();
-        });
-
-        select.addEventListener("focus", () => {
-            select.style.borderColor = "#004687";
-            select.style.boxShadow = "0 0 0 3px rgba(0, 70, 135, 0.1)";
-            select.style.outline = "none";
-        });
-
-        select.addEventListener("blur", () => {
-            select.style.borderColor = "#E5E7EB";
-            select.style.boxShadow = "none";
-        });
+        if (!this.isViewMode) {
+            select.addEventListener("change", () => {
+                this.headerFields[fieldName].data = select.value;
+                this.fieldValues[fieldName] = select.value;
+                this.updateOutput();
+            });
+            select.addEventListener("focus", () => {
+                select.style.borderColor = "#004687";
+                select.style.boxShadow = "0 0 0 3px rgba(0, 70, 135, 0.1)";
+                select.style.outline = "none";
+            });
+            select.addEventListener("blur", () => {
+                select.style.borderColor = "#E5E7EB";
+                select.style.boxShadow = "none";
+            });
+        }
 
         return select;
     }
@@ -698,31 +727,33 @@ export class FormHeaderV4 implements ComponentFramework.StandardControl<IInputs,
             padding: 12px 16px;
             border: 1px solid #E5E7EB;
             border-radius: 8px;
-            font-size: 14px;
+            font-size: ${this.fontSize}px;
             box-sizing: border-box;
             font-family: 'Inter', sans-serif;
             transition: all 0.2s ease;
-            background: #faf9f7;
+            background: ${this.isViewMode ? "#F5F5F7" : "#faf9f7"};
             text-align: left;
-            color: #1F2937;
+            color: ${this.isViewMode ? "#6B7280" : "#1F2937"};
+            ${this.isViewMode ? "cursor: not-allowed;" : ""}
         `;
+        input.readOnly = this.isViewMode;
 
-        input.addEventListener("change", () => {
-            this.headerFields[fieldName].data = input.value || null;
-            this.fieldValues[fieldName] = input.value || null;
-            this.updateOutput();
-        });
-
-        input.addEventListener("focus", () => {
-            input.style.borderColor = "#004687";
-            input.style.boxShadow = "0 0 0 3px rgba(0, 70, 135, 0.1)";
-            input.style.outline = "none";
-        });
-
-        input.addEventListener("blur", () => {
-            input.style.borderColor = "#E5E7EB";
-            input.style.boxShadow = "none";
-        });
+        if (!this.isViewMode) {
+            input.addEventListener("change", () => {
+                this.headerFields[fieldName].data = input.value || null;
+                this.fieldValues[fieldName] = input.value || null;
+                this.updateOutput();
+            });
+            input.addEventListener("focus", () => {
+                input.style.borderColor = "#004687";
+                input.style.boxShadow = "0 0 0 3px rgba(0, 70, 135, 0.1)";
+                input.style.outline = "none";
+            });
+            input.addEventListener("blur", () => {
+                input.style.borderColor = "#E5E7EB";
+                input.style.boxShadow = "none";
+            });
+        }
 
         return input;
     }
@@ -744,32 +775,33 @@ export class FormHeaderV4 implements ComponentFramework.StandardControl<IInputs,
             ? (typeof this.fieldValues[fieldName] === "boolean" ? this.fieldValues[fieldName] as boolean : false)
             : (typeof field.data === "boolean" ? field.data : false);
         checkbox.checked = initialValue;
+        checkbox.disabled = this.isViewMode;
         checkbox.style.cssText = `
             width: 18px;
             height: 18px;
-            cursor: pointer;
+            cursor: ${this.isViewMode ? "not-allowed" : "pointer"};
             margin-right: 8px;
-         
         `;
 
         const label = document.createElement("label");
         label.textContent = initialValue ? "Yes" : "No";
         label.style.cssText = `
-            font-size: 14px;
-            color: #1F2937;
-            cursor: pointer;
+            font-size: ${this.fontSize}px;
+            color: ${this.isViewMode ? "#6B7280" : "#1F2937"};
+            cursor: ${this.isViewMode ? "not-allowed" : "pointer"};
             user-select: none;
             text-align: left;
             font-family: 'Inter', sans-serif;
         `;
 
-        checkbox.addEventListener("change", () => {
+        if (!this.isViewMode) checkbox.addEventListener("change", () => {
             this.headerFields[fieldName].data = checkbox.checked;
             this.fieldValues[fieldName] = checkbox.checked;
             label.textContent = checkbox.checked ? "Yes" : "No";
             this.updateOutput();
         });
 
+        wrapper.style.pointerEvents = this.isViewMode ? "none" : "auto";
         wrapper.appendChild(checkbox);
         wrapper.appendChild(label);
 

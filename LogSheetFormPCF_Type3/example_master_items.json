@@ -21,14 +21,17 @@
     "Items": [
       {
         "key": "550e8400-e29b-41d4-a716-446655440000",
+        "name": "Example Attachment 1",
         "link": "https://your-dataverse-instance.crm.dynamics.com/api/data/v9.2/annotations(550e8400-e29b-41d4-a716-446655440000)/documentbody/$value"
       },
       {
         "key": "6ba7b810-9dad-11d1-80b4-00c04fd430c8",
+        "name": "Example Attachment 2",
         "link": "https://your-dataverse-instance.crm.dynamics.com/api/data/v9.2/annotations(6ba7b810-9dad-11d1-80b4-00c04fd430c8)/documentbody/$value"
       },
       {
         "key": "6ba7b811-9dad-11d1-80b4-00c04fd430c8",
+        "name": "Example Attachment 3",
         "link": "https://your-dataverse-instance.crm.dynamics.com/api/data/v9.2/annotations(6ba7b811-9dad-11d1-80b4-00c04fd430c8)/documentbody/$value"
       },
       {

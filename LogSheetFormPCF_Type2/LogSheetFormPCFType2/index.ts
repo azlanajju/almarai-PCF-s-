@@ -90,25 +90,17 @@ export class LogSheetFormPCFType2V7 implements ComponentFramework.StandardContro
     private isUpdatingValues = false;
     private focusedElementId: string | null = null;
     private lastShowRequiredBorders: boolean | null = null;
-    private lastShowMultiRecord: boolean | null = null;
     
-    // Theme colors (with defaults)
-    private get primaryButtonColor(): string {
-        return this.context.parameters.primaryButtonColor?.raw?.trim() || "#0078d4";
+    // UI theme (aligned with Type1 form: Inter font, #004687 primary, #FF3B30 danger, 12px/8px radius)
+    private readonly primaryButtonColor = "#004687";
+    private readonly dangerButtonColor = "#FF3B30";
+    private readonly headerBackgroundColor = "#004687";
+
+    /** Bin/trash icon SVG (stroke uses currentColor to match button) */
+    private get binIconSvg(): string {
+        return `<svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M2 4H14" stroke="currentColor" stroke-width="1.33333" stroke-linecap="round" stroke-linejoin="round"/><path d="M12.6666 4V13.3333C12.6666 14 11.9999 14.6667 11.3333 14.6667H4.66659C3.99992 14.6667 3.33325 14 3.33325 13.3333V4" stroke="currentColor" stroke-width="1.33333" stroke-linecap="round" stroke-linejoin="round"/><path d="M5.33325 4.00001V2.66668C5.33325 2.00001 5.99992 1.33334 6.66659 1.33334H9.33325C9.99992 1.33334 10.6666 2.00001 10.6666 2.66668V4.00001" stroke="currentColor" stroke-width="1.33333" stroke-linecap="round" stroke-linejoin="round"/><path d="M6.66675 7.33334V11.3333" stroke="currentColor" stroke-width="1.33333" stroke-linecap="round" stroke-linejoin="round"/><path d="M9.33325 7.33334V11.3333" stroke="currentColor" stroke-width="1.33333" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
     }
-    
-    private get dangerButtonColor(): string {
-        return this.context.parameters.dangerButtonColor?.raw?.trim() || "#d13438";
-    }
-    
-    private get tabActiveColor(): string {
-        return this.context.parameters.tabActiveColor?.raw?.trim() || "#0078d4";
-    }
-    
-    private get headerBackgroundColor(): string {
-        return this.context.parameters.headerBackgroundColor?.raw?.trim() || "#1a1a1a";
-    }
-    
+
     private get isViewMode(): boolean {
         const mode = this.context.parameters.displayMode?.raw?.trim()?.toLowerCase();
         return mode === "view" || mode === "readonly";
@@ -118,8 +110,16 @@ export class LogSheetFormPCFType2V7 implements ComponentFramework.StandardContro
         return this.context.parameters.showRequiredBorders?.raw || false;
     }
 
+    private get fontSize(): number {
+        const raw = this.context.parameters.fontSize?.raw?.trim() || "";
+        if (!raw) return 10;
+        const n = parseInt(raw, 10);
+        return (isNaN(n) || n < 6 || n > 72) ? 10 : n;
+    }
+
+    // Multi-record removed: form is always single record
     private get showMultiRecord(): boolean {
-        return this.context.parameters.showMultiRecord?.raw ?? true; // Default to true for backward compatibility
+        return false;
     }
 
     // Master items data structure (getter - always reads current value from context)
@@ -172,6 +172,27 @@ export class LogSheetFormPCFType2V7 implements ComponentFramework.StandardContro
         return null;
     }
 
+    // Get file name from master data by fileId (Attachments items with key/name/link)
+    private getFileNameFromMaster(fileId: string): string | null {
+        const masterData = this.masterItemsData;
+        if (!masterData || !fileId) {
+            return null;
+        }
+        const categoryKey = "Attachments";
+        if (masterData[categoryKey] && masterData[categoryKey].Items) {
+            const items = masterData[categoryKey].Items;
+            if (items.length > 0 && typeof items[0] === 'object' && items[0] !== null && !Array.isArray(items[0])) {
+                const fileItem = items.find((item: any) =>
+                    item && typeof item === 'object' && 'key' in item && item.key === fileId
+                ) as { key: string; name?: string } | undefined;
+                if (fileItem && 'name' in fileItem && typeof fileItem.name === 'string' && fileItem.name.trim()) {
+                    return String(fileItem.name).trim();
+                }
+            }
+        }
+        return null;
+    }
+
     public init(
         context: ComponentFramework.Context<IInputs>,
         notifyOutputChanged: () => void,
@@ -206,11 +227,6 @@ export class LogSheetFormPCFType2V7 implements ComponentFramework.StandardContro
         const showRequiredBordersChanged = this.lastShowRequiredBorders !== null && 
                                            this.lastShowRequiredBorders !== currentShowRequiredBorders;
         
-        // Check if showMultiRecord changed
-        const currentShowMultiRecord = this.showMultiRecord;
-        const showMultiRecordChanged = this.lastShowMultiRecord !== null && 
-                                       this.lastShowMultiRecord !== currentShowMultiRecord;
-        
         // Only reload structure if it changed
         if (structureChanged || !this.isInitialized) {
             this.loadTemplateStructure();
@@ -221,8 +237,8 @@ export class LogSheetFormPCFType2V7 implements ComponentFramework.StandardContro
             this.loadValuesFromJson(valuesJson);
         }
         
-        // Re-render if structure changed, not initialized, values changed, showRequiredBorders changed, or showMultiRecord changed
-        if (structureChanged || !this.isInitialized || showRequiredBordersChanged || showMultiRecordChanged) {
+        // Re-render if structure changed, not initialized, values changed, or showRequiredBorders changed
+        if (structureChanged || !this.isInitialized || showRequiredBordersChanged) {
             this.renderForm();
         } else if (valuesChanged && !this.isUpdatingValues) {
             // If only values changed from external source, re-render but restore focus
@@ -234,7 +250,6 @@ export class LogSheetFormPCFType2V7 implements ComponentFramework.StandardContro
         this.isUpdatingValues = false;
         this.lastValuesJson = valuesJson;
         this.lastShowRequiredBorders = currentShowRequiredBorders;
-        this.lastShowMultiRecord = currentShowMultiRecord;
     }
 
     public getOutputs(): IOutputs {
@@ -800,8 +815,9 @@ export class LogSheetFormPCFType2V7 implements ComponentFramework.StandardContro
             height: 100%;
             display: flex;
             flex-direction: column;
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-            background: #f5f5f7;
+            font-size: ${this.fontSize}px;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
+            background: #F5F5F7;
             overflow: hidden;
         `;
 
@@ -811,13 +827,15 @@ export class LogSheetFormPCFType2V7 implements ComponentFramework.StandardContro
             this.container.appendChild(headerDiv);
         }
 
-        // Form content area
+        // Form content area (match Type1)
         const contentDiv = document.createElement("div");
         contentDiv.style.cssText = `
             flex: 1;
             overflow-y: auto;
             overflow-x: auto;
             padding: 20px;
+            font-size: ${this.fontSize}px;
+            font-family: 'Inter', sans-serif;
         `;
 
         // Ensure we have at least one record
@@ -863,20 +881,22 @@ export class LogSheetFormPCFType2V7 implements ComponentFramework.StandardContro
         }
     }
 
-    // Render header with tabs
+    // Render header with tabs (Type1-style: 20px tab radius, hollow Delete button)
     private renderHeader(): HTMLDivElement {
         const headerDiv = document.createElement("div");
         headerDiv.style.cssText = `
             background: white;
-            border-bottom: 2px solid #e5e5e7;
+            border: 0.5px solid #E5E7EB;
+            border-bottom: 2px solid #E5E7EB;
             padding: 16px 20px;
             display: flex;
             justify-content: space-between;
             align-items: center;
             flex-shrink: 0;
+            font-size: ${this.fontSize}px;
+            font-family: 'Inter', sans-serif;
         `;
 
-        // Tabs container
         const tabsDiv = document.createElement("div");
         tabsDiv.style.cssText = `
             display: flex;
@@ -890,17 +910,19 @@ export class LogSheetFormPCFType2V7 implements ComponentFramework.StandardContro
         this.records.forEach((record, index) => {
             const tab = document.createElement("button");
             tab.textContent = `Record ${index + 1}`;
+            const isActive = index === this.currentRecordIndex;
             tab.style.cssText = `
                 padding: 10px 20px;
                 border: none;
-                background: ${index === this.currentRecordIndex ? this.tabActiveColor : "#f5f5f7"};
-                color: ${index === this.currentRecordIndex ? "white" : "#1d1d1f"};
-                border-radius: 8px;
+                background: ${isActive ? this.primaryButtonColor : "#E5E7EB"};
+                color: ${isActive ? "white" : "#1F2937"};
+                border-radius: 20px;
                 cursor: pointer;
-                font-weight: ${index === this.currentRecordIndex ? "600" : "400"};
+                font-weight: ${isActive ? "600" : "500"};
                 transition: all 0.2s ease;
                 white-space: nowrap;
-                font-size: 14px;
+                font-size: ${this.fontSize}px;
+                font-family: 'Inter', sans-serif;
             `;
             tab.onclick = () => {
                 this.currentRecordIndex = index;
@@ -908,12 +930,12 @@ export class LogSheetFormPCFType2V7 implements ComponentFramework.StandardContro
             };
             tab.onmouseenter = () => {
                 if (index !== this.currentRecordIndex) {
-                    tab.style.background = "#e5e5e7";
+                    tab.style.background = "#D1D5DB";
                 }
             };
             tab.onmouseleave = () => {
                 if (index !== this.currentRecordIndex) {
-                    tab.style.background = "#f5f5f7";
+                    tab.style.background = "#E5E7EB";
                 }
             };
             tabsDiv.appendChild(tab);
@@ -921,7 +943,6 @@ export class LogSheetFormPCFType2V7 implements ComponentFramework.StandardContro
 
         headerDiv.appendChild(tabsDiv);
 
-        // Action buttons
         if (!this.isViewMode) {
             const buttonsDiv = document.createElement("div");
             buttonsDiv.style.cssText = "display: flex; gap: 12px;";
@@ -933,38 +954,35 @@ export class LogSheetFormPCFType2V7 implements ComponentFramework.StandardContro
                 border: none;
                 background: ${this.primaryButtonColor};
                 color: white;
-                border-radius: 8px;
+                border-radius: 12px;
                 cursor: pointer;
                 font-weight: 600;
+                font-size: ${this.fontSize}px;
+                font-family: 'Inter', sans-serif;
                 transition: all 0.2s ease;
-                font-size: 14px;
             `;
             addButton.onclick = () => {
                 this.addNewRecord();
                 this.renderForm();
             };
-            addButton.onmouseenter = () => {
-                addButton.style.opacity = "0.9";
-            };
-            addButton.onmouseleave = () => {
-                addButton.style.opacity = "1";
-            };
+            addButton.onmouseenter = () => { addButton.style.opacity = "0.9"; };
+            addButton.onmouseleave = () => { addButton.style.opacity = "1"; };
 
             const deleteButton = document.createElement("button");
             deleteButton.textContent = "Delete";
             deleteButton.style.cssText = `
                 padding: 10px 20px;
-                border: none;
-                background: ${this.dangerButtonColor};
-                color: white;
-                border-radius: 8px;
+                background: white;
+                color: ${this.dangerButtonColor};
+                border: 1px solid ${this.dangerButtonColor};
+                border-radius: 12px;
                 cursor: pointer;
                 font-weight: 600;
+                font-size: ${this.fontSize}px;
+                font-family: 'Inter', sans-serif;
                 transition: all 0.2s ease;
-                font-size: 14px;
             `;
             deleteButton.onclick = () => {
-                // Don't allow deleting if multi-record is disabled
                 if (!this.showMultiRecord) return;
                 if (this.records.length > 1) {
                     this.records.splice(this.currentRecordIndex, 1);
@@ -974,12 +992,8 @@ export class LogSheetFormPCFType2V7 implements ComponentFramework.StandardContro
                     this.renderForm();
                 }
             };
-            deleteButton.onmouseenter = () => {
-                deleteButton.style.opacity = "0.9";
-            };
-            deleteButton.onmouseleave = () => {
-                deleteButton.style.opacity = "1";
-            };
+            deleteButton.onmouseenter = () => { deleteButton.style.background = "#FFF5F5"; };
+            deleteButton.onmouseleave = () => { deleteButton.style.background = "white"; };
 
             buttonsDiv.appendChild(addButton);
             buttonsDiv.appendChild(deleteButton);
@@ -1005,12 +1019,13 @@ export class LogSheetFormPCFType2V7 implements ComponentFramework.StandardContro
             width: 100%;
             border-collapse: collapse;
             background: white;
-            border-radius: 8px;
+            border-radius: 12px;
             overflow: hidden;
             box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+            border: 0.5px solid #E5E7EB;
         `;
 
-        // Header row
+        // Header row (Type1-style primary blue)
         const thead = document.createElement("thead");
         const headerRow = document.createElement("tr");
         headerRow.style.cssText = `background: ${this.headerBackgroundColor};`;
@@ -1023,7 +1038,8 @@ export class LogSheetFormPCFType2V7 implements ComponentFramework.StandardContro
             text-align: left;
             color: white;
             font-weight: 600;
-            font-size: 14px;
+            font-size: ${this.fontSize}px;
+            font-family: 'Inter', sans-serif;
             border-right: 1px solid rgba(255, 255, 255, 0.2);
         `;
         headerRow.appendChild(sectionHeader);
@@ -1041,7 +1057,7 @@ export class LogSheetFormPCFType2V7 implements ComponentFramework.StandardContro
             if (cell.isRequired) {
                 const asterisk = document.createElement("span");
                 asterisk.textContent = " *";
-                asterisk.style.cssText = "color: #ff4444; font-weight: bold;";
+                asterisk.style.cssText = "color: #FF3B30; font-weight: bold;";
                 cellHeader.appendChild(asterisk);
             }
             
@@ -1050,7 +1066,8 @@ export class LogSheetFormPCFType2V7 implements ComponentFramework.StandardContro
                 text-align: left;
                 color: white;
                 font-weight: 600;
-                font-size: 14px;
+                font-size: ${this.fontSize}px;
+                font-family: 'Inter', sans-serif;
                 border-right: 1px solid rgba(255, 255, 255, 0.2);
             `;
             headerRow.appendChild(cellHeader);
@@ -1084,26 +1101,29 @@ export class LogSheetFormPCFType2V7 implements ComponentFramework.StandardContro
                     width: 100%;
                     border-collapse: collapse;
                     background: white;
-                    border-radius: 8px;
+                    border-radius: 12px;
                     overflow: hidden;
                     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+                    border: 0.5px solid #E5E7EB;
                     margin-bottom: 20px;
                 `;
 
-                // Category header row
+                // Category header row (Type1-style section header)
                 const categoryThead = document.createElement("thead");
                 const categoryHeaderRow = document.createElement("tr");
-                categoryHeaderRow.style.cssText = `background: #f0f0f0;`;
+                categoryHeaderRow.style.cssText = `background: #F5F5F7;`;
                 
                 const categoryHeaderCell = document.createElement("th");
                 categoryHeaderCell.colSpan = categoryColumnCells.length + 1; // +1 for the row label column
                 categoryHeaderCell.textContent = category.sectionName;
                 categoryHeaderCell.style.cssText = `
-                    padding: 12px 20px;
+                    padding: 16px 20px;
                     font-weight: 600;
-                    color: #1d1d1f;
-                    font-size: 15px;
+                    color: #1F2937;
+                    font-size: ${this.fontSize}px;
+                    font-family: 'Inter', sans-serif;
                     text-align: left;
+                    border-radius: 12px 12px 0 0;
                 `;
                 categoryHeaderRow.appendChild(categoryHeaderCell);
                 categoryThead.appendChild(categoryHeaderRow);
@@ -1122,7 +1142,8 @@ export class LogSheetFormPCFType2V7 implements ComponentFramework.StandardContro
                     text-align: left;
                     color: white;
                     font-weight: 600;
-                    font-size: 14px;
+                    font-size: ${this.fontSize}px;
+                    font-family: 'Inter', sans-serif;
                     border-right: 1px solid rgba(255, 255, 255, 0.2);
                 `;
                 headerRow.appendChild(sectionHeader);
@@ -1137,7 +1158,7 @@ export class LogSheetFormPCFType2V7 implements ComponentFramework.StandardContro
                     if (cell.isRequired) {
                         const asterisk = document.createElement("span");
                         asterisk.textContent = " *";
-                        asterisk.style.cssText = "color: #ff4444; font-weight: bold;";
+                        asterisk.style.cssText = "color: #FF3B30; font-weight: bold;";
                         cellHeader.appendChild(asterisk);
                     }
                     
@@ -1146,7 +1167,8 @@ export class LogSheetFormPCFType2V7 implements ComponentFramework.StandardContro
                         text-align: left;
                         color: white;
                         font-weight: 600;
-                        font-size: 14px;
+                        font-size: ${this.fontSize}px;
+                        font-family: 'Inter', sans-serif;
                         border-right: 1px solid rgba(255, 255, 255, 0.2);
                     `;
                     headerRow.appendChild(cellHeader);
@@ -1180,7 +1202,7 @@ export class LogSheetFormPCFType2V7 implements ComponentFramework.StandardContro
     private renderTableRowFromCell(tbody: HTMLTableSectionElement, rowCell: Cell, columnCells: Cell[], currentRecord: FormRecord): void {
         const row = document.createElement("tr");
         row.style.cssText = `
-            border-bottom: 1px solid #e5e5e7;
+            border-bottom: 1px solid #E5E7EB;
             transition: background 0.2s ease;
         `;
         row.onmouseenter = () => {
@@ -1199,15 +1221,16 @@ export class LogSheetFormPCFType2V7 implements ComponentFramework.StandardContro
         if (rowCell.isRequired === true || rowCell.isRequired === 1) {
             const asterisk = document.createElement("span");
             asterisk.textContent = " *";
-            asterisk.style.cssText = "color: #ff4444; font-weight: bold;";
+            asterisk.style.cssText = "color: #FF3B30; font-weight: bold;";
             rowLabelCell.appendChild(asterisk);
         }
         
         rowLabelCell.style.cssText = `
             padding: 16px 20px;
             font-weight: 500;
+            font-size: ${this.fontSize}px;
             color: #1d1d1f;
-            border-right: 1px solid #e5e5e7;
+            border-right: 1px solid #E5E7EB;
             background: #f9f9f9;
             text-align: left;
         `;
@@ -1217,8 +1240,8 @@ export class LogSheetFormPCFType2V7 implements ComponentFramework.StandardContro
         columnCells.forEach(columnCell => {
             const inputCell = document.createElement("td");
             inputCell.style.cssText = `
-                padding: 12px 20px;
-                border-right: 1px solid #e5e5e7;
+                padding: 10px 10px;
+                border-right: 1px solid #E5E7EB;
             `;
 
             // Find value for this row x column combination
@@ -1376,18 +1399,19 @@ export class LogSheetFormPCFType2V7 implements ComponentFramework.StandardContro
         // Border is red only if row is required, showRequiredBorders is true, AND no value
         // Use row-level requirement, ignore column-level requirement
         const isRowRequired = rowCell.isRequired === true || rowCell.isRequired === 1;
-        const borderColor = (isRowRequired && this.showRequiredBorders && !hasValue) ? "#ff4444" : "#e5e5e7";
+        const borderColor = (isRowRequired && this.showRequiredBorders && !hasValue) ? "#FF3B30" : "#E5E7EB";
         input.style.cssText = `
             width: 100%;
-            padding: 10px 12px;
-            border: 2px solid ${borderColor};
-            border-radius: 6px;
-            font-size: 14px;
-            font-family: inherit;
+            padding: 12px 16px;
+            border: 1px solid ${borderColor};
+            border-radius: 8px;
+            font-size: ${this.fontSize}px;
+            font-family: 'Inter', sans-serif;
+            color: #1F2937;
             box-sizing: border-box;
             transition: all 0.2s ease;
-            background: ${isReadOnly ? "#f5f5f7" : "white"};
-            ${isReadOnly ? "cursor: not-allowed; color: #605e5c;" : ""}
+            background: ${isReadOnly ? "#F5F5F7" : "white"};
+            ${isReadOnly ? "cursor: not-allowed; color: #6B7280;" : ""}
         `;
 
         // Event handlers
@@ -1424,7 +1448,7 @@ export class LogSheetFormPCFType2V7 implements ComponentFramework.StandardContro
                 // Update border color based on whether field has value
                 const hasValue = this.fieldHasValue(cell, cellValue);
                 const isRowRequired = rowCell.isRequired === true || rowCell.isRequired === 1;
-                const borderColor = (isRowRequired && this.showRequiredBorders && !hasValue) ? "#ff4444" : "#e5e5e7";
+                const borderColor = (isRowRequired && this.showRequiredBorders && !hasValue) ? "#FF3B30" : "#E5E7EB";
                 (input as HTMLElement).style.borderColor = borderColor;
                 
                 record.isDirty = true;
@@ -1440,8 +1464,6 @@ export class LogSheetFormPCFType2V7 implements ComponentFramework.StandardContro
 
             // Focus styles
             input.onfocus = () => {
-                (input as HTMLElement).style.borderColor = this.primaryButtonColor;
-                (input as HTMLElement).style.boxShadow = `0 0 0 3px ${this.primaryButtonColor}20`;
                 (input as HTMLElement).style.outline = "none";
             };
             input.onblur = () => {
@@ -1457,9 +1479,8 @@ export class LogSheetFormPCFType2V7 implements ComponentFramework.StandardContro
                 // Update border color based on whether field has value
                 const hasValue = this.fieldHasValue(cell, updatedCellValue);
                 const isRowRequired = rowCell.isRequired === true || rowCell.isRequired === 1;
-                const borderColor = (isRowRequired && this.showRequiredBorders && !hasValue) ? "#ff4444" : "#e5e5e7";
+                const borderColor = (isRowRequired && this.showRequiredBorders && !hasValue) ? "#FF3B30" : "#E5E7EB";
                 (input as HTMLElement).style.borderColor = borderColor;
-                (input as HTMLElement).style.boxShadow = "none";
             };
         }
 
@@ -1535,17 +1556,28 @@ export class LogSheetFormPCFType2V7 implements ComponentFramework.StandardContro
             // Newly uploaded file - use fileId from _fileData
             existingFileId = cellValue._fileData.fileId;
             existingFileName = cellValue._fileData.fileName || "Attached File";
-            // Try to get link from master data (might not be available yet for new uploads)
             existingFileLink = this.getFileLinkFromMaster(cell.cellName, existingFileId);
+            if (existingFileName === "Attached File") {
+                const nameFromMaster = this.getFileNameFromMaster(existingFileId);
+                if (nameFromMaster) existingFileName = nameFromMaster;
+                else if (existingFileLink) {
+                    try {
+                        const urlParts = existingFileLink.split("/");
+                        existingFileName = urlParts[urlParts.length - 1] || "Attached File";
+                    } catch {
+                        existingFileName = "Attached File";
+                    }
+                }
+            }
         } else if (cellValue?.value) {
             const valueStr = String(cellValue.value).trim();
-            // Check if it's a GUID (simple check: contains hyphens and is reasonably long)
             if (valueStr.length > 20 && valueStr.includes("-")) {
                 existingFileId = valueStr;
-                // Try to get file link from master data
                 existingFileLink = this.getFileLinkFromMaster(cell.cellName, existingFileId);
-                if (existingFileLink) {
-                    // Extract filename from URL if possible
+                const nameFromMaster = this.getFileNameFromMaster(existingFileId);
+                if (nameFromMaster) {
+                    existingFileName = nameFromMaster;
+                } else if (existingFileLink) {
                     try {
                         const urlParts = existingFileLink.split("/");
                         existingFileName = urlParts[urlParts.length - 1] || "Attached File";
@@ -1556,16 +1588,16 @@ export class LogSheetFormPCFType2V7 implements ComponentFramework.StandardContro
                     existingFileName = "File (ID: " + existingFileId.substring(0, 8) + "...)";
                 }
             } else {
-                // Legacy: might be JSON with file data
                 try {
                     if (valueStr.startsWith("{")) {
                         const fileData = JSON.parse(valueStr);
                         existingFileName = fileData.fileName || "Attached File";
-                        // If it has a fileId, use it; otherwise generate one
                         if (fileData.fileId && typeof fileData.fileId === 'string') {
                             existingFileId = fileData.fileId;
                             if (existingFileId) {
                                 existingFileLink = this.getFileLinkFromMaster(cell.cellName, existingFileId);
+                                const nameFromMaster = this.getFileNameFromMaster(existingFileId);
+                                if (nameFromMaster) existingFileName = nameFromMaster;
                             }
                         }
                     }
@@ -1592,15 +1624,15 @@ export class LogSheetFormPCFType2V7 implements ComponentFramework.StandardContro
         // Use row-level requirement, ignore column-level requirement
         const hasFile = existingFileId || cellValue?._fileData;
         const isRowRequired = rowCell.isRequired === true || rowCell.isRequired === 1;
-        const borderColor = (isRowRequired && this.showRequiredBorders && !hasFile) ? "#ff4444" : "#e5e5e7";
+        const borderColor = (isRowRequired && this.showRequiredBorders && !hasFile) ? "#FF3B30" : "#E5E7EB";
         const displayArea = document.createElement("div");
         displayArea.style.cssText = `
             width: 100%;
             min-height: 44px;
-            padding: 10px 12px;
-            border: 2px solid ${borderColor};
-            border-radius: 6px;
-            background: ${isReadOnly ? "#f5f5f7" : "white"};
+            padding: 12px 16px;
+            border: 1px solid ${borderColor};
+            border-radius: 8px;
+            background: ${isReadOnly ? "#F5F5F7" : "white"};
             box-sizing: border-box;
             display: flex;
             align-items: center;
@@ -1608,6 +1640,8 @@ export class LogSheetFormPCFType2V7 implements ComponentFramework.StandardContro
             gap: 12px;
             cursor: ${isReadOnly ? "not-allowed" : (existingFileId ? "default" : "pointer")};
             transition: all 0.2s ease;
+            font-size: ${this.fontSize}px;
+            font-family: 'Inter', sans-serif;
         `;
         
         // File info display
@@ -1622,15 +1656,16 @@ export class LogSheetFormPCFType2V7 implements ComponentFramework.StandardContro
         
         const fileIcon = document.createElement("span");
         fileIcon.innerHTML = "📎";
-        fileIcon.style.cssText = "font-size: 18px; flex-shrink: 0;";
+        fileIcon.style.cssText = `font-size: ${this.fontSize}px; flex-shrink: 0;`;
         
         const fileNameText = document.createElement("span");
         fileNameText.style.cssText = `
-            font-size: 14px;
-            color: ${existingFileName ? "#1d1d1f" : "#86868b"};
+            font-size: ${this.fontSize}px;
+            color: ${existingFileName ? "#1F2937" : "#6B7280"};
             overflow: hidden;
             text-overflow: ellipsis;
             white-space: nowrap;
+            font-family: 'Inter', sans-serif;
         `;
         fileNameText.textContent = existingFileId ? existingFileName : (isReadOnly ? "No file attached" : "Click to attach file");
         
@@ -1653,41 +1688,52 @@ export class LogSheetFormPCFType2V7 implements ComponentFramework.StandardContro
             viewButton = document.createElement("button");
             viewButton.textContent = "View";
             viewButton.style.cssText = `
-                padding: 6px 12px;
-                border: none;
-                background: ${this.primaryButtonColor};
-                color: white;
+                padding: 5px 10px;
+                border: 1px solid ${this.primaryButtonColor};
+                background: white;
+                color: ${this.primaryButtonColor};
                 border-radius: 6px;
                 cursor: pointer;
-                font-size: 13px;
+                font-size: ${this.fontSize}px;
                 font-weight: 500;
+                font-family: 'Inter', sans-serif;
                 transition: all 0.2s ease;
                 white-space: nowrap;
             `;
             viewButton.onmouseenter = () => {
-                if (viewButton) {
-                    viewButton.style.opacity = "0.9";
-                    viewButton.style.transform = "translateY(-1px)";
-                }
+                if (viewButton) viewButton.style.background = "#F0F7FF";
             };
             viewButton.onmouseleave = () => {
-                if (viewButton) {
-                    viewButton.style.opacity = "1";
-                    viewButton.style.transform = "translateY(0)";
-                }
+                if (viewButton) viewButton.style.background = "white";
             };
             viewButton.onclick = (e) => {
                 e.stopPropagation();
-                // Try to get link if not already found, or use existing link
                 let fileLink = existingFileLink;
                 if (!fileLink && existingFileId) {
                     fileLink = this.getFileLinkFromMaster(cell.cellName, existingFileId);
                 }
                 if (fileLink) {
                     window.open(fileLink, "_blank");
+                } else if (cellValue?._fileData?.base64) {
+                    // Newly uploaded file: open actual file from base64 (like Type4)
+                    try {
+                        const base64 = cellValue._fileData.base64;
+                        const mimeType = cellValue._fileData.fileType || "application/octet-stream";
+                        const byteCharacters = atob(base64);
+                        const byteNumbers = new Array(byteCharacters.length);
+                        for (let i = 0; i < byteCharacters.length; i++) {
+                            byteNumbers[i] = byteCharacters.charCodeAt(i);
+                        }
+                        const byteArray = new Uint8Array(byteNumbers);
+                        const blob = new Blob([byteArray], { type: mimeType });
+                        const blobUrl = URL.createObjectURL(blob);
+                        window.open(blobUrl, "_blank");
+                        setTimeout(() => URL.revokeObjectURL(blobUrl), 100);
+                    } catch (err) {
+                        console.error("Error opening file from base64:", err);
+                    }
                 } else if (existingFileId) {
-                    // If still no link, show alert or try to construct URL
-                    alert("File link not available. File ID: " + existingFileId.substring(0, 8) + "...");
+                    this.showInfoModal("File link not available. File ID: " + existingFileId.substring(0, 8) + "...");
                 }
             };
             buttonContainer.appendChild(viewButton);
@@ -1697,17 +1743,16 @@ export class LogSheetFormPCFType2V7 implements ComponentFramework.StandardContro
         let removeButton: HTMLButtonElement | null = null;
         if (existingFileId && !isReadOnly) {
             removeButton = document.createElement("button");
-            removeButton.textContent = "✕";
+            removeButton.innerHTML = this.binIconSvg;
             removeButton.title = "Remove attached document";
             removeButton.style.cssText = `
-                width: 28px;
-                height: 28px;
-                border: none;
-                background: ${this.dangerButtonColor};
-                color: white;
+                width: 26px;
+                height: 24px;
+                border: 1px solid ${this.dangerButtonColor};
+                background: white;
+                color: ${this.dangerButtonColor};
                 border-radius: 6px;
                 cursor: pointer;
-                font-size: 16px;
                 display: flex;
                 align-items: center;
                 justify-content: center;
@@ -1715,20 +1760,19 @@ export class LogSheetFormPCFType2V7 implements ComponentFramework.StandardContro
                 transition: all 0.2s ease;
             `;
             removeButton.onmouseenter = () => {
-                if (removeButton) removeButton.style.opacity = "0.9";
+                if (removeButton) removeButton.style.background = "#FFF5F5";
             };
             removeButton.onmouseleave = () => {
-                if (removeButton) removeButton.style.opacity = "1";
+                if (removeButton) removeButton.style.background = "white";
             };
             removeButton.onclick = (e) => {
                 e.stopPropagation();
                 fileInput.value = "";
-                // Re-enable file input when file is removed
                 fileInput.disabled = false;
-                // Update cursor to show it's clickable again
+                existingFileId = null; // Reset so displayArea.onclick allows adding again
                 displayArea.style.cursor = "pointer";
                 fileNameText.textContent = "Click to attach file";
-                fileNameText.style.color = "#86868b";
+                fileNameText.style.color = "#6B7280";
                 if (viewButton) {
                     viewButton.remove();
                     viewButton = null;
@@ -1737,29 +1781,20 @@ export class LogSheetFormPCFType2V7 implements ComponentFramework.StandardContro
                     removeButton.remove();
                     removeButton = null;
                 }
-                
-                // Clear the value (fileId) and file data
                 if (cellValue) {
                     cellValue.value = null;
                     cellValue._fileData = undefined;
                 } else {
-                    // Remove from record if exists
                     const index = record.values.findIndex(
                         v => v.sectionId === section.sectionId && v.cellId === cell.cellId &&
                         (v.rowCellId === rowCell.cellId || (!v.rowCellId && this.formStructure!.cells.filter(
                             c => c.sectionId === section.sectionId && c.cellType.toLowerCase() === "row"
                         ).length === 1))
                     );
-                    if (index >= 0) {
-                        record.values.splice(index, 1);
-                    }
+                    if (index >= 0) record.values.splice(index, 1);
                 }
-                
-                // Update border color - now required again (no value)
                 const isRowRequired = rowCell.isRequired === true || rowCell.isRequired === 1;
-                const borderColor = (isRowRequired && this.showRequiredBorders) ? "#ff4444" : "#e5e5e7";
-                displayArea.style.borderColor = borderColor;
-                
+                displayArea.style.borderColor = (isRowRequired && this.showRequiredBorders) ? "#FF3B30" : "#E5E7EB";
                 record.isDirty = true;
                 this.updateOutput();
             };
@@ -1779,7 +1814,7 @@ export class LogSheetFormPCFType2V7 implements ComponentFramework.StandardContro
                 if (file) {
                     // Show loading state
                     fileNameText.textContent = "Processing...";
-                    fileNameText.style.color = "#86868b";
+                    fileNameText.style.color = "#6B7280";
                     
                     // Read file as base64
                     const reader = new FileReader();
@@ -1809,11 +1844,11 @@ export class LogSheetFormPCFType2V7 implements ComponentFramework.StandardContro
                         
                         // Update display
                         fileNameText.textContent = file.name;
-                        fileNameText.style.color = "#1d1d1f";
+                        fileNameText.style.color = "#1F2937";
                         
                         // Update border color - no longer required (has value)
                         // Always update to gray when file is attached, regardless of showRequiredBorders
-                        displayArea.style.borderColor = "#e5e5e7";
+                        displayArea.style.borderColor = "#E5E7EB";
                         
                         // Update existingFileId reference so other handlers know file exists
                         existingFileId = newFileId;
@@ -1829,19 +1864,62 @@ export class LogSheetFormPCFType2V7 implements ComponentFramework.StandardContro
                             removeButton = null;
                         }
                         
+                        // Add View button for newly attached file (open data URL in new tab)
+                        viewButton = document.createElement("button");
+                        viewButton.textContent = "View";
+                        viewButton.style.cssText = `
+                            padding: 5px 10px;
+                            border: 1px solid ${this.primaryButtonColor};
+                            background: white;
+                            color: ${this.primaryButtonColor};
+                            border-radius: 6px;
+                            cursor: pointer;
+                            font-size: ${this.fontSize}px;
+                            font-weight: 500;
+                            font-family: 'Inter', sans-serif;
+                            transition: all 0.2s ease;
+                            white-space: nowrap;
+                        `;
+                        viewButton.onmouseenter = () => {
+                            if (viewButton) viewButton.style.background = "#F0F7FF";
+                        };
+                        viewButton.onmouseleave = () => {
+                            if (viewButton) viewButton.style.background = "white";
+                        };
+                        viewButton.onclick = (ev) => {
+                            ev.stopPropagation();
+                            if (fileData.base64) {
+                                try {
+                                    const base64 = fileData.base64;
+                                    const mimeType = fileData.fileType || "application/octet-stream";
+                                    const byteCharacters = atob(base64);
+                                    const byteNumbers = new Array(byteCharacters.length);
+                                    for (let i = 0; i < byteCharacters.length; i++) {
+                                        byteNumbers[i] = byteCharacters.charCodeAt(i);
+                                    }
+                                    const byteArray = new Uint8Array(byteNumbers);
+                                    const blob = new Blob([byteArray], { type: mimeType });
+                                    const blobUrl = URL.createObjectURL(blob);
+                                    window.open(blobUrl, "_blank");
+                                    setTimeout(() => URL.revokeObjectURL(blobUrl), 100);
+                                } catch (error) {
+                                    console.error("Error opening file from base64:", error);
+                                }
+                            }
+                        };
+                        
                         // Add remove button for new file
                         removeButton = document.createElement("button");
-                        removeButton.textContent = "✕";
+                        removeButton.innerHTML = this.binIconSvg;
                         removeButton.title = "Remove attached document";
                         removeButton.style.cssText = `
                             width: 28px;
                             height: 28px;
-                            border: none;
-                            background: ${this.dangerButtonColor};
-                            color: white;
-                            border-radius: 6px;
+                            border: 1px solid ${this.dangerButtonColor};
+                            background: white;
+                            color: ${this.dangerButtonColor};
+                            border-radius: 8px;
                             cursor: pointer;
-                            font-size: 16px;
                             display: flex;
                             align-items: center;
                             justify-content: center;
@@ -1849,20 +1927,19 @@ export class LogSheetFormPCFType2V7 implements ComponentFramework.StandardContro
                             transition: all 0.2s ease;
                         `;
                         removeButton.onmouseenter = () => {
-                            if (removeButton) removeButton.style.opacity = "0.9";
+                            if (removeButton) removeButton.style.background = "#FFF5F5";
                         };
                         removeButton.onmouseleave = () => {
-                            if (removeButton) removeButton.style.opacity = "1";
+                            if (removeButton) removeButton.style.background = "white";
                         };
                         removeButton.onclick = (ev) => {
                             ev.stopPropagation();
                             fileInput.value = "";
-                            // Re-enable file input when file is removed
                             fileInput.disabled = false;
-                            // Update cursor to show it's clickable again
+                            existingFileId = null; // Reset so displayArea.onclick allows adding again
                             displayArea.style.cursor = "pointer";
                             fileNameText.textContent = "Click to attach file";
-                            fileNameText.style.color = "#86868b";
+                            fileNameText.style.color = "#6B7280";
                             if (viewButton) {
                                 viewButton.remove();
                                 viewButton = null;
@@ -1889,7 +1966,7 @@ export class LogSheetFormPCFType2V7 implements ComponentFramework.StandardContro
                             
                             // Update border color - now required again (no value)
                             const isRowRequired = rowCell.isRequired === true || rowCell.isRequired === 1;
-                            const borderColor = (isRowRequired && this.showRequiredBorders) ? "#ff4444" : "#e5e5e7";
+                            const borderColor = (isRowRequired && this.showRequiredBorders) ? "#FF3B30" : "#E5E7EB";
                             displayArea.style.borderColor = borderColor;
                             
                             record.isDirty = true;
@@ -1898,6 +1975,7 @@ export class LogSheetFormPCFType2V7 implements ComponentFramework.StandardContro
                         
                         // Update button container
                         buttonContainer.innerHTML = "";
+                        buttonContainer.appendChild(viewButton);
                         buttonContainer.appendChild(removeButton);
                         displayArea.appendChild(buttonContainer);
                         
@@ -1935,7 +2013,7 @@ export class LogSheetFormPCFType2V7 implements ComponentFramework.StandardContro
                     };
                     reader.onerror = () => {
                         fileNameText.textContent = "Error reading file";
-                        fileNameText.style.color = "#ff4444";
+                        fileNameText.style.color = "#FF3B30";
                     };
                     reader.readAsDataURL(file);
                 }
@@ -1950,15 +2028,8 @@ export class LogSheetFormPCFType2V7 implements ComponentFramework.StandardContro
                 }
             };
             
-            displayArea.onmouseenter = () => {
-                if (!isReadOnly) {
-                    displayArea.style.borderColor = this.primaryButtonColor;
-                    displayArea.style.boxShadow = `0 0 0 3px ${this.primaryButtonColor}20`;
-                }
-            };
             displayArea.onmouseleave = () => {
                 if (!isReadOnly) {
-                    // Always check current state from record to handle newly attached files
                     const currentCellValue = record.values.find(
                         v => v.sectionId === section.sectionId && 
                              v.cellId === cell.cellId &&
@@ -1966,17 +2037,14 @@ export class LogSheetFormPCFType2V7 implements ComponentFramework.StandardContro
                                  c => c.sectionId === section.sectionId && c.cellType.toLowerCase() === "row"
                              ).length === 1))
                     );
-                    // Check for file in multiple ways: current value (fileId), _fileData, or existingFileId
                     const currentFileId = currentCellValue?.value && typeof currentCellValue.value === "string" && 
                                         String(currentCellValue.value).trim().length > 20 && 
                                         String(currentCellValue.value).includes("-") 
                                         ? String(currentCellValue.value).trim() : null;
-                    // Prioritize checking current state, then fall back to closure variable
                     const hasFile = currentFileId || currentCellValue?._fileData || existingFileId;
                     const isRowRequired = rowCell.isRequired === true || rowCell.isRequired === 1;
-                    const borderColor = (isRowRequired && this.showRequiredBorders && !hasFile) ? "#ff4444" : "#e5e5e7";
+                    const borderColor = (isRowRequired && this.showRequiredBorders && !hasFile) ? "#FF3B30" : "#E5E7EB";
                     displayArea.style.borderColor = borderColor;
-                    displayArea.style.boxShadow = "none";
                 }
             };
         }
@@ -1996,8 +2064,10 @@ export class LogSheetFormPCFType2V7 implements ComponentFramework.StandardContro
         let items: string[] = [];
         
         if (masterData) {
+            // Use options (master category name) when set, else fall back to cell name
+            const masterCategory = (cell.options && String(cell.options).trim()) || cell.cellName;
             const categoryKey = Object.keys(masterData).find(
-                key => key.toLowerCase() === cell.cellName.toLowerCase()
+                key => key.toLowerCase() === masterCategory.toLowerCase()
             );
             if (categoryKey && masterData[categoryKey] && masterData[categoryKey].Items) {
                 const masterItems = masterData[categoryKey].Items;
@@ -2025,20 +2095,21 @@ export class LogSheetFormPCFType2V7 implements ComponentFramework.StandardContro
         const hasValue = this.fieldHasValue(cell, cellValue);
         // Use row-level requirement, ignore column-level requirement
         const isRowRequired = rowCell.isRequired === true || rowCell.isRequired === 1;
-        const borderColor = (isRowRequired && this.showRequiredBorders && !hasValue) ? "#ff4444" : "#e5e5e7";
+        const borderColor = (isRowRequired && this.showRequiredBorders && !hasValue) ? "#FF3B30" : "#E5E7EB";
         
         searchInput.style.cssText = `
             width: 100%;
-            padding: 10px 12px;
+            padding: 12px 16px;
             padding-right: 40px;
-            border: 2px solid ${borderColor};
-            border-radius: 6px;
-            font-size: 14px;
+            border: 1px solid ${borderColor};
+            border-radius: 8px;
+            font-size: ${this.fontSize}px;
+            font-family: 'Inter', sans-serif;
+            color: #1F2937;
             box-sizing: border-box;
-            font-family: inherit;
             transition: all 0.2s ease;
-            background: ${isReadOnly ? "#f5f5f7" : "white"};
-            ${isReadOnly ? "cursor: not-allowed; color: #605e5c;" : ""}
+            background: ${isReadOnly ? "#F5F5F7" : "white"};
+            ${isReadOnly ? "cursor: not-allowed; color: #6B7280;" : ""}
         `;
         
         const arrowIcon = document.createElement("div");
@@ -2050,7 +2121,7 @@ export class LogSheetFormPCFType2V7 implements ComponentFramework.StandardContro
             transform: translateY(-50%);
             pointer-events: none;
             color: #605e5c;
-            font-size: 12px;
+            font-size: ${this.fontSize}px;
             ${isReadOnly ? "opacity: 0.5;" : ""}
         `;
         
@@ -2061,14 +2132,16 @@ export class LogSheetFormPCFType2V7 implements ComponentFramework.StandardContro
             left: 0;
             right: 0;
             background: white;
-            border: 2px solid #e5e5e7;
-            border-radius: 6px;
+            border: 1px solid #E5E7EB;
+            border-radius: 8px;
             max-height: 200px;
             overflow-y: auto;
             overflow-x: hidden;
             z-index: 10002;
             display: none;
-            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+            font-size: ${this.fontSize}px;
+            font-family: 'Inter', sans-serif;
         `;
         
         let isDropdownOpen = false;
@@ -2079,7 +2152,7 @@ export class LogSheetFormPCFType2V7 implements ComponentFramework.StandardContro
             if (itemsToShow.length === 0) {
                 const noResults = document.createElement("div");
                 noResults.textContent = "No results found";
-                noResults.style.cssText = "padding: 12px; color: #86868b; text-align: center;";
+                noResults.style.cssText = `padding: 12px; color: #6B7280; text-align: center; font-size: ${this.fontSize}px; font-family: 'Inter', sans-serif;`;
                 dropdownList.appendChild(noResults);
             } else {
                 itemsToShow.forEach(item => {
@@ -2092,6 +2165,8 @@ export class LogSheetFormPCFType2V7 implements ComponentFramework.StandardContro
                         min-height: 44px;
                         display: flex;
                         align-items: center;
+                        font-size: ${this.fontSize}px;
+                        font-family: 'Inter', sans-serif;
                     `;
                     itemDiv.onmouseenter = () => {
                         itemDiv.style.background = "#f5f5f7";
@@ -2127,7 +2202,7 @@ export class LogSheetFormPCFType2V7 implements ComponentFramework.StandardContro
                             // Update border color based on whether field has value
                             const hasValueNow = this.fieldHasValue(cell, updatedCellValue);
                             const isRowRequired = rowCell.isRequired === true || rowCell.isRequired === 1;
-                            const borderColorNow = (isRowRequired && this.showRequiredBorders && !hasValueNow) ? "#ff4444" : "#e5e5e7";
+                            const borderColorNow = (isRowRequired && this.showRequiredBorders && !hasValueNow) ? "#FF3B30" : "#E5E7EB";
                             searchInput.style.borderColor = borderColorNow;
                             
                             record.isDirty = true;
@@ -2192,8 +2267,6 @@ export class LogSheetFormPCFType2V7 implements ComponentFramework.StandardContro
             };
             
             searchInput.onfocus = () => {
-                searchInput.style.borderColor = this.primaryButtonColor;
-                searchInput.style.boxShadow = `0 0 0 3px ${this.primaryButtonColor}20`;
                 searchInput.style.outline = "none";
                 if (searchInput.value === "") {
                     dropdownList.style.display = "block";
@@ -2216,9 +2289,8 @@ export class LogSheetFormPCFType2V7 implements ComponentFramework.StandardContro
                     // Update border color based on whether field has value
                     const hasValue = this.fieldHasValue(cell, updatedCellValue);
                     const isRowRequired = rowCell.isRequired === true || rowCell.isRequired === 1;
-                    const borderColor = (isRowRequired && this.showRequiredBorders && !hasValue) ? "#ff4444" : "#e5e5e7";
+                    const borderColor = (isRowRequired && this.showRequiredBorders && !hasValue) ? "#FF3B30" : "#E5E7EB";
                     searchInput.style.borderColor = borderColor;
-                    searchInput.style.boxShadow = "none";
                     dropdownList.style.display = "none";
                     isDropdownOpen = false;
                 }, 200);
@@ -2243,6 +2315,63 @@ export class LogSheetFormPCFType2V7 implements ComponentFramework.StandardContro
         }, 300);
     }
 
+    // Show info modal (replaces alert for non-critical messages)
+    private showInfoModal(message: string): void {
+        const overlay = document.createElement("div");
+        overlay.style.cssText = `
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.5);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 10000;
+            font-family: 'Inter', sans-serif;
+        `;
+        const modal = document.createElement("div");
+        modal.style.cssText = `
+            background: white;
+            border-radius: 12px;
+            padding: 24px;
+            max-width: 400px;
+            width: 90%;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+        `;
+        const messageDiv = document.createElement("div");
+        messageDiv.textContent = message;
+        messageDiv.style.cssText = `
+            font-size: ${this.fontSize}px;
+            color: #1F2937;
+            margin-bottom: 24px;
+            font-weight: 500;
+            font-family: 'Inter', sans-serif;
+        `;
+        const okButton = document.createElement("button");
+        okButton.textContent = "OK";
+        okButton.style.cssText = `
+            padding: 10px 20px;
+            background: ${this.primaryButtonColor};
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: ${this.fontSize}px;
+            font-weight: 500;
+            font-family: 'Inter', sans-serif;
+        `;
+        okButton.onclick = () => document.body.removeChild(overlay);
+        overlay.onclick = (e) => {
+            if (e.target === overlay) document.body.removeChild(overlay);
+        };
+        modal.appendChild(messageDiv);
+        modal.appendChild(okButton);
+        overlay.appendChild(modal);
+        document.body.appendChild(overlay);
+    }
+
     // Show error
     private showError(message: string): void {
         this.container.innerHTML = "";
@@ -2253,18 +2382,21 @@ export class LogSheetFormPCFType2V7 implements ComponentFramework.StandardContro
             align-items: center;
             justify-content: center;
             padding: 20px;
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            font-size: ${this.fontSize}px;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
         `;
         
         const errorDiv = document.createElement("div");
         errorDiv.style.cssText = `
-            background: #fee;
-            border: 2px solid #d13438;
-            border-radius: 8px;
+            background: #FFF5F5;
+            border: 2px solid #FF3B30;
+            border-radius: 12px;
             padding: 20px;
-            color: #d13438;
+            color: #FF3B30;
             max-width: 600px;
             text-align: center;
+            font-size: ${this.fontSize}px;
+            font-family: 'Inter', sans-serif;
         `;
         errorDiv.textContent = `Error: ${message}`;
         this.container.appendChild(errorDiv);

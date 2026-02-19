@@ -23,6 +23,9 @@
     <property name="masterItemsJson" display-name-key="MasterItemsJson_Display" description-key="JSON object containing master data items for Master type fields" of-type="SingleLine.Text" usage="input" required="false" />
     <!-- Input property for field values JSON -->
     <property name="valuesJson" display-name-key="ValuesJson_Display" description-key="JSON object mapping field names to their pre-filled values" of-type="SingleLine.Text" usage="input" required="false" />
+    <!-- Display mode: edit or view (readonly). In view mode, all fields are read-only. -->
+    <property name="displayMode" display-name-key="DisplayMode_Display" description-key="DisplayMode_Desc" of-type="SingleLine.Text" usage="input" required="false" />
+    <property name="fontSize" display-name-key="FontSize_Display" description-key="FontSize_Desc" of-type="SingleLine.Text" usage="input" required="false" />
     <!-- Output property for updated header fields -->
     <property name="headerFieldsOutput" display-name-key="HeaderFieldsOutput_Display" description-key="Output JSON for updated header fields" of-type="SingleLine.Text" usage="output" required="false" />
     <!-- Output property for field count -->

@@ -15,13 +15,8 @@
     <property name="valuesJson" display-name-key="ValuesJson_Display" description-key="ValuesJson_Desc" of-type="SingleLine.Text" usage="input" required="false" />
     <property name="masterItems" display-name-key="MasterItems_Display" description-key="MasterItems_Desc" of-type="SingleLine.Text" usage="input" required="false" />
     
-    <!-- Theme Customization Properties -->
-    <property name="primaryButtonColor" display-name-key="PrimaryButtonColor_Display" description-key="PrimaryButtonColor_Desc" of-type="SingleLine.Text" usage="input" required="false" />
-    <property name="dangerButtonColor" display-name-key="DangerButtonColor_Display" description-key="DangerButtonColor_Desc" of-type="SingleLine.Text" usage="input" required="false" />
-    <property name="tabActiveColor" display-name-key="TabActiveColor_Display" description-key="TabActiveColor_Desc" of-type="SingleLine.Text" usage="input" required="false" />
-    <property name="headerBackgroundColor" display-name-key="HeaderBackgroundColor_Display" description-key="HeaderBackgroundColor_Desc" of-type="SingleLine.Text" usage="input" required="false" />
     <property name="showRequiredBorders" display-name-key="ShowRequiredBorders_Display" description-key="ShowRequiredBorders_Desc" of-type="TwoOptions" usage="input" required="false" />
-    <property name="showMultiRecord" display-name-key="ShowMultiRecord_Display" description-key="ShowMultiRecord_Desc" of-type="TwoOptions" usage="input" required="false" />
+    <property name="fontSize" display-name-key="FontSize_Display" description-key="FontSize_Desc" of-type="SingleLine.Text" usage="input" required="false" />
     
     <!-- Output Properties -->
     <property name="outputData" display-name-key="OutputData_Display" description-key="OutputData_Desc" of-type="SingleLine.Text" usage="output" required="false" />

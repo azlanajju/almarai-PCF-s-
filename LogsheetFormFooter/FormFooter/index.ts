@@ -24,6 +24,20 @@ export class LSFormFooterV2 implements ComponentFramework.StandardControl<IInput
     private lastMasterItemsJson: string = "";
     private rows: FooterRow[] = [{}];
     private lastValuesJson: string = "";
+    private lastDisplayMode: string = "";
+    private lastFontSize: number = -1;
+
+    private get isViewMode(): boolean {
+        const mode = this.getParameterString(this.context?.parameters?.displayMode).trim().toLowerCase();
+        return mode === "view" || mode === "readonly";
+    }
+
+    private get fontSize(): number {
+        const raw = this.getParameterString(this.context?.parameters?.fontSize).trim() || "";
+        if (!raw) return 10;
+        const n = parseInt(raw, 10);
+        return (isNaN(n) || n < 6 || n > 72) ? 10 : n;
+    }
 
     constructor() {
         // Empty
@@ -134,6 +148,15 @@ export class LSFormFooterV2 implements ComponentFramework.StandardControl<IInput
             shouldRender = true;
         }
         
+        // Re-render if display mode or fontSize changed
+        const displayMode = this.getParameterString(context.parameters.displayMode);
+        const fontSize = this.fontSize;
+        if (displayMode !== this.lastDisplayMode || fontSize !== this.lastFontSize) {
+            this.lastDisplayMode = displayMode;
+            this.lastFontSize = fontSize;
+            shouldRender = true;
+        }
+        
         if (shouldRender) {
             this.render();
         }
@@ -241,7 +264,7 @@ export class LSFormFooterV2 implements ComponentFramework.StandardControl<IInput
                 color: #9CA3AF;
                 font-style: italic;
                 font-family: 'Inter', sans-serif;
-                font-size: 14px;
+                font-size: ${this.fontSize}px;
             `;
             this.container.appendChild(emptyMessage);
             return;
@@ -283,13 +306,13 @@ export class LSFormFooterV2 implements ComponentFramework.StandardControl<IInput
             border-bottom: 1px solid #E5E7EB;
         `;
 
-        // Add delete column header
+        // Add delete column header (hidden in view mode)
         const deleteHeader = document.createElement("th");
         deleteHeader.style.cssText = `
             padding: 12px;
             text-align: center;
             font-weight: 600;
-            font-size: 12px;
+            font-size: ${this.fontSize}px;
             color: #1F2937;
             border-right: 1px solid #E5E7EB;
             width: 60px;
@@ -299,6 +322,7 @@ export class LSFormFooterV2 implements ComponentFramework.StandardControl<IInput
             background-color: #F3F4F6;
             z-index: 10;
             font-family: 'Inter', sans-serif;
+            ${this.isViewMode ? "display: none;" : ""}
         `;
         headerRow.appendChild(deleteHeader);
 
@@ -310,7 +334,7 @@ export class LSFormFooterV2 implements ComponentFramework.StandardControl<IInput
                 padding: 12px 16px;
                 text-align: left;
                 font-weight: 600;
-                font-size: 12px;
+                font-size: ${this.fontSize}px;
                 color: #1F2937;
                 border-right: 1px solid #E5E7EB;
                 min-width: 200px;
@@ -334,7 +358,7 @@ export class LSFormFooterV2 implements ComponentFramework.StandardControl<IInput
                 background-color: #ffffff;
             `;
 
-            // Add delete button cell
+            // Add delete button cell (hidden in view mode)
             const deleteCell = document.createElement("td");
             deleteCell.style.cssText = `
                 padding: 8px;
@@ -345,6 +369,7 @@ export class LSFormFooterV2 implements ComponentFramework.StandardControl<IInput
                 left: 0;
                 background-color: #ffffff;
                 z-index: 5;
+                ${this.isViewMode ? "display: none;" : ""}
             `;
 
             const deleteButton = document.createElement("button");
@@ -357,7 +382,7 @@ export class LSFormFooterV2 implements ComponentFramework.StandardControl<IInput
                 width: 22px;
                 height: 22px;
                 cursor: pointer;
-                font-size: 12px;
+                font-size: ${this.fontSize}px;
                 font-weight: 600;
                 line-height: 1;
                 display: flex;
@@ -412,13 +437,13 @@ export class LSFormFooterV2 implements ComponentFramework.StandardControl<IInput
         tableContainer.appendChild(table);
         this.container.appendChild(tableContainer);
 
-        // Add row button container
+        // Add row button container (hidden in view mode)
         const buttonContainer = document.createElement("div");
         buttonContainer.style.cssText = `
             padding: 16px 20px;
             border-top: 1px solid #E5E7EB;
             background-color: #ffffff;
-            display: flex;
+            display: ${this.isViewMode ? "none" : "flex"};
             align-items: center;
         `;
 
@@ -430,7 +455,7 @@ export class LSFormFooterV2 implements ComponentFramework.StandardControl<IInput
             border: none;
             border-radius: 8px;
             padding: 10px 20px;
-            font-size: 14px;
+            font-size: ${this.fontSize}px;
             font-weight: 600;
             cursor: pointer;
             font-family: 'Inter', sans-serif;
@@ -548,7 +573,7 @@ export class LSFormFooterV2 implements ComponentFramework.StandardControl<IInput
             padding: 12px 16px;
             border: none;
             border-radius: 6px;
-            font-size: 10px;
+            font-size: ${this.fontSize}px;
             font-family: 'Inter', sans-serif;
             box-sizing: border-box;
             background: #ffffff;
@@ -587,32 +612,35 @@ export class LSFormFooterV2 implements ComponentFramework.StandardControl<IInput
         input.type = "text";
         input.value = value || "";
         input.placeholder = "Enter value";
+        input.readOnly = this.isViewMode;
         input.style.cssText = `
             width: 100%;
             height: 36px;
             padding: 8px 12px;
             border: 1px solid #E5E7EB;
             border-radius: 6px;
-            font-size: 10px;
+            font-size: ${this.fontSize}px;
             font-family: 'Inter', sans-serif;
             box-sizing: border-box;
-            background: #ffffff;
-            color: #1F2937;
+            background: ${this.isViewMode ? "#F5F5F7" : "#ffffff"};
+            color: ${this.isViewMode ? "#6B7280" : "#1F2937"};
             outline: none;
             transition: border-color 0.2s ease;
+            ${this.isViewMode ? "cursor: not-allowed;" : ""}
         `;
 
-        input.addEventListener("input", () => {
+        if (!this.isViewMode) input.addEventListener("input", () => {
             this.updateRowValue(rowIndex, fieldName, input.value);
         });
 
-        input.addEventListener("focus", () => {
-            input.style.borderColor = "#004687";
-        });
-
-        input.addEventListener("blur", () => {
-            input.style.borderColor = "#E5E7EB";
-        });
+        if (!this.isViewMode) {
+            input.addEventListener("focus", () => {
+                input.style.borderColor = "#004687";
+            });
+            input.addEventListener("blur", () => {
+                input.style.borderColor = "#E5E7EB";
+            });
+        }
 
         return input;
     }
@@ -629,18 +657,20 @@ export class LSFormFooterV2 implements ComponentFramework.StandardControl<IInput
         input.value = value || "";
         input.placeholder = "Enter value";
         input.setAttribute("autocomplete", "off");
+        input.readOnly = this.isViewMode;
         input.style.cssText = `
             width: 100%;
             height: 36px;
             padding: 8px 12px;
             border: 1px solid #E5E7EB;
             border-radius: 6px;
-            font-size: 10px;
+            font-size: ${this.fontSize}px;
             font-family: 'Inter', sans-serif;
             box-sizing: border-box;
-            background: #ffffff;
-            color: #1F2937;
+            background: ${this.isViewMode ? "#F5F5F7" : "#ffffff"};
+            color: ${this.isViewMode ? "#6B7280" : "#1F2937"};
             transition: border-color 0.2s ease;
+            ${this.isViewMode ? "cursor: not-allowed;" : ""}
         `;
 
         const dropdown = document.createElement("div");
@@ -682,7 +712,7 @@ export class LSFormFooterV2 implements ComponentFramework.StandardControl<IInput
                     color: #9CA3AF;
                     font-style: italic;
                     font-family: 'Inter', sans-serif;
-                    font-size: 10px;
+                    font-size: ${this.fontSize}px;
                     text-align: center;
                 `;
                 dropdown.appendChild(noResults);
@@ -693,7 +723,7 @@ export class LSFormFooterV2 implements ComponentFramework.StandardControl<IInput
                     optionDiv.style.cssText = `
                         padding: 10px 12px;
                         cursor: pointer;
-                        font-size: 10px;
+                        font-size: ${this.fontSize}px;
                         font-family: 'Inter', sans-serif;
                         color: #1F2937;
                         transition: background-color 0.2s ease;
@@ -718,32 +748,32 @@ export class LSFormFooterV2 implements ComponentFramework.StandardControl<IInput
             }
         };
 
-        input.addEventListener("input", () => {
-            const val = input.value;
-            updateDropdown(val);
-            if (val && masterOptions.length > 0) {
-                dropdown.style.display = "block";
-            } else {
-                dropdown.style.display = "none";
-            }
-            this.updateRowValue(rowIndex, fieldName, val);
-        });
-
-        input.addEventListener("focus", () => {
-            input.style.borderColor = "#004687";
-            input.style.outline = "none";
-            if (masterOptions.length > 0) {
-                updateDropdown(input.value);
-                dropdown.style.display = "block";
-            }
-        });
-
-        input.addEventListener("blur", () => {
-            setTimeout(() => {
-                dropdown.style.display = "none";
-            }, 200);
-            input.style.borderColor = "#E5E7EB";
-        });
+        if (!this.isViewMode) {
+            input.addEventListener("input", () => {
+                const val = input.value;
+                updateDropdown(val);
+                if (val && masterOptions.length > 0) {
+                    dropdown.style.display = "block";
+                } else {
+                    dropdown.style.display = "none";
+                }
+                this.updateRowValue(rowIndex, fieldName, val);
+            });
+            input.addEventListener("focus", () => {
+                input.style.borderColor = "#004687";
+                input.style.outline = "none";
+                if (masterOptions.length > 0) {
+                    updateDropdown(input.value);
+                    dropdown.style.display = "block";
+                }
+            });
+            input.addEventListener("blur", () => {
+                setTimeout(() => {
+                    dropdown.style.display = "none";
+                }, 200);
+                input.style.borderColor = "#E5E7EB";
+            });
+        }
 
         wrapper.appendChild(input);
         wrapper.appendChild(dropdown);
@@ -761,14 +791,15 @@ export class LSFormFooterV2 implements ComponentFramework.StandardControl<IInput
             padding: 8px 12px;
             border: 1px solid #E5E7EB;
             border-radius: 6px;
-            font-size: 10px;
+            font-size: ${this.fontSize}px;
             font-family: 'Inter', sans-serif;
             box-sizing: border-box;
-            background: #ffffff;
-            cursor: pointer;
-            color: #1F2937;
+            background: ${this.isViewMode ? "#F5F5F7" : "#ffffff"};
+            cursor: ${this.isViewMode ? "not-allowed" : "pointer"};
+            color: ${this.isViewMode ? "#6B7280" : "#1F2937"};
             transition: border-color 0.2s ease;
         `;
+        select.disabled = this.isViewMode;
 
         const emptyOption = document.createElement("option");
         emptyOption.value = "";
@@ -785,18 +816,18 @@ export class LSFormFooterV2 implements ComponentFramework.StandardControl<IInput
             select.appendChild(optionElement);
         });
 
-        select.addEventListener("change", () => {
-            this.updateRowValue(rowIndex, fieldName, select.value);
-        });
-
-        select.addEventListener("focus", () => {
-            select.style.borderColor = "#004687";
-            select.style.outline = "none";
-        });
-
-        select.addEventListener("blur", () => {
-            select.style.borderColor = "#E5E7EB";
-        });
+        if (!this.isViewMode) {
+            select.addEventListener("change", () => {
+                this.updateRowValue(rowIndex, fieldName, select.value);
+            });
+            select.addEventListener("focus", () => {
+                select.style.borderColor = "#004687";
+                select.style.outline = "none";
+            });
+            select.addEventListener("blur", () => {
+                select.style.borderColor = "#E5E7EB";
+            });
+        }
 
         return select;
     }
@@ -818,26 +849,28 @@ export class LSFormFooterV2 implements ComponentFramework.StandardControl<IInput
             padding: 8px 12px;
             border: 1px solid #E5E7EB;
             border-radius: 6px;
-            font-size: 10px;
+            font-size: ${this.fontSize}px;
             font-family: 'Inter', sans-serif;
             box-sizing: border-box;
-            background: #ffffff;
-            color: #1F2937;
+            background: ${this.isViewMode ? "#F5F5F7" : "#ffffff"};
+            color: ${this.isViewMode ? "#6B7280" : "#1F2937"};
             transition: border-color 0.2s ease;
+            ${this.isViewMode ? "cursor: not-allowed;" : ""}
         `;
+        input.readOnly = this.isViewMode;
 
-        input.addEventListener("change", () => {
-            this.updateRowValue(rowIndex, fieldName, input.value || null);
-        });
-
-        input.addEventListener("focus", () => {
-            input.style.borderColor = "#004687";
-            input.style.outline = "none";
-        });
-
-        input.addEventListener("blur", () => {
-            input.style.borderColor = "#E5E7EB";
-        });
+        if (!this.isViewMode) {
+            input.addEventListener("change", () => {
+                this.updateRowValue(rowIndex, fieldName, input.value || null);
+            });
+            input.addEventListener("focus", () => {
+                input.style.borderColor = "#004687";
+                input.style.outline = "none";
+            });
+            input.addEventListener("blur", () => {
+                input.style.borderColor = "#E5E7EB";
+            });
+        }
 
         return input;
     }
@@ -854,15 +887,18 @@ export class LSFormFooterV2 implements ComponentFramework.StandardControl<IInput
         const checkbox = document.createElement("input");
         checkbox.type = "checkbox";
         checkbox.checked = value || false;
+        checkbox.disabled = this.isViewMode;
         checkbox.style.cssText = `
             width: 18px;
             height: 18px;
-            cursor: pointer;
+            cursor: ${this.isViewMode ? "not-allowed" : "pointer"};
         `;
 
-        checkbox.addEventListener("change", () => {
-            this.updateRowValue(rowIndex, fieldName, checkbox.checked);
-        });
+        if (!this.isViewMode) {
+            checkbox.addEventListener("change", () => {
+                this.updateRowValue(rowIndex, fieldName, checkbox.checked);
+            });
+        }
 
         wrapper.appendChild(checkbox);
         return wrapper;

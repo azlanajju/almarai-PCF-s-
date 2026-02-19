@@ -22,6 +22,7 @@
     <property name="sectionsJson" display-name-key="SectionsJson_Display" description-key="Input JSON for sections (for edit mode)" of-type="SingleLine.Text" usage="input" required="false" />
     <property name="fieldMapsJson" display-name-key="FieldMapsJson_Display" description-key="Input JSON for fieldMaps (for edit mode)" of-type="SingleLine.Text" usage="input" required="false" />
     <property name="masterItemsJson" display-name-key="MasterItemsJson_Display" description-key="Comma-separated master items (e.g., person,departments,locations)" of-type="SingleLine.Text" usage="input" required="false" />
+    <property name="fontSize" display-name-key="Font_Size" description-key="Font size in pixels (e.g. 10). Leave blank for default 10." of-type="Whole.None" usage="input" required="false" />
     <property name="headerFieldsJson" display-name-key="HeaderFieldsJson_Display" description-key="Input JSON for header fields (for edit mode)" of-type="SingleLine.Text" usage="input" required="false" />
     <property name="footerFieldsJson" display-name-key="FooterFieldsJson_Display" description-key="Input JSON for footer fields (for edit mode)" of-type="SingleLine.Text" usage="input" required="false" />
     <!-- Output properties for template data -->

@@ -21,6 +21,9 @@
     <property name="templatesJson" display-name-key="TemplatesJson_Display" description-key="Input JSON for templates (for edit mode)" of-type="SingleLine.Text" usage="input" required="false" />
     <property name="sectionsJson" display-name-key="SectionsJson_Display" description-key="Input JSON for sections (for edit mode)" of-type="SingleLine.Text" usage="input" required="false" />
     <property name="cellsJson" display-name-key="CellsJson_Display" description-key="Input JSON for cells (for edit mode)" of-type="SingleLine.Text" usage="input" required="false" />
+    <property name="headerMasterItemsJson" display-name-key="HeaderMasterItemsJson_Display" description-key="Comma-separated master datatype/items for header fields (e.g. location,department)" of-type="SingleLine.Text" usage="input" required="false" />
+    <property name="footerMasterItemsJson" display-name-key="FooterMasterItemsJson_Display" description-key="Comma-separated master datatype/items for footer fields (e.g. reviewer,status)" of-type="SingleLine.Text" usage="input" required="false" />
+    <property name="fontSize" display-name-key="Font_Size" description-key="Font size in pixels (e.g. 10). Leave blank for default 10." of-type="Whole.None" usage="input" required="false" />
     <property name="headerFieldsJson" display-name-key="HeaderFieldsJson_Display" description-key="Input JSON for header fields (for edit mode)" of-type="SingleLine.Text" usage="input" required="false" />
     <property name="footerFieldsJson" display-name-key="FooterFieldsJson_Display" description-key="Input JSON for footer fields (for edit mode)" of-type="SingleLine.Text" usage="input" required="false" />
     <!-- Output properties for template data -->

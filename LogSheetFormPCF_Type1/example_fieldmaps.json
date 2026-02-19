@@ -99,7 +99,7 @@
       "sectionid": "section-002",
       "fieldlabel": "Departments",
       "fieldtype": "master",
-      "options": null,
+      "options": "Departments",
       "hinttexts": "Select a department",
       "unit": null,
       "minvalue": null,
