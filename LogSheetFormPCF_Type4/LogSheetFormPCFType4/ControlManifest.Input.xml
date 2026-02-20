@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <manifest>
-  <control namespace="LogSheet" constructor="LogSheetFormPCFType4V1" version="0.0.1" display-name-key="LogSheetFormPCFType4V1" description-key="LogSheetFormPCFType4V1 - Dynamic form with pages, sections, and fields" control-type="standard" >
+  <control namespace="LogSheet" constructor="ALM_LogSheetFormPCFType4V1" version="0.0.1" display-name-key="ALM_LogSheetFormPCFType4V1" description-key="ALM_LogSheetFormPCFType4V1 - Dynamic form with pages, sections, and fields" control-type="standard" >
     <external-service-usage enabled="false">
     </external-service-usage>
     

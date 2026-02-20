@@ -43,7 +43,7 @@ interface HeaderFooterField {
 
 type HeaderFooterFields = Record<string, HeaderFooterField>;
 
-export class TemplateCreationPCFType4 implements ComponentFramework.StandardControl<IInputs, IOutputs> {
+export class ALM_TemplateCreationPCFType4V1 implements ComponentFramework.StandardControl<IInputs, IOutputs> {
     private context!: ComponentFramework.Context<IInputs>;
     private notifyOutputChanged!: () => void;
     private container!: HTMLDivElement;

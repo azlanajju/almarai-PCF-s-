@@ -1,0 +1,17 @@
+Creating new PCF
+pac pcf init --namespace novigo.Controls --name LogSheetFormPCFType2 --template field
+ 
+ 
+1. ExcelGridSolutionNew(cd "C:\Users\muhammad.ajlan\Desktop\PCF projects\excel-PCF-2\PCF\ExcelGridSolutionNew")
+pac solution init --publisher-name "Novigo" --publisher-prefix "nov"
+ 
+2
+ pac solution add-reference --path "..\PCFtableGridSol.pcfproj"
+ 
+3.
+pac solution version --buildversion 2
+ 
+ 
+4
+msbuild /t:build /restore
+ 

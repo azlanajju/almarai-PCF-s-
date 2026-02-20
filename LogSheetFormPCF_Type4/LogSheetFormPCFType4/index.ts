@@ -90,7 +90,7 @@ interface FieldMap {
     sortorder: number;
 }
 
-export class LogSheetFormPCFType4V1 implements ComponentFramework.StandardControl<IInputs, IOutputs> {
+export class ALM_LogSheetFormPCFType4V1 implements ComponentFramework.StandardControl<IInputs, IOutputs> {
     private context: ComponentFramework.Context<IInputs>;
     private notifyOutputChanged: () => void;
     private container: HTMLDivElement;

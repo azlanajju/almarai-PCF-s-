@@ -8,7 +8,7 @@ import type { Root } from "react-dom/client";
 const ReactDOMClient = require("react-dom/client") as typeof import("react-dom/client");
 const { createRoot } = ReactDOMClient;
 
-export class ImageAnnotatorV8 implements ComponentFramework.StandardControl<IInputs, IOutputs> {
+export class ALM_ImageAnnotatorV1 implements ComponentFramework.StandardControl<IInputs, IOutputs> {
     private _notifyOutputChanged: () => void;
     private _container: HTMLDivElement;
     private _root: Root;

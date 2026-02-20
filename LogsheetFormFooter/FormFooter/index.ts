@@ -13,7 +13,7 @@ interface FooterRow {
     [fieldName: string]: string | boolean | null;
 }
 
-export class LSFormFooterV2 implements ComponentFramework.StandardControl<IInputs, IOutputs> {
+export class ALM_LSFormFooterV1 implements ComponentFramework.StandardControl<IInputs, IOutputs> {
     private context!: ComponentFramework.Context<IInputs>;
     private notifyOutputChanged!: () => void;
     private container!: HTMLDivElement;

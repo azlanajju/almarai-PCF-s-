@@ -1,6 +1,6 @@
 # Type4 PCF Component - Example JSON Input Files
 
-This directory contains example JSON input files for the LogSheetFormPCFType4V1 component. The examples demonstrate a **Questionnaire-style form** with full-width fields.
+This directory contains example JSON input files for the ALM_LogSheetFormPCFType4V1 component. The examples demonstrate a **Questionnaire-style form** with full-width fields.
 
 ## File Structure
 

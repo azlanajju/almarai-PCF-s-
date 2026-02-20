@@ -9,7 +9,7 @@ interface HeaderFields {
     [key: string]: HeaderField;
 }
 
-export class FormHeaderV4 implements ComponentFramework.StandardControl<IInputs, IOutputs> {
+export class ALM_FormHeaderV1 implements ComponentFramework.StandardControl<IInputs, IOutputs> {
     private context!: ComponentFramework.Context<IInputs>;
     private notifyOutputChanged!: () => void;
     private container!: HTMLDivElement;

@@ -78,7 +78,7 @@ type MasterItemsData = Record<string, {
     Items: string[] | Array<{ key: string; link: string }>;
 }>;
 
-export class LogSheetFormPCFType3V2 implements ComponentFramework.StandardControl<IInputs, IOutputs> {
+export class ALM_LogSheetFormPCFType3V1 implements ComponentFramework.StandardControl<IInputs, IOutputs> {
     private context!: ComponentFramework.Context<IInputs>;
     private notifyOutputChanged!: () => void;
     private container!: HTMLDivElement;

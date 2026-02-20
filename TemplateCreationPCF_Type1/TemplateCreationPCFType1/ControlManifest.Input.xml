@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <manifest>
-  <control namespace="nov" constructor="TemplateCreationPCFType1V3" version="0.0.1" display-name-key="TemplateCreationPCFType1V3" description-key="TemplateCreationPCFType1V3 description" control-type="standard" >
+  <control namespace="nov" constructor="ALM_TemplateCreationPCFType1V1" version="0.0.1" display-name-key="ALM_TemplateCreationPCFType1V1" description-key="ALM_TemplateCreationPCFType1V1 description" control-type="standard" >
     <external-service-usage enabled="false">
     </external-service-usage>
     <!-- Input properties for edit mode -->

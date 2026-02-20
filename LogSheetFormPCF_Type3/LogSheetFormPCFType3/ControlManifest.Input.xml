@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <manifest>
-  <control namespace="LogSheet" constructor="LogSheetFormPCFType3V2" version="0.0.1" display-name-key="LogSheetFormPCFType3V2" description-key="LogSheetFormPCFType3V2 - Dynamic column form with one label multiple inputs" control-type="standard" >
+  <control namespace="LogSheet" constructor="ALM_LogSheetFormPCFType3V1" version="0.0.1" display-name-key="ALM_LogSheetFormPCFType3V1" description-key="ALM_LogSheetFormPCFType3V1 - Dynamic column form with one label multiple inputs" control-type="standard" >
     <external-service-usage enabled="false">
     </external-service-usage>
     
