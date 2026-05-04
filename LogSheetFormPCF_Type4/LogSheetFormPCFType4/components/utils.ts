@@ -1,0 +1,100 @@
+import { Field, FieldValue, MasterItemsData } from "./types";
+
+export function generateGuid(): string {
+    return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, function (c) {
+        const r = (Math.random() * 16) | 0;
+        const v = c === "x" ? r : (r & 0x3) | 0x8;
+        return v.toString(16);
+    });
+}
+
+export const PRIMARY_COLOR = "#004687";
+export const DANGER_COLOR = "#FF3B30";
+export const NOTE_COLOR = "#155DFC";
+
+export function getFileLinkFromMaster(
+    masterData: MasterItemsData | null,
+    _fieldLabel: string,
+    fileId: string
+): string | null {
+    if (!masterData || !fileId) return null;
+    const categoryKey = "Attachments";
+    if (masterData[categoryKey]?.Items) {
+        const items = masterData[categoryKey].Items;
+        if (items.length > 0 && typeof items[0] === "object" && items[0] !== null && !Array.isArray(items[0])) {
+            const fileItem = items.find(
+                (item: any) => item && typeof item === "object" && "key" in item && item.key === fileId
+            ) as { key: string; link: string } | undefined;
+            if (fileItem && "link" in fileItem && typeof fileItem.link === "string") {
+                return String(fileItem.link);
+            }
+        }
+    }
+    return null;
+}
+
+export function getFileNameFromMaster(masterData: MasterItemsData | null, fileId: string): string | null {
+    if (!masterData || !fileId) return null;
+    const categoryKey = "Attachments";
+    if (masterData[categoryKey]?.Items) {
+        const items = masterData[categoryKey].Items;
+        if (items.length > 0 && typeof items[0] === "object" && items[0] !== null && !Array.isArray(items[0])) {
+            const fileItem = items.find(
+                (item: any) => item && typeof item === "object" && "key" in item && item.key === fileId
+            ) as { key: string; name?: string } | undefined;
+            if (fileItem && "name" in fileItem && typeof fileItem.name === "string" && fileItem.name.trim()) {
+                return String(fileItem.name).trim();
+            }
+        }
+    }
+    return null;
+}
+
+export function fieldHasValue(field: Field, fieldValue: FieldValue | undefined): boolean {
+    if (!fieldValue) return false;
+    if (field.fieldType.toLowerCase() === "attachment" || field.fieldType.toLowerCase() === "file") {
+        if (fieldValue._fileData) return true;
+        if (fieldValue.value && typeof fieldValue.value === "string") {
+            const str = String(fieldValue.value).trim();
+            if (str.length > 20 && str.includes("-")) return true;
+        }
+        return false;
+    }
+    if (fieldValue.value === null || fieldValue.value === undefined || fieldValue.value === "") return false;
+    if (typeof fieldValue.value === "boolean") return true;
+    return String(fieldValue.value).trim() !== "";
+}
+
+export function getDefaultValue(fieldType: string): string | number | boolean | null {
+    const type = fieldType.toLowerCase();
+    if (type === "number" || type === "continuous") return 0;
+    if (type === "yesno" || type === "checkbox") return false;
+    if (type === "selections") return "";
+    return null;
+}
+
+export function loadInterFont(): void {
+    if (document.head.querySelector("style[data-inter-font]")) return;
+    const fontStyle = document.createElement("style");
+    fontStyle.setAttribute("data-inter-font", "true");
+    let fontBasePath = "./assets/Inter/static/";
+    try {
+        const scripts = document.getElementsByTagName("script");
+        if (scripts.length > 0) {
+            const scriptSrc = scripts[scripts.length - 1].src;
+            if (scriptSrc) {
+                const baseUrl = scriptSrc.substring(0, scriptSrc.lastIndexOf("/"));
+                fontBasePath = baseUrl + "/assets/Inter/static/";
+            }
+        }
+    } catch { /* ignore */ }
+    fontStyle.textContent = `
+        @font-face { font-family: 'Inter'; font-weight: 400; font-display: swap;
+            src: url('${fontBasePath}Inter_24pt-Regular.ttf') format('truetype'); }
+        @font-face { font-family: 'Inter'; font-weight: 500; font-display: swap;
+            src: url('${fontBasePath}Inter_24pt-Medium.ttf') format('truetype'); }
+        @font-face { font-family: 'Inter'; font-weight: 600; font-display: swap;
+            src: url('${fontBasePath}Inter_24pt-SemiBold.ttf') format('truetype'); }
+    `;
+    document.head.appendChild(fontStyle);
+}

@@ -1,0 +1,14 @@
+[
+  { "ID": 1, "FolderName": "SAP User Creation", "ParentFolder": "Corporate", "ProcessName": "SAP User Creation", "HierarchyOrder": 10, "IsDisabled": false },
+  { "ID": 2, "FolderName": "Bakery", "ParentFolder": "Manufacturing", "ProcessName": "Variance Reports", "HierarchyOrder": 20, "IsDisabled": false },
+  { "ID": 3, "FolderName": "Hail", "ParentFolder": "Bakery", "ProcessName": "Hail Variance Reports", "HierarchyOrder": 30, "IsDisabled": false },
+  { "ID": 4, "FolderName": "Hail", "ParentFolder": "Bakery", "ProcessName": "Hail Backflushing Process", "HierarchyOrder": 40, "IsDisabled": true },
+  { "ID": 5, "FolderName": "Engineering Stores", "ParentFolder": "Manufacturing", "ProcessName": "Daily MRP Analysis", "HierarchyOrder": 50, "IsDisabled": false },
+  { "ID": 6, "FolderName": "SOA", "ParentFolder": "Sales", "ProcessName": "SOA Automation", "HierarchyOrder": 60, "IsDisabled": false },
+  { "ID": 7, "FolderName": "SOA", "ParentFolder": "Sales", "ProcessName": "SOA Reconciliation", "HierarchyOrder": 70, "IsDisabled": true },
+  { "ID": 8, "FolderName": "SOA- Empty", "ParentFolder": "Sales", "ProcessName": "", "HierarchyOrder": 75, "IsDisabled": true },
+  { "ID": 9, "FolderName": "Supply Chain", "ParentFolder": "", "ProcessName": "SKUS", "HierarchyOrder": 80, "IsDisabled": false },
+  { "ID": 10, "FolderName": "Supply Chain", "ParentFolder": "", "ProcessName": "Nakal Bayan", "HierarchyOrder": 90, "IsDisabled": false },
+  { "ID": 11, "FolderName": "Supply Chain", "ParentFolder": "", "ProcessName": "PI", "HierarchyOrder": 100, "IsDisabled": false },
+  { "ID": 12, "FolderName": "Supply Chain", "ParentFolder": "", "ProcessName": "SDFA", "HierarchyOrder": 110, "IsDisabled": false }
+]

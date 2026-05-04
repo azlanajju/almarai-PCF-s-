@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <manifest>
-  <control namespace="nov" constructor="ALM_TemplateCreationPCFType2V1" version="0.0.1" display-name-key="ALM_TemplateCreationPCFType2V1" description-key="ALM_TemplateCreationPCFType2V1 description" control-type="standard" >
+  <control namespace="alm" constructor="ALMTemplateCreationPCFType2V2" version="0.0.1" display-name-key="ALMTemplateCreationPCFType2V2" description-key="ALMTemplateCreationPCFType2V2 description" control-type="standard" >
     <!--external-service-usage node declares whether this 3rd party PCF control is using external service or not, if yes, this control will be considered as premium and please also add the external domain it is using.
     If it is not using any external service, please set the enabled="false" and DO NOT add any domain below. The "enabled" will be false by default.
     Example1:
@@ -21,8 +21,7 @@
     <property name="templatesJson" display-name-key="TemplatesJson_Display" description-key="Input JSON for templates (for edit mode)" of-type="SingleLine.Text" usage="input" required="false" />
     <property name="sectionsJson" display-name-key="SectionsJson_Display" description-key="Input JSON for sections (for edit mode)" of-type="SingleLine.Text" usage="input" required="false" />
     <property name="cellsJson" display-name-key="CellsJson_Display" description-key="Input JSON for cells (for edit mode)" of-type="SingleLine.Text" usage="input" required="false" />
-    <property name="headerMasterItemsJson" display-name-key="HeaderMasterItemsJson_Display" description-key="Comma-separated master datatype/items for header fields (e.g. location,department)" of-type="SingleLine.Text" usage="input" required="false" />
-    <property name="footerMasterItemsJson" display-name-key="FooterMasterItemsJson_Display" description-key="Comma-separated master datatype/items for footer fields (e.g. reviewer,status)" of-type="SingleLine.Text" usage="input" required="false" />
+    <property name="masterInput" display-name-key="MasterInput_Display" description-key="Comma-separated master items applicable for all fields (e.g. location,department,status)" of-type="SingleLine.Text" usage="input" required="false" />
     <property name="fontSize" display-name-key="Font_Size" description-key="Font size in pixels (e.g. 10). Leave blank for default 10." of-type="Whole.None" usage="input" required="false" />
     <property name="headerFieldsJson" display-name-key="HeaderFieldsJson_Display" description-key="Input JSON for header fields (for edit mode)" of-type="SingleLine.Text" usage="input" required="false" />
     <property name="footerFieldsJson" display-name-key="FooterFieldsJson_Display" description-key="Input JSON for footer fields (for edit mode)" of-type="SingleLine.Text" usage="input" required="false" />
@@ -32,6 +31,7 @@
     <property name="cellsOutput" display-name-key="Cells_Output" description-key="Output JSON for cells table" of-type="SingleLine.Text" usage="output" required="false" />
     <property name="headerFieldsOutput" display-name-key="HeaderFields_Output" description-key="Output JSON for header fields" of-type="SingleLine.Text" usage="output" required="false" />
     <property name="footerFieldsOutput" display-name-key="FooterFields_Output" description-key="Output JSON for footer fields" of-type="SingleLine.Text" usage="output" required="false" />
+    <property name="masterItemsOutput" display-name-key="MasterItems_Output" description-key="Comma-separated master item category names referenced by Master-type cells and header/footer only" of-type="SingleLine.Text" usage="output" required="false" />
     <!--
       Property node's of-type attribute can be of-type-group attribute.
       Example:
@@ -46,8 +46,8 @@
     <resources>
       <code path="index.ts" order="1"/>
       <!-- UNCOMMENT TO ADD MORE RESOURCES
-      <css path="css/ALM_TemplateCreationPCFType2V1.css" order="1" />
-      <resx path="strings/ALM_TemplateCreationPCFType2V1.1033.resx" version="1.0.0" />
+      <css path="css/ALMTemplateCreationPCFType2V2.css" order="1" />
+      <resx path="strings/ALMTemplateCreationPCFType2V2.1033.resx" version="1.0.0" />
       -->
     </resources>
     <!-- UNCOMMENT TO ENABLE THE SPECIFIED API

@@ -8,7 +8,7 @@
   <Import Project="$(PowerAppsTargetsPath)\Microsoft.PowerApps.VisualStudio.Pcf.props" Condition="Exists('$(PowerAppsTargetsPath)\Microsoft.PowerApps.VisualStudio.Pcf.props')" />
 
   <PropertyGroup>
-    <Name>LogsheetALM_LSFormFooterV1</Name>
+    <Name>LogsheetALMLSFormFooterV3</Name>
     <ProjectGuid>dbd9ae05-d571-49dd-bb03-c797e34b9dcf</ProjectGuid>
     <OutputPath>$(MSBuildThisFileDirectory)out\controls</OutputPath>
   </PropertyGroup>

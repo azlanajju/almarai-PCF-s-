@@ -1,12 +1,12 @@
 //LogsheetFormFooter
-cd C:\Users\muhammad.ajlan\Desktop\PCF projects\Almarai\LogsheetFormFooter\ALM_LSFormFooterSolutionV1
+cd C:\Users\muhammad.ajlan\Desktop\PCF projects\Almarai\LogsheetFormFooter\ALMLSFormFooterSolutionV1
 pac solution init --publisher-name "ALMQD" --publisher-prefix "almqd"
 pac solution add-reference --path "..\LogsheetFormFooter.pcfproj"
 msbuild /t:build /restore
 
 
 //LogsheetFormHeader
-cd C:\Users\muhammad.ajlan\Desktop\PCF projects\Almarai\LogsheetFormHeader\ALM_LSFormHeaderSolutionV1
+cd C:\Users\muhammad.ajlan\Desktop\PCF projects\Almarai\LogsheetFormHeader\ALMLSFormHeaderSolutionV1
 pac solution init --publisher-name "ALMQD" --publisher-prefix "almqd"   
 pac solution add-reference --path "..\LogsheetFormHeader.pcfproj"
 msbuild /t:build /restore
@@ -14,7 +14,7 @@ msbuild /t:build /restore
 
 
 //Sidebar
-cd C:\Users\muhammad.ajlan\Desktop\PCF projects\Almarai\PCF Sidebar\ALM_PCFSidebarSolutionV1
+cd C:\Users\muhammad.ajlan\Desktop\PCF projects\Almarai\PCF Sidebar\ALMPCFSidebarSolutionV1
 pac solution init --publisher-name "ALMQD" --publisher-prefix "almqd"
 pac solution add-reference --path "..\PCF Sidebar.pcfproj"
 msbuild /t:build /restore
@@ -22,70 +22,77 @@ msbuild /t:build /restore
 
 
 //QR Code Generator
-cd C:\Users\muhammad.ajlan\Desktop\PCF projects\Almarai\QR-From-Git\QR_Code_Generator\ALM_QRCodeGeneratorSolutionV1
+cd C:\Users\muhammad.ajlan\Desktop\PCF projects\Almarai\QR-From-Git\QR_Code_Generator\ALMQRCodeGeneratorSolutionV1
 pac solution init --publisher-name "ALMQD" --publisher-prefix "almqd"
 pac solution add-reference --path "..\QR_Code_Generator.pcfproj"
 msbuild /t:build /restore
 
 
 //TemplateCreationPCF Type1
-cd C:\Users\muhammad.ajlan\Desktop\PCF projects\Almarai\TemplateCreationPCF_Type1\ALM_TemplateCreationType1SolutionV1
+cd C:\Users\muhammad.ajlan\Desktop\PCF projects\Almarai\TemplateCreationPCF_Type1\ALMTemplateCreationType1SolutionV1
 pac solution init --publisher-name "ALMQD" --publisher-prefix "almqd"
-pac solution add-reference --path "..\TemplateCreationPCF_Type1.pcfproj"
+pac solution add-reference --path "..\LogSheetFormPCF.pcfproj"
 msbuild /t:build /restore
 
 
 //TemplateCreationPCF Type2
-cd C:\Users\muhammad.ajlan\Desktop\PCF projects\Almarai\TemplateCreationPCF_Type2\ALM_TemplateCreationType2SolutionV1
+cd C:\Users\muhammad.ajlan\Desktop\PCF projects\Almarai\TemplateCreationPCF_Type2\ALMTemplateCreationType2SolutionV1
 pac solution init --publisher-name "ALMQD" --publisher-prefix "almqd"
 pac solution add-reference --path "..\TemplateCreationPCF_Type2.pcfproj"
 msbuild /t:build /restore
 
 
 //TemplateCreationPCF Type3
-cd C:\Users\muhammad.ajlan\Desktop\PCF projects\Almarai\TemplateCreationPCF_Type3\ALM_TemplateCreationType3SolutionV1
+cd C:\Users\muhammad.ajlan\Desktop\PCF projects\Almarai\TemplateCreationPCF_Type3\ALMTemplateCreationType3SolutionV1
 pac solution init --publisher-name "ALMQD" --publisher-prefix "almqd"
 pac solution add-reference --path "..\TemplateCreationPCF_Type3.pcfproj"
 msbuild /t:build /restore
 
 
 //TemplateCreationPCF Type4
-cd C:\Users\muhammad.ajlan\Desktop\PCF projects\Almarai\TemplateCreationPCF_Type4\ALM_TemplateCreationType4SolutionV1
+cd C:\Users\muhammad.ajlan\Desktop\PCF projects\Almarai\TemplateCreationPCF_Type4\ALMTemplateCreationType4SolutionV1
 pac solution init --publisher-name "ALMQD" --publisher-prefix "almqd"
 pac solution add-reference --path "..\TemplateCreationPCF_Type4.pcfproj"
 msbuild /t:build /restore
 
 
 //PCF Advanced Camera Control (Image Annotator)
-cd C:\Users\muhammad.ajlan\Desktop\PCF projects\Almarai\PCF Image Annotator\ALM_PCFCameraControlSolutionV1
+cd C:\Users\muhammad.ajlan\Desktop\PCF projects\Almarai\PCF Image Annotator\ALMPCFCameraControlSolutionV1
 pac solution init --publisher-name "ALMQD" --publisher-prefix "almqd"
 pac solution add-reference --path "..\PCF Advaced Camera Control.pcfproj"
 msbuild /t:build /restore
 
 
 //LogSheetFormPCF Type1
-cd C:\Users\muhammad.ajlan\Desktop\PCF projects\Almarai\LogSheetFormPCF_Type1\ALM_LogSheetFormType1SolutionV1
+cd C:\Users\muhammad.ajlan\Desktop\PCF projects\Almarai\LogSheetFormPCF_Type1\ALMLogSheetFormType1SolutionV1
 pac solution init --publisher-name "ALMQD" --publisher-prefix "almqd"
 pac solution add-reference --path "..\LogSheetFormPCF.pcfproj"
 msbuild /t:build /restore
 
 
 //LogSheetFormPCF Type2
-cd C:\Users\muhammad.ajlan\Desktop\PCF projects\Almarai\LogSheetFormPCF_Type2\ALM_LogSheetFormType2SolutionV1
+cd C:\Users\muhammad.ajlan\Desktop\PCF projects\Almarai\LogSheetFormPCF_Type2\ALMLogSheetFormType2SolutionV1
 pac solution init --publisher-name "ALMQD" --publisher-prefix "almqd"
 pac solution add-reference --path "..\LogSheetFormPCF_Type2.pcfproj"
 msbuild /t:build /restore
 
 
 //LogSheetFormPCF Type3
-cd C:\Users\muhammad.ajlan\Desktop\PCF projects\Almarai\LogSheetFormPCF_Type3\ALM_LogSheetFormType3SolutionV1
+cd C:\Users\muhammad.ajlan\Desktop\PCF projects\Almarai\LogSheetFormPCF_Type3\ALMLogSheetFormType3SolutionV1
 pac solution init --publisher-name "ALMQD" --publisher-prefix "almqd"
 pac solution add-reference --path "..\LogSheetFormPCF_Type3.pcfproj"
 msbuild /t:build /restore
 
 
 //LogSheetFormPCF Type4
-cd C:\Users\muhammad.ajlan\Desktop\PCF projects\Almarai\LogSheetFormPCF_Type4\ALM_LogSheetFormType4SolutionV1
+cd C:\Users\muhammad.ajlan\Desktop\PCF projects\Almarai\LogSheetFormPCF_Type4\ALMLogSheetFormType4SolutionV1
 pac solution init --publisher-name "ALMQD" --publisher-prefix "almqd"
 pac solution add-reference --path "..\LogSheetFormPCF_Type4.pcfproj"
 msbuild /t:build /restore
+
+//OrchestratorSidebar
+cd C:\Users\muhammad.ajlan\Desktop\PCF projects\Almarai\PCF Orchestrator Sidebar\ALMOrchestratorSidebarSolutionV1>
+pac solution init --publisher-name "ALMQD" --publisher-prefix "almqd"
+pac solution add-reference --path "..\Orchestrator Sidebar.pcfproj"
+msbuild /t:build /restore
+

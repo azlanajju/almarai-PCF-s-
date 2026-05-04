@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<manifest>
+  <control namespace="almarai.Controls" constructor="OrchestratorSidebarV6" version="0.0.1" display-name-key="OrchestratorSidebarV6" description-key="Folder and process hierarchy sidebar" control-type="standard" >
+    <external-service-usage enabled="false">
+    </external-service-usage>
+    <property name="hierarchyDataJson" display-name-key="Hierarchy_Data_JSON" description-key="JSON array: { ID, FolderName, ParentFolder, ProcessName, HierarchyOrder }. Empty ProcessName = folder; non-empty = process. HierarchyOrder (number) sorts nodes; lower first." of-type="SingleLine.Text" usage="input" required="false" />
+    <property name="fontSize" display-name-key="Font_Size" description-key="Font size in pixels (e.g. 10). Leave blank for default 10." of-type="Whole.None" usage="input" required="false" />
+    <property name="activePath" display-name-key="Active_Path" description-key="Path to auto-select (e.g. Corporate/Hail/createtemplates)" of-type="SingleLine.Text" usage="input" required="false" />
+    <property name="folderIconSvg" display-name-key="Folder_Icon_SVG" description-key="Optional custom folder icon (SVG markup). Leave blank to use default." of-type="SingleLine.Text" usage="input" required="false" />
+    <property name="processIconSvg" display-name-key="Process_Icon_SVG" description-key="Optional custom process icon (SVG markup). Leave blank to use default." of-type="SingleLine.Text" usage="input" required="false" />
+    <property name="resetSelection" display-name-key="Reset_Selection" description-key="Set to true to clear the current selection" of-type="TwoOptions" usage="input" required="false" />
+    <property name="selectedPath" display-name-key="Selected_Path" description-key="Full path of selected item" of-type="SingleLine.Text" usage="output" required="false" />
+    <property name="selectedLevel" display-name-key="Selected_Level" description-key="folder or process" of-type="SingleLine.Text" usage="output" required="false" />
+    <property name="selectedId" display-name-key="Selected_ID" description-key="ID of selected item" of-type="Whole.None" usage="output" required="false" />
+    <property name="selectedValue" display-name-key="Selected_Value" description-key="Display text of selected item (folder name or process name)" of-type="SingleLine.Text" usage="output" required="false" />
+    <property name="onSelect" display-name-key="On_Select" description-key="Fires when selection changes; returns JSON with path, id, value, level" of-type="SingleLine.Text" usage="output" required="false" />
+    <resources>
+      <code path="index.ts" order="1"/>
+      <css path="css/OrchestratorSidebar.css" order="1" />
+      <img path="Assets/icons/folder.svg" />
+      <img path="Assets/icons/process.svg" />
+    </resources>
+  </control>
+</manifest>

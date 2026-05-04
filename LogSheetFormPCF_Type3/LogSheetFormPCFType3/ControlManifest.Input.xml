@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <manifest>
-  <control namespace="LogSheet" constructor="ALM_LogSheetFormPCFType3V1" version="0.0.1" display-name-key="ALM_LogSheetFormPCFType3V1" description-key="ALM_LogSheetFormPCFType3V1 - Dynamic column form with one label multiple inputs" control-type="standard" >
+  <control namespace="LogSheet" constructor="ALMLogSheetFormPCFType3V1" version="0.0.1" display-name-key="ALMLogSheetFormPCFType3V1" description-key="ALMLogSheetFormPCFType3V1 - Dynamic column form with one label multiple inputs" control-type="standard" >
     <external-service-usage enabled="false">
     </external-service-usage>
     
@@ -15,6 +15,7 @@
     <property name="valuesJson" display-name-key="ValuesJson_Display" description-key="ValuesJson_Desc" of-type="SingleLine.Text" usage="input" required="false" />
     <property name="masterItems" display-name-key="MasterItems_Display" description-key="MasterItems_Desc" of-type="SingleLine.Text" usage="input" required="false" />
     <property name="showRequiredBorders" display-name-key="ShowRequiredBorders_Display" description-key="ShowRequiredBorders_Desc" of-type="TwoOptions" usage="input" required="false" />
+    <property name="isOnline" display-name-key="IsOnline_Display" description-key="IsOnline_Desc" of-type="TwoOptions" usage="input" required="false" />
     <property name="fontSize" display-name-key="FontSize_Display" description-key="FontSize_Desc" of-type="SingleLine.Text" usage="input" required="false" />
     
     <!-- Output Properties -->
@@ -22,6 +23,7 @@
     <property name="recordCount" display-name-key="RecordCount_Display" description-key="RecordCount_Desc" of-type="Whole.None" usage="output" required="false" />
     <property name="isDirty" display-name-key="IsDirty_Display" description-key="IsDirty_Desc" of-type="TwoOptions" usage="output" required="false" />
     <property name="allRequiredFieldsFilled" display-name-key="AllRequiredFieldsFilled_Display" description-key="AllRequiredFieldsFilled_Desc" of-type="TwoOptions" usage="output" required="false" />
+    <property name="requiredControlHeight" display-name-key="RequiredControlHeight_Display" description-key="RequiredControlHeight_Desc" of-type="Whole.None" usage="output" required="false" />
     
     <resources>
       <code path="index.ts" order="1"/>

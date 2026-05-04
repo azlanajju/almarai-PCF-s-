@@ -1,4 +1,5 @@
 import { IInputs, IOutputs } from "./generated/ManifestTypes";
+import { buildMasterItemsOutputCsv } from "./components/utils";
 
 // Interfaces for Type 4 (Templates -> Pages -> Sections -> Fields)
 interface Template {
@@ -37,13 +38,12 @@ interface FieldMap {
 const FIELD_TYPES = ["text", "number", "dropdown", "selections", "checkbox", "date", "time"];
 
 interface HeaderFooterField {
-    type: "Text" | "Dropdown" | "Date" | "Boolean" | "Master";
+    type: "Text" | "Dropdown" | "Date" | "Boolean" | "Master" | "Number" | "Time";
     data: string | string[] | boolean | null;
 }
-
 type HeaderFooterFields = Record<string, HeaderFooterField>;
 
-export class ALM_TemplateCreationPCFType4V1 implements ComponentFramework.StandardControl<IInputs, IOutputs> {
+export class ALMTemplateCreationPCFType4V2 implements ComponentFramework.StandardControl<IInputs, IOutputs> {
     private context!: ComponentFramework.Context<IInputs>;
     private notifyOutputChanged!: () => void;
     private container!: HTMLDivElement;
@@ -76,8 +76,15 @@ export class ALM_TemplateCreationPCFType4V1 implements ComponentFramework.Standa
     private lastValuesJson = "";
     private lastHeaderFieldsJson = "";
     private lastFooterFieldsJson = "";
+    private lastMasterItemsJson = "";
     private lastFontSizePx = 0;
     private isInitialized = false;
+    private scrollByTab: Record<"template" | "pages" | "sectionsAndFields" | "headerAndFooter", number> = {
+        template: 0,
+        pages: 0,
+        sectionsAndFields: 0,
+        headerAndFooter: 0,
+    };
 
     constructor() {
         // Empty
@@ -136,6 +143,7 @@ export class ALM_TemplateCreationPCFType4V1 implements ComponentFramework.Standa
         const valuesJson = this.getParameterString(this.context.parameters.valuesJson);
         const headerFieldsJson = this.getParameterString(this.context.parameters.headerFieldsJson);
         const footerFieldsJson = this.getParameterString(this.context.parameters.footerFieldsJson);
+        const masterItemsJson = this.getParameterString(this.context.parameters.masterItemsJson);
 
         const inputsChanged =
             templatesJson !== this.lastTemplatesJson ||
@@ -144,7 +152,8 @@ export class ALM_TemplateCreationPCFType4V1 implements ComponentFramework.Standa
             fieldMapsJson !== this.lastFieldMapsJson ||
             valuesJson !== this.lastValuesJson ||
             headerFieldsJson !== this.lastHeaderFieldsJson ||
-            footerFieldsJson !== this.lastFooterFieldsJson;
+            footerFieldsJson !== this.lastFooterFieldsJson ||
+            masterItemsJson !== this.lastMasterItemsJson;
 
         if (inputsChanged || fontSizeChanged) {
             if (inputsChanged) this.loadDataFromInputs();
@@ -160,7 +169,12 @@ export class ALM_TemplateCreationPCFType4V1 implements ComponentFramework.Standa
             fieldMapsOutput: JSON.stringify(this.fieldmaps),
             valuesOutput: this.generateValuesJson(),
             headerFieldsOutput: JSON.stringify(this.headerFields),
-            footerFieldsOutput: JSON.stringify(this.footerFields)
+            footerFieldsOutput: JSON.stringify(this.footerFields),
+            masterItemsOutput: buildMasterItemsOutputCsv({
+                fieldRows: this.fieldmaps.map((fm) => ({ fieldtype: fm.fieldtype, options: fm.options ?? null })),
+                headerFields: this.headerFields,
+                footerFields: this.footerFields,
+            }),
         };
     }
 
@@ -233,6 +247,7 @@ export class ALM_TemplateCreationPCFType4V1 implements ComponentFramework.Standa
             this.lastPagesJson = "";
             this.lastSectionsJson = "";
             this.lastFieldMapsJson = "";
+            this.lastMasterItemsJson = this.getParameterString(this.context.parameters.masterItemsJson);
             this.isInitialized = true;
             // Auto-generate template ID if not set
             if (!this.template.templateid) {
@@ -363,6 +378,7 @@ export class ALM_TemplateCreationPCFType4V1 implements ComponentFramework.Standa
         this.lastValuesJson = valuesJson || "";
         this.lastHeaderFieldsJson = headerFieldsJson;
         this.lastFooterFieldsJson = footerFieldsJson;
+        this.lastMasterItemsJson = this.getParameterString(this.context.parameters.masterItemsJson);
         this.isInitialized = true;
     }
 
@@ -376,6 +392,7 @@ export class ALM_TemplateCreationPCFType4V1 implements ComponentFramework.Standa
 
     // Render main UI with tabs
     private render(): void {
+        this.captureScrollPosition();
         this.container.innerHTML = "";
         this.ensureFontInheritStyle();
         
@@ -427,6 +444,7 @@ export class ALM_TemplateCreationPCFType4V1 implements ComponentFramework.Standa
                 outline: none;
             `;
             tabButton.onclick = () => {
+                this.captureScrollPosition();
                 this.activeTab = tab.id as "template" | "pages" | "sectionsAndFields" | "headerAndFooter";
                 this.render();
             };
@@ -448,6 +466,7 @@ export class ALM_TemplateCreationPCFType4V1 implements ComponentFramework.Standa
         
         // Content area
         const content = document.createElement("div");
+        content.setAttribute("data-scrollable-content", "1");
         content.style.cssText = `
             flex: 1 1 0%;
             min-height: 0;
@@ -475,6 +494,28 @@ export class ALM_TemplateCreationPCFType4V1 implements ComponentFramework.Standa
         }
         
         this.container.appendChild(content);
+        this.restoreScrollPosition();
+    }
+
+    private getScrollableContentElement(): HTMLElement | null {
+        return this.container.querySelector("[data-scrollable-content='1']") as HTMLElement | null;
+    }
+
+    private captureScrollPosition(): void {
+        const content = this.getScrollableContentElement();
+        if (!content) return;
+        this.scrollByTab[this.activeTab] = content.scrollTop;
+    }
+
+    private restoreScrollPosition(): void {
+        const targetTop = this.scrollByTab[this.activeTab] ?? 0;
+        const apply = () => {
+            const content = this.getScrollableContentElement();
+            if (!content) return;
+            content.scrollTop = targetTop;
+        };
+        apply();
+        requestAnimationFrame(apply);
     }
 
     // Render template form (for Template Details tab)
@@ -705,7 +746,7 @@ export class ALM_TemplateCreationPCFType4V1 implements ComponentFramework.Standa
                 
                 // Move Up
                 const moveUpBtn = document.createElement("button");
-                moveUpBtn.textContent = "↑";
+                moveUpBtn.innerHTML = `<svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg" style="transform: rotate(180deg);"><path d="M5 7.5L10 12.5L15 7.5" stroke="#6B7280" stroke-width="1.66667" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
                 moveUpBtn.title = "Move Up";
                 moveUpBtn.style.cssText = `
                     padding: 6px 10px;
@@ -742,7 +783,7 @@ export class ALM_TemplateCreationPCFType4V1 implements ComponentFramework.Standa
                 
                 // Move Down
                 const moveDownBtn = document.createElement("button");
-                moveDownBtn.textContent = "↓";
+                moveDownBtn.innerHTML = `<svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M5 7.5L10 12.5L15 7.5" stroke="#6B7280" stroke-width="1.66667" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
                 moveDownBtn.title = "Move Down";
                 moveDownBtn.style.cssText = `
                     padding: 6px 10px;
@@ -1214,7 +1255,7 @@ export class ALM_TemplateCreationPCFType4V1 implements ComponentFramework.Standa
         
         if (currentIndex > 0) {
             const moveUpBtn = document.createElement("button");
-            moveUpBtn.textContent = "↑";
+            moveUpBtn.innerHTML = `<svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg" style="transform: rotate(180deg);"><path d="M5 7.5L10 12.5L15 7.5" stroke="#6B7280" stroke-width="1.66667" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
             moveUpBtn.title = "Move Up";
             moveUpBtn.style.cssText = `
                 padding: 6px 10px;
@@ -1246,7 +1287,7 @@ export class ALM_TemplateCreationPCFType4V1 implements ComponentFramework.Standa
         
         if (currentIndex < siblings.length - 1) {
             const moveDownBtn = document.createElement("button");
-            moveDownBtn.textContent = "↓";
+            moveDownBtn.innerHTML = `<svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M5 7.5L10 12.5L15 7.5" stroke="#6B7280" stroke-width="1.66667" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
             moveDownBtn.title = "Move Down";
             moveDownBtn.style.cssText = `
                 padding: 6px 10px;
@@ -1700,7 +1741,7 @@ export class ALM_TemplateCreationPCFType4V1 implements ComponentFramework.Standa
         
         // Move Up
         const moveUpBtn = document.createElement("button");
-        moveUpBtn.textContent = "↑";
+        moveUpBtn.innerHTML = `<svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg" style="transform: rotate(180deg);"><path d="M5 7.5L10 12.5L15 7.5" stroke="#6B7280" stroke-width="1.66667" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
         moveUpBtn.title = "Move Up";
         moveUpBtn.style.cssText = `
             padding: 6px 10px;
@@ -1731,7 +1772,7 @@ export class ALM_TemplateCreationPCFType4V1 implements ComponentFramework.Standa
         
         // Move Down
         const moveDownBtn = document.createElement("button");
-        moveDownBtn.textContent = "↓";
+        moveDownBtn.innerHTML = `<svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M5 7.5L10 12.5L15 7.5" stroke="#6B7280" stroke-width="1.66667" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
         moveDownBtn.title = "Move Down";
         moveDownBtn.style.cssText = `
             padding: 6px 10px;
@@ -2028,7 +2069,7 @@ export class ALM_TemplateCreationPCFType4V1 implements ComponentFramework.Standa
         fieldInfo.appendChild(fieldName);
         
         const fieldDetails = document.createElement("div");
-        const optionsSupportedTypes = ["dropdown", "selections", "checkbox"];
+        const optionsSupportedTypes = ["dropdown", "selections"];
         const optionsText = optionsSupportedTypes.includes(field.fieldtype) && field.options ? ` | Options: ${field.options}` : "";
         fieldDetails.textContent = `Type: ${field.fieldtype}${field.isrequired ? " | Required" : ""} | Sort: ${field.sortorder}${optionsText}`;
         fieldDetails.style.cssText = `
@@ -2045,7 +2086,7 @@ export class ALM_TemplateCreationPCFType4V1 implements ComponentFramework.Standa
         
         // Move Up
         const moveUpBtn = document.createElement("button");
-        moveUpBtn.textContent = "↑";
+        moveUpBtn.innerHTML = `<svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg" style="transform: rotate(180deg);"><path d="M5 7.5L10 12.5L15 7.5" stroke="#6B7280" stroke-width="1.66667" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
         moveUpBtn.title = "Move Up";
         moveUpBtn.style.cssText = `
             padding: 6px 10px;
@@ -2080,7 +2121,7 @@ export class ALM_TemplateCreationPCFType4V1 implements ComponentFramework.Standa
         
         // Move Down
         const moveDownBtn = document.createElement("button");
-        moveDownBtn.textContent = "↓";
+        moveDownBtn.innerHTML = `<svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M5 7.5L10 12.5L15 7.5" stroke="#6B7280" stroke-width="1.66667" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
         moveDownBtn.title = "Move Down";
         moveDownBtn.style.cssText = `
             padding: 6px 10px;
@@ -2434,6 +2475,12 @@ export class ALM_TemplateCreationPCFType4V1 implements ComponentFramework.Standa
         modalContent.appendChild(title);
         
         const formData: Record<string, string | number | null> = { ...section };
+
+        // Subsections must use the same page as their parent — never allow a different page
+        if (formData.parentsectionid) {
+            const par = this.sections.find((s) => s.sectionid === String(formData.parentsectionid));
+            if (par?.pageid) formData.pageid = par.pageid;
+        }
         
         // Section Name field
         const sectionNameDiv = document.createElement("div");
@@ -2472,7 +2519,9 @@ export class ALM_TemplateCreationPCFType4V1 implements ComponentFramework.Standa
         pageDiv.style.cssText = "margin-bottom: 20px;";
         
         const pageLabel = document.createElement("label");
-        pageLabel.textContent = "Page *";
+        pageLabel.textContent = formData.parentsectionid
+            ? "Page (inherited from parent section) *"
+            : "Page *";
         pageLabel.style.cssText = `
             display: block;
             margin-bottom: 8px;
@@ -2506,8 +2555,28 @@ export class ALM_TemplateCreationPCFType4V1 implements ComponentFramework.Standa
             }
             pageSelect.appendChild(option);
         });
+
+        const applyPageLockFromParent = (): void => {
+            const hasParent = !!(formData.parentsectionid && String(formData.parentsectionid));
+            pageSelect.disabled = hasParent;
+            pageSelect.style.cursor = hasParent ? "not-allowed" : "";
+            pageSelect.style.backgroundColor = hasParent ? "#f5f5f7" : "white";
+            pageSelect.style.color = hasParent ? "#605e5c" : "#1d1d1f";
+            pageLabel.textContent = hasParent
+                ? "Page (inherited from parent section) *"
+                : "Page *";
+            if (hasParent) {
+                const par = this.sections.find((s) => s.sectionid === String(formData.parentsectionid));
+                if (par?.pageid) {
+                    formData.pageid = par.pageid;
+                    pageSelect.value = par.pageid;
+                }
+            }
+        };
+        applyPageLockFromParent();
         
         pageSelect.onchange = () => {
+            if (pageSelect.disabled) return;
             formData.pageid = pageSelect.value || null;
         };
         pageDiv.appendChild(pageSelect);
@@ -2569,6 +2638,7 @@ export class ALM_TemplateCreationPCFType4V1 implements ComponentFramework.Standa
         
         parentSectionSelect.onchange = () => {
             formData.parentsectionid = parentSectionSelect.value || null;
+            applyPageLockFromParent();
         };
         parentSectionDiv.appendChild(parentSectionSelect);
         modalContent.appendChild(parentSectionDiv);
@@ -3068,7 +3138,7 @@ export class ALM_TemplateCreationPCFType4V1 implements ComponentFramework.Standa
             box-sizing: border-box;
         `;
         
-        FIELD_TYPES.forEach(type => {
+        [...FIELD_TYPES].sort((a, b) => a.localeCompare(b)).forEach(type => {
             const option = document.createElement("option");
             option.value = type;
             option.textContent = type.charAt(0).toUpperCase() + type.slice(1);
@@ -3112,7 +3182,7 @@ export class ALM_TemplateCreationPCFType4V1 implements ComponentFramework.Standa
         
         fieldTypeSelect.onchange = () => {
             formData.fieldtype = fieldTypeSelect.value as FieldMap["fieldtype"];
-            const optionsRequiredTypes = ["dropdown", "selections", "checkbox"];
+            const optionsRequiredTypes = ["dropdown", "selections"];
             if (optionsRequiredTypes.includes(String(formData.fieldtype))) {
                 optionsDiv.style.display = "block";
             } else {
@@ -3122,7 +3192,7 @@ export class ALM_TemplateCreationPCFType4V1 implements ComponentFramework.Standa
         };
         
         // Show options field if type requires options
-        const optionsRequiredTypes = ["dropdown", "selections", "checkbox"];
+        const optionsRequiredTypes = ["dropdown", "selections"];
         if (optionsRequiredTypes.includes(String(formData.fieldtype))) {
             optionsDiv.style.display = "block";
         }
@@ -3273,7 +3343,7 @@ export class ALM_TemplateCreationPCFType4V1 implements ComponentFramework.Standa
                     return;
                 }
                 
-                const optionsRequiredTypes = ["dropdown", "selections", "checkbox"];
+                const optionsRequiredTypes = ["dropdown", "selections"];
                 if (optionsRequiredTypes.includes(String(formData.fieldtype)) && !formData.options) {
                     await this.showAlert(`Please provide options for ${String(formData.fieldtype)} field type`);
                     return;
@@ -3781,7 +3851,7 @@ export class ALM_TemplateCreationPCFType4V1 implements ComponentFramework.Standa
             text-align: left;
         `;
         
-        const fieldTypes = ["Text", "Dropdown", "Date", "Boolean", "Master"];
+        const fieldTypes = ["Text", "Dropdown", "Date", "Boolean", "Master", "Number", "Time"].sort((a, b) => a.localeCompare(b));
         fieldTypes.forEach(type => {
             const option = document.createElement("option");
             option.value = type;
@@ -3800,10 +3870,7 @@ export class ALM_TemplateCreationPCFType4V1 implements ComponentFramework.Standa
         dataContainer.id = "data-container";
         modal.appendChild(dataContainer);
         
-        const params = this.context.parameters as unknown as Record<string, ComponentFramework.PropertyTypes.Property | undefined>;
-        const masterItemsStr = sectionTitle.toLowerCase().includes("header")
-            ? this.getParameterString(params.headerMasterItemsJson)
-            : this.getParameterString(params.footerMasterItemsJson);
+        const masterItemsStr = this.getParameterString(this.context.parameters.masterItemsJson);
         
         const updateDataContainer = () => {
             dataContainer.innerHTML = "";

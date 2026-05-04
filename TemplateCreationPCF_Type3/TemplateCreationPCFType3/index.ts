@@ -1,4 +1,5 @@
 import { IInputs, IOutputs } from "./generated/ManifestTypes";
+import { buildMasterItemsOutputCsv } from "./components/utils";
 
 // Interfaces for Type 3 (Fields and FieldMaps)
 interface Template {
@@ -45,7 +46,7 @@ interface FieldMap {
 }
 
 interface HeaderFooterField {
-    type: "Text" | "Dropdown" | "Date" | "Boolean" | "Master";
+    type: "Text" | "Dropdown" | "Date" | "Boolean" | "Master" | "Number" | "Time";
     data: string | string[] | boolean | null;
 }
 
@@ -55,23 +56,18 @@ interface HeaderFooterFields {
 
 const FIELD_TYPES = [
     "text",
-    "textinput",
     "multilinetext",
-    "textarea",
     "number",
-    "continuous",
     "date",
     "time",
     "yesno",
-    "choice",
     "dropdown",
     "checkbox",
     "attachment",
-    "file",
     "master"
 ];
 
-export class ALM_TemplateCreationPCFType3V1 implements ComponentFramework.StandardControl<IInputs, IOutputs> {
+export class ALMTemplateCreationPCFType3V2 implements ComponentFramework.StandardControl<IInputs, IOutputs> {
     private context!: ComponentFramework.Context<IInputs>;
     private notifyOutputChanged!: () => void;
     private container!: HTMLDivElement;
@@ -104,9 +100,36 @@ export class ALM_TemplateCreationPCFType3V1 implements ComponentFramework.Standa
     private lastFooterFieldsJson = "";
     private lastFontSizePx = 0;
     private isInitialized = false;
+    private scrollByTab: Record<"template" | "sections" | "fieldMaps" | "headerAndFooter", number> = {
+        template: 0,
+        sections: 0,
+        fieldMaps: 0,
+        headerAndFooter: 0,
+    };
 
     constructor() {
         // Empty
+    }
+
+    private syncFieldsFromFieldMaps(): void {
+        const fieldsMap = new Map<string, Field>();
+        this.fieldMaps.forEach((fm) => {
+            if (!fm.fieldid) return;
+            if (!fieldsMap.has(fm.fieldid)) {
+                fieldsMap.set(fm.fieldid, {
+                    fieldid: fm.fieldid,
+                    fieldlabel: fm.fieldlabel,
+                    fieldtype: fm.fieldtype,
+                    options: fm.options || null,
+                    placeholdertext: fm.placeholders || null,
+                    unit: fm.unit || null,
+                    minvalue: fm.minvalue || null,
+                    maxvalue: fm.maxvalue || null,
+                    isrequired: fm.isrequired
+                });
+            }
+        });
+        this.fields = Array.from(fieldsMap.values());
     }
 
     public init(
@@ -204,7 +227,12 @@ export class ALM_TemplateCreationPCFType3V1 implements ComponentFramework.Standa
             sectionsOutput: JSON.stringify(this.sections),
             fieldMapsOutput: JSON.stringify(fieldMapsWithFields),
             headerFieldsOutput: JSON.stringify(this.headerFields),
-            footerFieldsOutput: JSON.stringify(this.footerFields)
+            footerFieldsOutput: JSON.stringify(this.footerFields),
+            masterItemsOutput: buildMasterItemsOutputCsv({
+                fieldRows: fieldMapsWithFields.map((fm) => ({ fieldtype: fm.fieldtype, options: fm.options ?? null })),
+                headerFields: this.headerFields,
+                footerFields: this.footerFields,
+            }),
         };
     }
 
@@ -345,7 +373,11 @@ export class ALM_TemplateCreationPCFType3V1 implements ComponentFramework.Standa
             try {
                 const fieldMapsData = JSON.parse(fieldMapsJson);
                 const fieldMapsArray = Array.isArray(fieldMapsData) ? fieldMapsData : [fieldMapsData];
-                
+
+                // Avoid wiping in-memory rows when the platform briefly delivers an empty array (stale binding).
+                if (fieldMapsArray.length === 0 && this.fieldMaps.length > 0) {
+                    // Keep existing this.fieldMaps / this.fields
+                } else {
                 this.fieldMaps = fieldMapsArray.map((fieldMap: any) => ({
                     sectionfieldmapid: fieldMap.sectionfieldmapid || this.generateGuid(),
                     sectionid: fieldMap.sectionid || "",
@@ -380,6 +412,7 @@ export class ALM_TemplateCreationPCFType3V1 implements ComponentFramework.Standa
                     }
                 });
                 this.fields = Array.from(fieldsMap.values());
+                }
             } catch (parseError) {
                 console.error("Invalid fieldMaps JSON:", parseError);
                 // Keep empty fieldMaps on error
@@ -438,6 +471,7 @@ export class ALM_TemplateCreationPCFType3V1 implements ComponentFramework.Standa
 
     // Render main UI
     private render(): void {
+        this.captureScrollPosition();
         this.container.innerHTML = "";
         this.ensureFontInheritStyle();
         
@@ -493,6 +527,7 @@ export class ALM_TemplateCreationPCFType3V1 implements ComponentFramework.Standa
                 outline: none;
             `;
             tabButton.onclick = () => {
+                this.captureScrollPosition();
                 this.activeTab = tab.id as "template" | "sections" | "fieldMaps" | "headerAndFooter";
                 this.render();
             };
@@ -514,6 +549,7 @@ export class ALM_TemplateCreationPCFType3V1 implements ComponentFramework.Standa
         
         // Content area
         const content = document.createElement("div");
+        content.setAttribute("data-scrollable-content", "1");
         content.style.cssText = `
             flex: 1 1 0%;
             min-height: 0;
@@ -541,6 +577,28 @@ export class ALM_TemplateCreationPCFType3V1 implements ComponentFramework.Standa
         }
         
         this.container.appendChild(content);
+        this.restoreScrollPosition();
+    }
+
+    private getScrollableContentElement(): HTMLElement | null {
+        return this.container.querySelector("[data-scrollable-content='1']") as HTMLElement | null;
+    }
+
+    private captureScrollPosition(): void {
+        const content = this.getScrollableContentElement();
+        if (!content) return;
+        this.scrollByTab[this.activeTab] = content.scrollTop;
+    }
+
+    private restoreScrollPosition(): void {
+        const targetTop = this.scrollByTab[this.activeTab] ?? 0;
+        const apply = () => {
+            const content = this.getScrollableContentElement();
+            if (!content) return;
+            content.scrollTop = targetTop;
+        };
+        apply();
+        requestAnimationFrame(apply);
     }
 
     // Render template form
@@ -734,7 +792,7 @@ export class ALM_TemplateCreationPCFType3V1 implements ComponentFramework.Standa
                     transition: all 0.2s ease;
                 `;
                 parentItem.onmouseenter = () => {
-                    parentItem.style.borderColor = primaryColor;
+                    // parentItem.style.borderColor = primaryColor;
                     parentItem.style.boxShadow = "0 2px 4px rgba(0, 37, 129, 0.1)";
                 };
                 parentItem.onmouseleave = () => {
@@ -792,15 +850,6 @@ export class ALM_TemplateCreationPCFType3V1 implements ComponentFramework.Standa
                     font-family: 'Inter', sans-serif;
                 `;
                 parentInfo.appendChild(parentName);
-                
-                const parentDetails = document.createElement("div");
-                parentDetails.textContent = `Sort Order: ${parentSection.sortorder}`;
-                parentDetails.style.cssText = `
-                    font-size: 12px;
-                    color: #6B7280;
-                    font-family: 'Inter', sans-serif;
-                `;
-                parentInfo.appendChild(parentDetails);
                 parentLeft.appendChild(parentInfo);
                 parentHeader.appendChild(parentLeft);
                 
@@ -809,12 +858,12 @@ export class ALM_TemplateCreationPCFType3V1 implements ComponentFramework.Standa
                 parentButtons.style.cssText = "display: flex; gap: 8px;";
                 
                 const parentMoveUpBtn = document.createElement("button");
-                parentMoveUpBtn.textContent = "↑";
+                parentMoveUpBtn.innerHTML = `<svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg" style="transform: rotate(180deg);"><path d="M5 7.5L10 12.5L15 7.5" stroke="#6B7280" stroke-width="1.66667" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
                 parentMoveUpBtn.style.cssText = `
                     padding: 6px 10px;
                     background: white;
                     color: #1F2937;
-                    border: 1px solid #E5E7EB;
+                    border: 1px solid rgb(229, 231, 235);
                     border-radius: 10px;
                     font-size: 13px;
                     font-weight: 500;
@@ -835,7 +884,7 @@ export class ALM_TemplateCreationPCFType3V1 implements ComponentFramework.Standa
                 };
                 
                 const parentMoveDownBtn = document.createElement("button");
-                parentMoveDownBtn.textContent = "↓";
+                parentMoveDownBtn.innerHTML = `<svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M5 7.5L10 12.5L15 7.5" stroke="#6B7280" stroke-width="1.66667" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
                 parentMoveDownBtn.style.cssText = `
                     padding: 6px 10px;
                     background: white;
@@ -859,6 +908,34 @@ export class ALM_TemplateCreationPCFType3V1 implements ComponentFramework.Standa
                         this.updateOutput();
                     }
                 };
+
+                const parentAddSubSectionBtn = document.createElement("button");
+                parentAddSubSectionBtn.textContent = "+ Add sub-section";
+                parentAddSubSectionBtn.title = "Add a sub-section under this section";
+                parentAddSubSectionBtn.style.cssText = `
+                    padding: 6px 12px;
+                    background: white;
+                    color: ${primaryColor};
+                    border: 1px solid rgb(229, 231, 235);
+                    border-radius: 10px;
+                    font-size: 12px;
+                    font-weight: 500;
+                    font-family: 'Inter', sans-serif;
+                    cursor: pointer;
+                    transition: all 0.2s ease;
+                    white-space: nowrap;
+                `;
+                parentAddSubSectionBtn.onmouseenter = () => {
+                    parentAddSubSectionBtn.style.background = "#F0F7FF";
+                };
+                parentAddSubSectionBtn.onmouseleave = () => {
+                    parentAddSubSectionBtn.style.background = "white";
+                };
+                parentAddSubSectionBtn.onclick = (e) => {
+                    e.stopPropagation();
+                    this.editingSectionId = null;
+                    this.showSectionModal(parentSection.sectionid);
+                };
                 
                 const parentEditBtn = document.createElement("button");
                 parentEditBtn.innerHTML = `
@@ -871,7 +948,7 @@ export class ALM_TemplateCreationPCFType3V1 implements ComponentFramework.Standa
                     padding: 6px 12px;
                     background: white;
                     color: ${primaryColor};
-                    border: none;
+                    border: 1px solid rgb(229, 231, 235);
                     border-radius: 10px;
                     font-size: 13px;
                     font-weight: 500;
@@ -937,6 +1014,7 @@ export class ALM_TemplateCreationPCFType3V1 implements ComponentFramework.Standa
                         const sectionIdsToDelete = [parentSection.sectionid, ...childSections.map(c => c.sectionid)];
                         this.sections = this.sections.filter(s => !sectionIdsToDelete.includes(s.sectionid));
                         this.fieldMaps = this.fieldMaps.filter(fm => !sectionIdsToDelete.includes(fm.sectionid));
+                        this.syncFieldsFromFieldMaps();
                         this.render();
                         this.updateOutput();
                     }
@@ -944,6 +1022,7 @@ export class ALM_TemplateCreationPCFType3V1 implements ComponentFramework.Standa
                 
                 parentButtons.appendChild(parentMoveUpBtn);
                 parentButtons.appendChild(parentMoveDownBtn);
+                parentButtons.appendChild(parentAddSubSectionBtn);
                 parentButtons.appendChild(parentEditBtn);
                 parentButtons.appendChild(parentDeleteBtn);
                 parentHeader.appendChild(parentButtons);
@@ -994,17 +1073,52 @@ export class ALM_TemplateCreationPCFType3V1 implements ComponentFramework.Standa
                 
                 // Add child sections
                 if (childSections.length === 0) {
+                    const emptySubWrap = document.createElement("div");
+                    emptySubWrap.style.cssText = `
+                        padding: 16px;
+                        display: flex;
+                        flex-direction: column;
+                        align-items: center;
+                        gap: 12px;
+                    `;
                     const noChildrenMsg = document.createElement("div");
-                    noChildrenMsg.textContent = "No sub-sections";
+                    noChildrenMsg.textContent = "No sub-sections yet";
                     noChildrenMsg.style.cssText = `
-                        padding: 12px;
                         text-align: center;
                         color: #9CA3AF;
                         font-size: 12px;
                         font-style: italic;
                         font-family: 'Inter', sans-serif;
                     `;
-                    childrenContainer.appendChild(noChildrenMsg);
+                    emptySubWrap.appendChild(noChildrenMsg);
+                    const addSubInCardBtn = document.createElement("button");
+                    addSubInCardBtn.textContent = "+ Add sub-section";
+                    addSubInCardBtn.title = "Add a sub-section under this section";
+                    addSubInCardBtn.style.cssText = `
+                        padding: 8px 16px;
+                        background: ${primaryColor};
+                        color: white;
+                        border: none;
+                        border-radius: 10px;
+                        font-size: 13px;
+                        font-weight: 500;
+                        font-family: 'Inter', sans-serif;
+                        cursor: pointer;
+                        transition: all 0.2s ease;
+                    `;
+                    addSubInCardBtn.onmouseenter = () => {
+                        addSubInCardBtn.style.opacity = "0.9";
+                    };
+                    addSubInCardBtn.onmouseleave = () => {
+                        addSubInCardBtn.style.opacity = "1";
+                    };
+                    addSubInCardBtn.onclick = (e) => {
+                        e.stopPropagation();
+                        this.editingSectionId = null;
+                        this.showSectionModal(parentSection.sectionid);
+                    };
+                    emptySubWrap.appendChild(addSubInCardBtn);
+                    childrenContainer.appendChild(emptySubWrap);
                 } else {
                     childSections.forEach((childSection, childIndex) => {
                         const childItem = document.createElement("div");
@@ -1021,7 +1135,7 @@ export class ALM_TemplateCreationPCFType3V1 implements ComponentFramework.Standa
                             transition: all 0.2s ease;
                         `;
                         childItem.onmouseenter = () => {
-                            childItem.style.borderColor = primaryColor;
+                            // childItem.style.borderColor = primaryColor;
                             childItem.style.boxShadow = "0 2px 4px rgba(0, 37, 129, 0.1)";
                         };
                         childItem.onmouseleave = () => {
@@ -1042,15 +1156,6 @@ export class ALM_TemplateCreationPCFType3V1 implements ComponentFramework.Standa
                             font-family: 'Inter', sans-serif;
                         `;
                         childInfo.appendChild(childName);
-                        
-                        const childDetails = document.createElement("div");
-                        childDetails.textContent = `Sort Order: ${childSection.sortorder}`;
-                        childDetails.style.cssText = `
-                            font-size: 12px;
-                            color: #6B7280;
-                            font-family: 'Inter', sans-serif;
-                        `;
-                        childInfo.appendChild(childDetails);
                         childItem.appendChild(childInfo);
                         
                         // Child section buttons (with move up/down)
@@ -1058,7 +1163,7 @@ export class ALM_TemplateCreationPCFType3V1 implements ComponentFramework.Standa
                         childButtons.style.cssText = "display: flex; gap: 8px;";
                         
                         const childMoveUpBtn = document.createElement("button");
-                        childMoveUpBtn.textContent = "↑";
+                        childMoveUpBtn.innerHTML = `<svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg" style="transform: rotate(180deg);"><path d="M5 7.5L10 12.5L15 7.5" stroke="#6B7280" stroke-width="1.66667" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
                         childMoveUpBtn.title = "Move Up";
                         childMoveUpBtn.style.cssText = `
                             padding: 6px 10px;
@@ -1085,7 +1190,7 @@ export class ALM_TemplateCreationPCFType3V1 implements ComponentFramework.Standa
                         };
                         
                         const childMoveDownBtn = document.createElement("button");
-                        childMoveDownBtn.textContent = "↓";
+                        childMoveDownBtn.innerHTML = `<svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M5 7.5L10 12.5L15 7.5" stroke="#6B7280" stroke-width="1.66667" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
                         childMoveDownBtn.title = "Move Down";
                         childMoveDownBtn.style.cssText = `
                             padding: 6px 10px;
@@ -1185,6 +1290,7 @@ export class ALM_TemplateCreationPCFType3V1 implements ComponentFramework.Standa
                             if (await this.showConfirm(`Delete sub-section "${childSection.sectionname}"? This will also delete all field maps for this section.`)) {
                                 this.sections = this.sections.filter(s => s.sectionid !== childSection.sectionid);
                                 this.fieldMaps = this.fieldMaps.filter(fm => fm.sectionid !== childSection.sectionid);
+                                this.syncFieldsFromFieldMaps();
                                 this.render();
                                 this.updateOutput();
                             }
@@ -1210,16 +1316,23 @@ export class ALM_TemplateCreationPCFType3V1 implements ComponentFramework.Standa
         container.appendChild(sectionDiv);
     }
 
-    // Show section modal (same as Type2)
-    private showSectionModal(): void {
+    // Show section modal (same as Type2). Optional defaultParentSectionId pre-fills parent when adding a sub-section.
+    private showSectionModal(defaultParentSectionId?: string | null): void {
+        const parentForNew = defaultParentSectionId ?? null;
         const section = this.editingSectionId
             ? this.sections.find(s => s.sectionid === this.editingSectionId)!
             : {
                 sectionid: this.generateGuid(),
                 sectionname: "",
                 templateid: this.template.templateid || this.generateGuid(),
-                parentsectionid: null,
-                sortorder: this.sections.length > 0 ? Math.max(...this.sections.map(s => s.sortorder)) + 1 : 1
+                parentsectionid: parentForNew,
+                sortorder: (() => {
+                    if (parentForNew) {
+                        const siblings = this.sections.filter(s => s.parentsectionid === parentForNew);
+                        return siblings.length > 0 ? Math.max(...siblings.map(s => s.sortorder)) + 1 : 1;
+                    }
+                    return this.sections.length > 0 ? Math.max(...this.sections.map(s => s.sortorder)) + 1 : 1;
+                })()
             };
         
         const modal = document.createElement("div");
@@ -1250,7 +1363,11 @@ export class ALM_TemplateCreationPCFType3V1 implements ComponentFramework.Standa
         `;
         
         const title = document.createElement("h2");
-        title.textContent = this.editingSectionId ? "Edit Section" : "Add Section";
+        title.textContent = this.editingSectionId
+            ? "Edit Section"
+            : parentForNew
+                ? "Add Sub-section"
+                : "Add Section";
         title.style.cssText = `
             margin: 0 0 24px 0;
             font-size: 20px;
@@ -1553,7 +1670,7 @@ export class ALM_TemplateCreationPCFType3V1 implements ComponentFramework.Standa
             `;
             const primaryColor = this.getPrimaryColor();
             parentItem.onmouseenter = () => {
-                parentItem.style.borderColor = primaryColor;
+                // parentItem.style.borderColor = primaryColor;
                 parentItem.style.boxShadow = "0 2px 4px rgba(0, 37, 129, 0.1)";
             };
             parentItem.onmouseleave = () => {
@@ -1696,7 +1813,7 @@ export class ALM_TemplateCreationPCFType3V1 implements ComponentFramework.Standa
                         // Check if fieldtype is "master" and show options value
                         const isMasterItem = field.fieldtype === "master";
                         const displayType = isMasterItem ? `master (${field.options || ""})` : field.fieldtype;
-                        details.textContent = `Type: ${displayType} | Sort Order: ${fieldMap.sortorder}`;
+                        details.textContent = `Type: ${displayType}`;
                         details.style.cssText = `
                             font-size: 12px;
                             color: #6B7280;
@@ -1711,7 +1828,7 @@ export class ALM_TemplateCreationPCFType3V1 implements ComponentFramework.Standa
                         buttons.style.cssText = "display: flex; gap: 6px;";
                         
                         const moveUpBtn = document.createElement("button");
-                        moveUpBtn.textContent = "↑";
+                        moveUpBtn.innerHTML = `<svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg" style="transform: rotate(180deg);"><path d="M5 7.5L10 12.5L15 7.5" stroke="#6B7280" stroke-width="1.66667" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
                         moveUpBtn.title = "Move Up";
                         moveUpBtn.style.cssText = `
                             padding: 6px 10px;
@@ -1737,7 +1854,7 @@ export class ALM_TemplateCreationPCFType3V1 implements ComponentFramework.Standa
                         };
                         
                         const moveDownBtn = document.createElement("button");
-                        moveDownBtn.textContent = "↓";
+                        moveDownBtn.innerHTML = `<svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M5 7.5L10 12.5L15 7.5" stroke="#6B7280" stroke-width="1.66667" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
                         moveDownBtn.title = "Move Down";
                         moveDownBtn.style.cssText = `
                             padding: 6px 10px;
@@ -1834,6 +1951,7 @@ export class ALM_TemplateCreationPCFType3V1 implements ComponentFramework.Standa
                         deleteBtn.onclick = async () => {
                             if (await this.showConfirm(`Delete field map for "${field.fieldlabel}"?`)) {
                                 this.fieldMaps = this.fieldMaps.filter(fm => fm.sectionfieldmapid !== fieldMap.sectionfieldmapid);
+                                this.syncFieldsFromFieldMaps();
                                 this.render();
                                 this.updateOutput();
                             }
@@ -1868,30 +1986,34 @@ export class ALM_TemplateCreationPCFType3V1 implements ComponentFramework.Standa
         const subSections = this.sections.filter(s => s.parentsectionid);
         const defaultSubSectionId = preSelectedSectionId || (subSections.length > 0 ? subSections[0].sectionid : "");
         
-        const defaultFieldId = this.fields.length > 0 ? this.fields[0].fieldid : "";
-        const defaultField = this.fields.find(f => f.fieldid === defaultFieldId);
-        
         // Calculate initial sort order for new field maps
         let initialSortOrder = 1;
         if (!existingFieldMap && defaultSubSectionId) {
-            const existingMapsForSection = this.fieldMaps.filter(fm => fm.sectionid === defaultSubSectionId);
+            const existingMapsForSection = [...this.fieldMaps].filter(fm => fm.sectionid === defaultSubSectionId);
             initialSortOrder = existingMapsForSection.length > 0 ? Math.max(...existingMapsForSection.map(fm => fm.sortorder)) + 1 : 1;
         }
         
         const fieldMap = existingFieldMap || {
             sectionfieldmapid: this.generateGuid(),
             sectionid: defaultSubSectionId,
-            fieldid: defaultFieldId,
+            fieldid: "",
             sortorder: initialSortOrder,
-            fieldlabel: defaultField?.fieldlabel || "",
-            fieldtype: defaultField?.fieldtype || "text",
-            options: defaultField?.options || null,
-            placeholders: defaultField?.placeholdertext || null,
-            unit: defaultField?.unit || null,
-            minvalue: defaultField?.minvalue || null,
-            maxvalue: defaultField?.maxvalue || null,
-            isrequired: defaultField?.isrequired || false
+            fieldlabel: "",
+            fieldtype: "text",
+            options: null,
+            placeholders: null,
+            unit: null,
+            minvalue: null,
+            maxvalue: null,
+            isrequired: false
         };
+
+        /** "Save & Add Another" commits to fieldMaps without re-rendering; cancel must roll back the modal session. */
+        const isNewFieldMapModal = !this.editingFieldMapId;
+        const fieldMapsSnapshotAtOpen: FieldMap[] | null = isNewFieldMapModal
+            ? this.fieldMaps.map((fm) => ({ ...fm }))
+            : null;
+        let committedFieldSaveThisSession = false;
         
         const modal = document.createElement("div");
         modal.style.cssText = `
@@ -1932,7 +2054,9 @@ export class ALM_TemplateCreationPCFType3V1 implements ComponentFramework.Standa
         modalContent.appendChild(title);
         
         const formData: Partial<FieldMap> & { [key: string]: any } = { ...fieldMap };
-        
+        // Modal binds placeholdertext; persisted field maps use placeholders
+        formData.placeholdertext = formData.placeholdertext ?? formData.placeholders ?? null;
+
         // If creating a new field map (not editing) and no fields exist, reset field properties for new field creation
         if (!existingFieldMap && this.fields.length === 0) {
             formData.fieldlabel = "";
@@ -1996,7 +2120,7 @@ export class ALM_TemplateCreationPCFType3V1 implements ComponentFramework.Standa
             formData.sectionid = sectionSelect.value;
             // Auto-calculate sort order when section changes (only for new field maps, not when editing)
             if (!this.editingFieldMapId) {
-                const existingMaps = this.fieldMaps.filter(fm => fm.sectionid === sectionSelect.value);
+                const existingMaps = [...this.fieldMaps].filter(fm => fm.sectionid === sectionSelect.value);
                 formData.sortorder = existingMaps.length > 0 ? Math.max(...existingMaps.map(fm => fm.sortorder)) + 1 : 1;
             }
         };
@@ -2210,7 +2334,7 @@ export class ALM_TemplateCreationPCFType3V1 implements ComponentFramework.Standa
                     box-sizing: border-box;
                     text-align: left;
                 `;
-                FIELD_TYPES.forEach(type => {
+                [...FIELD_TYPES].sort((a, b) => a.localeCompare(b)).forEach(type => {
                     const option = document.createElement("option");
                     option.value = type;
                     option.textContent = type;
@@ -2220,6 +2344,7 @@ export class ALM_TemplateCreationPCFType3V1 implements ComponentFramework.Standa
                     select.appendChild(option);
                 });
                 select.onchange = () => {
+                    const previousFieldType = formData.fieldtype;
                     formData.fieldtype = select.value;
                     // Show/hide master items dropdown
                     const existingMasterDiv = fieldCreateDiv.querySelector("#master-items-dropdown-container");
@@ -2241,8 +2366,10 @@ export class ALM_TemplateCreationPCFType3V1 implements ComponentFramework.Standa
                         if (existingMasterDiv) {
                             (existingMasterDiv as HTMLElement).style.display = "none";
                         }
-                        // Clear master item selection
-                        formData.options = null;
+                        // Only clear options when leaving master (dropdown etc. store options in the same field)
+                        if (previousFieldType === "master") {
+                            formData.options = null;
+                        }
                     }
                     
                     // Show/hide additional fields based on field type
@@ -2290,11 +2417,11 @@ export class ALM_TemplateCreationPCFType3V1 implements ComponentFramework.Standa
         
         // Additional fields for new field creation
         const additionalFields = [
-            { key: "options", label: "Options (comma-separated for dropdown/choice)", type: "text", showFor: ["dropdown", "choice"] },
+            { key: "options", label: "Options (comma-separated for dropdown)", type: "text", showFor: ["dropdown"] },
             { key: "placeholdertext", label: "Placeholder Text", type: "text", showFor: ["all"] },
-            { key: "unit", label: "Unit", type: "text", showFor: ["number", "continuous"] },
-            { key: "minvalue", label: "Min Value", type: "text", showFor: ["number", "continuous"] },
-            { key: "maxvalue", label: "Max Value", type: "text", showFor: ["number", "continuous"] }
+            { key: "unit", label: "Unit", type: "text", showFor: ["number"] },
+            { key: "minvalue", label: "Min Value", type: "text", showFor: ["number"] },
+            { key: "maxvalue", label: "Max Value", type: "text", showFor: ["number"] }
         ];
         
         additionalFields.forEach(field => {
@@ -2594,6 +2721,21 @@ export class ALM_TemplateCreationPCFType3V1 implements ComponentFramework.Standa
             });
         }
         
+        const revertNewFieldMapSessionIfNeeded = (): void => {
+            if (fieldMapsSnapshotAtOpen && !committedFieldSaveThisSession) {
+                this.fieldMaps = fieldMapsSnapshotAtOpen.map((fm) => ({ ...fm }));
+                this.syncFieldsFromFieldMaps();
+                this.updateOutput();
+            }
+        };
+
+        const dismissFieldMapModal = (revertNewFieldSession: boolean): void => {
+            if (revertNewFieldSession) revertNewFieldMapSessionIfNeeded();
+            document.body.removeChild(modal);
+            this.editingFieldMapId = null;
+            this.render();
+        };
+
         // Buttons
         const buttons = document.createElement("div");
         buttons.style.cssText = `
@@ -2623,9 +2765,7 @@ export class ALM_TemplateCreationPCFType3V1 implements ComponentFramework.Standa
         cancelBtn.onmouseleave = () => {
             cancelBtn.style.backgroundColor = "white";
         };
-        cancelBtn.onclick = () => {
-            document.body.removeChild(modal);
-        };
+        cancelBtn.onclick = () => dismissFieldMapModal(isNewFieldMapModal && !committedFieldSaveThisSession);
         
         // Helper function to save the current field
         const saveCurrentField = async (closeModal: boolean = true) => {
@@ -2747,21 +2887,22 @@ export class ALM_TemplateCreationPCFType3V1 implements ComponentFramework.Standa
                 }
             }
             
-            // Create the field map
+            // Create the field map (always merge from a fresh copy so saves are not stale after input reloads)
             const sectionfieldmapid = this.editingFieldMapId || this.generateGuid();
-            
+            const mapsNow = [...this.fieldMaps];
+
             // Automatically calculate sort order based on existing maps in the selected section
-            const existingMaps = this.fieldMaps.filter(fm => fm.sectionid === sectionId);
+            const existingMaps = mapsNow.filter(fm => fm.sectionid === sectionId);
             let sortOrder: number;
             if (this.editingFieldMapId) {
                 // When editing, keep the existing sort order
-                const existingMap = this.fieldMaps.find(fm => fm.sectionfieldmapid === this.editingFieldMapId);
+                const existingMap = mapsNow.find(fm => fm.sectionfieldmapid === this.editingFieldMapId);
                 sortOrder = existingMap?.sortorder || 1;
             } else {
                 // When creating new, set to the next available sort order
                 sortOrder = existingMaps.length > 0 ? Math.max(...existingMaps.map(fm => fm.sortorder)) + 1 : 1;
             }
-            
+
             const fieldMap: FieldMap = {
                 sectionfieldmapid: sectionfieldmapid,
                 sectionid: sectionId,
@@ -2778,11 +2919,15 @@ export class ALM_TemplateCreationPCFType3V1 implements ComponentFramework.Standa
             };
             
             if (this.editingFieldMapId) {
-                const index = this.fieldMaps.findIndex(fm => fm.sectionfieldmapid === this.editingFieldMapId);
-                this.fieldMaps[index] = fieldMap;
+                const index = mapsNow.findIndex(fm => fm.sectionfieldmapid === this.editingFieldMapId);
+                const updated = [...mapsNow];
+                updated[index] = fieldMap;
+                this.fieldMaps = updated;
             } else {
-                this.fieldMaps.push(fieldMap);
+                this.fieldMaps = [...mapsNow, fieldMap];
+                committedFieldSaveThisSession = true;
             }
+            this.syncFieldsFromFieldMaps();
             
             // Update output immediately
             this.updateOutput();
@@ -2852,8 +2997,8 @@ export class ALM_TemplateCreationPCFType3V1 implements ComponentFramework.Standa
             const masterItemsDiv = modalContent.querySelector("#master-items-dropdown-container");
             if (masterItemsDiv) masterItemsDiv.remove();
             
-            // Hide additional field containers
-            const additionalFieldKeys = ["options", "placeholdertext", "unit", "minvalue", "maxvalue"];
+            // Hide type-specific containers (not placeholder — showFor "all" keeps it visible for "text")
+            const additionalFieldKeys = ["options", "unit", "minvalue", "maxvalue"];
             additionalFieldKeys.forEach(key => {
                 const container = modalContent.querySelector(`#new-field-${key}-container`) as HTMLElement;
                 if (container) container.style.display = "none";
@@ -2904,17 +3049,13 @@ export class ALM_TemplateCreationPCFType3V1 implements ComponentFramework.Standa
             // But ensure output is updated to preserve any items added via "Save & Add Another"
             if (isEmpty) {
                 this.updateOutput(); // Ensure previously saved items are preserved
-                document.body.removeChild(modal);
-                this.editingFieldMapId = null;
-                this.render();
+                dismissFieldMapModal(false);
                 return;
             }
             
             // Otherwise, save the field normally
             if (await saveCurrentField(true)) {
-                document.body.removeChild(modal);
-                this.editingFieldMapId = null;
-                this.render();
+                dismissFieldMapModal(false);
             }
         };
         
@@ -2962,7 +3103,7 @@ export class ALM_TemplateCreationPCFType3V1 implements ComponentFramework.Standa
         
         modal.onclick = (e) => {
             if (e.target === modal) {
-                document.body.removeChild(modal);
+                dismissFieldMapModal(isNewFieldMapModal && !committedFieldSaveThisSession);
             }
         };
     }
@@ -3434,7 +3575,7 @@ export class ALM_TemplateCreationPCFType3V1 implements ComponentFramework.Standa
             text-align: left;
         `;
         
-        const fieldTypes = ["Text", "Dropdown", "Date", "Boolean", "Master"];
+        const fieldTypes = ["Text", "Dropdown", "Date", "Boolean", "Master", "Number", "Time"].sort((a, b) => a.localeCompare(b));
         fieldTypes.forEach(type => {
             const option = document.createElement("option");
             option.value = type;

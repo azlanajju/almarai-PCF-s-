@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <manifest>
-  <control namespace="nov" constructor="ALM_TemplateCreationPCFType1V1" version="0.0.1" display-name-key="ALM_TemplateCreationPCFType1V1" description-key="ALM_TemplateCreationPCFType1V1 description" control-type="standard" >
+  <control namespace="alm" constructor="ALMTemplateCreationPCFType1V2" version="0.0.1" display-name-key="ALMTemplateCreationPCFType1V2" description-key="ALMTemplateCreationPCFType1V2 description" control-type="standard" >
     <external-service-usage enabled="false">
     </external-service-usage>
     <!-- Input properties for edit mode -->
@@ -17,6 +17,7 @@
     <property name="fieldmapsOutput" display-name-key="Fieldmaps_Output" description-key="Output JSON for fieldmaps table" of-type="SingleLine.Text" usage="output" required="false" />
     <property name="headerFieldsOutput" display-name-key="HeaderFields_Output" description-key="Output JSON for header fields" of-type="SingleLine.Text" usage="output" required="false" />
     <property name="footerFieldsOutput" display-name-key="FooterFields_Output" description-key="Output JSON for footer fields" of-type="SingleLine.Text" usage="output" required="false" />
+    <property name="masterItemsOutput" display-name-key="MasterItems_Output" description-key="Comma-separated master item category names referenced by Master-type template fields and header/footer only" of-type="SingleLine.Text" usage="output" required="false" />
     <resources>
       <code path="index.ts" order="1"/>
     </resources>

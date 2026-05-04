@@ -8,13 +8,14 @@ import type { Root } from "react-dom/client";
 const ReactDOMClient = require("react-dom/client") as typeof import("react-dom/client");
 const { createRoot } = ReactDOMClient;
 
-export class ALM_ImageAnnotatorV1 implements ComponentFramework.StandardControl<IInputs, IOutputs> {
+export class ALMImageAnnotatorV2 implements ComponentFramework.StandardControl<IInputs, IOutputs> {
     private _notifyOutputChanged: () => void;
     private _container: HTMLDivElement;
     private _root: Root;
     private _annotatedImage: string | null = null;
     private _resetKey: number = 0;
     private _previousResetValue: boolean = false;
+    private _previousResetToken: string = "";
     private _notifyTimeout: number | null = null;
     private _lastTheme: { primaryColor: string; textColor: string; borderRadius: number } | null = null;
     private _shouldRender: boolean = true;
@@ -69,19 +70,23 @@ export class ALM_ImageAnnotatorV1 implements ComponentFramework.StandardControl<
         this._containerWidth = containerWidth;
         this._containerHeight = containerHeight;
 
-        // Handle reset control property
-        const resetValue = context.parameters.resetControl?.raw || false;
-        if (resetValue && !this._previousResetValue) {
-            // Reset triggered: clear outputs to empty string and increment reset key
-            this._annotatedImage = "";
-            this._resetKey += 1;
-            this._shouldRender = true;
-            // Clear any pending debounced notifications and notify immediately
-            if (this._notifyTimeout !== null) {
-                window.clearTimeout(this._notifyTimeout);
-                this._notifyTimeout = null;
-            }
-            this._notifyOutputChanged();
+        // Handle reset triggers.
+        // In Canvas apps, boolean pulses like false->true->false can be coalesced to the final value,
+        // so resetToken is provided as a reliable "change to trigger" input.
+        let resetTriggered = false;
+
+        const resetTokenRaw = context.parameters.resetToken?.raw;
+        const resetToken = resetTokenRaw == null ? "" : String(resetTokenRaw);
+        const resetTokenChanged = resetToken !== this._previousResetToken;
+        if (resetTokenChanged && resetToken !== "") {
+            this._triggerReset();
+            resetTriggered = true;
+        }
+        this._previousResetToken = resetToken;
+
+        const resetValue = context.parameters.resetControl?.raw === true;
+        if (!resetTriggered && resetValue && !this._previousResetValue) {
+            this._triggerReset();
         }
         this._previousResetValue = resetValue;
 
@@ -133,6 +138,17 @@ export class ALM_ImageAnnotatorV1 implements ComponentFramework.StandardControl<
         }
         this._notifyOutputChanged();
     };
+
+    private _triggerReset(): void {
+        this._annotatedImage = "";
+        this._resetKey += 1;
+        this._shouldRender = true;
+        if (this._notifyTimeout !== null) {
+            window.clearTimeout(this._notifyTimeout);
+            this._notifyTimeout = null;
+        }
+        this._notifyOutputChanged();
+    }
 
     private _debouncedNotify = () => {
         // Clear existing timeout
