@@ -1,12 +1,12 @@
 export const FIELD_NAME_MAP: { [key: string]: string } = {
-    "keyFindings": "KEY FINDINGS",
-    "findings": "KEY FINDINGS",
-    "correctivePreventiveActions": "CORRECTIVE & PREVENTIVE ACTIONS",
-    "correctiveActions": "CORRECTIVE & PREVENTIVE ACTIONS",
-    "preventiveActions": "CORRECTIVE & PREVENTIVE ACTIONS",
-    "actions": "CORRECTIVE & PREVENTIVE ACTIONS",
-    "effectiveness": "EFFECTIVENESS",
-    "evidence": "EVIDENCE",
+    "keyFindings": "Key Findings",
+    "findings": "Key Findings",
+    "correctivePreventiveActions": "Corrective & Preventive Actions",
+    "correctiveActions": "Corrective & Preventive Actions",
+    "preventiveActions": "Corrective & Preventive Actions",
+    "actions": "Corrective & Preventive Actions",
+    "effectiveness": "Effectiveness",
+    "evidence": "Evidence",
 };
 
 export const PLACEHOLDER_MAP: { [key: string]: string } = {
@@ -30,9 +30,9 @@ export function formatFieldName(name: string): string {
     }
     let formatted = name.replace(/([A-Z])/g, " $1").replace(/^./, (s) => s.toUpperCase()).trim();
     if (formatted.toLowerCase().includes("corrective") && formatted.toLowerCase().includes("preventive")) {
-        return "CORRECTIVE & PREVENTIVE ACTIONS";
+        return "Corrective & Preventive Actions";
     }
-    return formatted.toUpperCase();
+    return formatted;
 }
 
 export function loadInterFont(): void {
