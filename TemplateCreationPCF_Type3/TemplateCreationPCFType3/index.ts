@@ -67,7 +67,7 @@ const FIELD_TYPES = [
     "master"
 ];
 
-export class ALMTemplateCreationPCFType3V2 implements ComponentFramework.StandardControl<IInputs, IOutputs> {
+export class ALMTemplateCreationPCFType3V3 implements ComponentFramework.StandardControl<IInputs, IOutputs> {
     private context!: ComponentFramework.Context<IInputs>;
     private notifyOutputChanged!: () => void;
     private container!: HTMLDivElement;

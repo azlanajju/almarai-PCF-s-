@@ -10,7 +10,7 @@ import {
 import { buildMasterItemsOutputCsv, generateGuid, loadInterFont } from "./components/utils";
 import { render as rendererRender } from "./components/renderer";
 
-export class ALMTemplateCreationPCFType1V2 implements ComponentFramework.StandardControl<IInputs, IOutputs> {
+export class ALMTemplateCreationPCFType1V3 implements ComponentFramework.StandardControl<IInputs, IOutputs> {
     private context!: ComponentFramework.Context<IInputs>;
     private notifyOutputChanged!: () => void;
     private container!: HTMLDivElement;

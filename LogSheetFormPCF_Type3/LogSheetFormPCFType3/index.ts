@@ -11,7 +11,7 @@ import {
 import { fieldValueHasValue, generateGuid, loadInterFont } from "./components/utils";
 import { renderForm as rendererRenderForm, showError as rendererShowError } from "./components/renderer";
 
-export class ALMLogSheetFormPCFType3V1 implements ComponentFramework.StandardControl<IInputs, IOutputs> {
+export class ALMLogSheetFormPCFType3V3 implements ComponentFramework.StandardControl<IInputs, IOutputs> {
     private context!: ComponentFramework.Context<IInputs>;
     private notifyOutputChanged!: () => void;
     private container!: HTMLDivElement;
@@ -30,6 +30,7 @@ export class ALMLogSheetFormPCFType3V1 implements ComponentFramework.StandardCon
     private isUpdatingValues = false;
     private focusedElementId: string | null = null;
     private requiredControlHeight = 0;
+    private deferredHeightTimers: number[] = [];
 
     private get isViewMode(): boolean {
         const mode = this.context.parameters.displayMode?.raw?.trim()?.toLowerCase();
@@ -61,6 +62,11 @@ export class ALMLogSheetFormPCFType3V1 implements ComponentFramework.StandardCon
         this.notifyOutputChanged = notifyOutputChanged;
         this.container = container;
         loadInterFont();
+        try {
+            this.context.mode.trackContainerResize?.(true);
+        } catch {
+            // no-op
+        }
     }
 
     public updateView(context: ComponentFramework.Context<IInputs>): void {
@@ -157,6 +163,8 @@ export class ALMLogSheetFormPCFType3V1 implements ComponentFramework.StandardCon
 
     public destroy(): void {
         if (this.updateTimer) clearTimeout(this.updateTimer);
+        this.deferredHeightTimers.forEach((t) => clearTimeout(t));
+        this.deferredHeightTimers = [];
     }
 
     // ─── Data Loading ──────────────────────────────────────────────────────────
@@ -503,8 +511,9 @@ export class ALMLogSheetFormPCFType3V1 implements ComponentFramework.StandardCon
         };
 
         rendererRenderForm(this.container, ctx);
-        this.updateRequiredControlHeight();
-        this.updateOutput();
+        const heightChangedNow = this.updateRequiredControlHeight();
+        this.scheduleDeferredHeightChecks();
+        if (heightChangedNow) this.updateOutput();
         this.restoreFocus();
     }
 
@@ -532,16 +541,37 @@ export class ALMLogSheetFormPCFType3V1 implements ComponentFramework.StandardCon
     private updateOutput(): void {
         if (this.updateTimer) clearTimeout(this.updateTimer);
         this.updateTimer = window.setTimeout(() => {
+            this.updateRequiredControlHeight();
             this.notifyOutputChanged();
+            this.updateTimer = null;
         }, 300);
     }
 
-    private updateRequiredControlHeight(): void {
+    private updateRequiredControlHeight(): boolean {
         const main = this.container.firstElementChild as HTMLElement | null;
         const measuredHeight = main ? Math.ceil(main.scrollHeight) : Math.ceil(this.container.scrollHeight);
         const nextHeight = Math.max(0, measuredHeight);
         if (nextHeight !== this.requiredControlHeight) {
             this.requiredControlHeight = nextHeight;
+            return true;
         }
+        return false;
+    }
+
+    private scheduleDeferredHeightChecks(): void {
+        this.deferredHeightTimers.forEach((t) => clearTimeout(t));
+        this.deferredHeightTimers = [];
+
+        const schedule = (delayMs: number): void => {
+            const timer = window.setTimeout(() => {
+                const changed = this.updateRequiredControlHeight();
+                if (changed) this.updateOutput();
+            }, delayMs);
+            this.deferredHeightTimers.push(timer);
+        };
+
+        schedule(0);
+        schedule(80);
+        schedule(200);
     }
 }

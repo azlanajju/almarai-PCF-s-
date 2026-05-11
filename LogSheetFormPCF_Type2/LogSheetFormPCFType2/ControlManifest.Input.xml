@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <manifest>
-  <control namespace="LogSheet" constructor="ALMLogSheetFormPCFType2V1" version="0.0.1" display-name-key="ALMLogSheetFormPCFType2V1" description-key="ALMLogSheetFormPCFType2V1 - Row-based form layout" control-type="standard" >
+  <control namespace="LogSheet" constructor="ALMLogSheetFormPCFType2V3" version="0.0.1" display-name-key="ALMLogSheetFormPCFType2V3" description-key="ALMLogSheetFormPCFType2V3 - Row-based form layout" control-type="standard" >
     <external-service-usage enabled="false">
     </external-service-usage>
     

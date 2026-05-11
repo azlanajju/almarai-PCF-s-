@@ -568,7 +568,7 @@ function buildDataRow(
         fieldLabelCell.appendChild(asterisk);
     }
     fieldLabelCell.style.cssText = `
-        padding: 12px 16px; font-weight: 500; font-size: ${ctx.fontSize}px;
+        padding: 12px 16px; font-weight: 600; font-size: ${ctx.fontSize}px;
         line-height: 1.5; font-family: 'Inter', sans-serif; color: #1d1d1f;
         border-right: 1px solid #E5E7EB; background: #f9f9f9;
         width: ${MIN_FIELD_LABEL_COL_WIDTH}; min-width: ${MIN_FIELD_LABEL_COL_WIDTH}; vertical-align: top;

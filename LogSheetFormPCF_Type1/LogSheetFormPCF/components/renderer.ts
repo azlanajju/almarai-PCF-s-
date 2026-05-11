@@ -444,16 +444,16 @@ function renderSections(
         const sectionCard = document.createElement("div");
         sectionCard.className = "section-card-container";
         sectionCard.style.cssText = `
-            background: white; border-radius: 12px;
-            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+            background: #FFFFFF; border-radius: 12px;
+            border: 2px solid #E5E7EB;
             min-width: 0; width: 100%; max-width: 100%; overflow: visible;
-            transition: box-shadow 0.2s ease; position: relative;
+            transition: border-color 0.2s ease; position: relative;
         `;
 
         const sectionHeader = document.createElement("div");
         sectionHeader.style.cssText = `
-            background: ${ctx.sectionBackgroundColor || "#F5F5F7"}; padding: 16px 20px; cursor: pointer;
-            font-weight: 400; color: #1F2937;
+            background: #004687; padding: 16px 20px; cursor: pointer;
+            font-weight: 800; color: #FFFFFF;
             display: flex; align-items: center; gap: 12px;
             transition: all 0.2s ease; border-radius: 12px 12px 0 0;
             font-family: 'Inter', sans-serif; user-select: none;
@@ -462,12 +462,12 @@ function renderSections(
 
         const sectionNameSpan = document.createElement("span");
         sectionNameSpan.textContent = section.sectionName;
-        sectionNameSpan.style.cssText = `flex: 1; font-size: ${ctx.fontSize}px; font-family: 'Inter', sans-serif; text-align: left; user-select: none; -webkit-user-select: none; -moz-user-select: none; -ms-user-select: none;`;
+        sectionNameSpan.style.cssText = `flex: 1; font-size: ${ctx.fontSize + 1}px; font-weight: 800; color: #FFFFFF; font-family: 'Inter', sans-serif; text-align: left; user-select: none; -webkit-user-select: none; -moz-user-select: none; -ms-user-select: none;`;
 
         const chevronIcon = document.createElement("span");
         chevronIcon.innerHTML = `
             <svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <path d="M5 7.5L10 12.5L15 7.5" stroke="#6B7280" stroke-width="1.66667" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M5 7.5L10 12.5L15 7.5" stroke="#FFFFFF" stroke-width="1.66667" stroke-linecap="round" stroke-linejoin="round"/>
             </svg>
         `;
         chevronIcon.style.cssText = `
@@ -493,10 +493,14 @@ function renderSections(
         let isExpanded = false;
         sectionContent.style.display = "none";
         chevronIcon.style.transform = "rotate(-90deg)";
+        sectionHeader.style.borderRadius = "12px";
         sectionHeader.onclick = () => {
             isExpanded = !isExpanded;
             sectionContent.style.display = isExpanded ? "grid" : "none";
             chevronIcon.style.transform = isExpanded ? "rotate(0deg)" : "rotate(-90deg)";
+            sectionHeader.style.borderRadius = isExpanded ? "12px 12px 0 0" : "12px";
+            // Notify host so requiredControlHeight can be recalculated after expand/collapse.
+            ctx.updateOutput();
         };
 
         section.fields.forEach((field) => {
@@ -541,7 +545,7 @@ function renderField(
         label.appendChild(asterisk);
     }
     label.style.cssText = `
-        display: block; margin-bottom: 8px; font-weight: 500; color: #6B7280;
+        display: block; margin-bottom: 8px; font-weight: 600; color: #374151;
         font-size: ${ctx.fontSize}px; text-align: left; font-family: 'Inter', sans-serif;
     `;
 
@@ -632,7 +636,7 @@ function renderField(
                 masterLabel.appendChild(asterisk);
             }
             masterLabel.style.cssText = `
-                display: block; margin-bottom: 8px; font-weight: 500; color: #6B7280;
+                display: block; margin-bottom: 8px; font-weight: 600; color: #374151;
                 font-size: ${ctx.fontSize}px; text-align: left; font-family: 'Inter', sans-serif;
             `;
             masterFieldDiv.appendChild(masterLabel);

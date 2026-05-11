@@ -184,9 +184,30 @@ function createMasterCell(
     const innerRow = document.createElement("div");
     innerRow.style.cssText = "position: relative; width: 100%;";
 
+    const category = typeof field.data === "string" ? field.data : "";
+    const masterOptions = (category && masterDataCache[category]) ? masterDataCache[category] : [];
+
+    /** Empty string = cleared field; non-null string = valid canonical master label; null = invalid typed text. */
+    const resolveCanonicalMaster = (text: string): string | null => {
+        const t = text.trim();
+        if (!t) return "";
+        if (masterOptions.length === 0) return null;
+        const exact = masterOptions.find((o) => o === t);
+        if (exact !== undefined) return exact;
+        const ci = masterOptions.find((o) => o.toLowerCase() === t.toLowerCase());
+        return ci !== undefined ? ci : null;
+    };
+
     const input = document.createElement("input");
     input.type = "text";
-    input.value = value || "";
+    const initialRaw = value || "";
+    const initialResolved = resolveCanonicalMaster(initialRaw);
+    if (initialRaw.trim() && initialResolved === null) {
+        input.value = "";
+        if (!isViewMode) ctx.updateRowValue(rowIndex, fieldName, "");
+    } else {
+        input.value = initialResolved ?? "";
+    }
     input.placeholder = "Search or select…";
     input.setAttribute("autocomplete", "off");
     input.setAttribute("role", "combobox");
@@ -194,11 +215,31 @@ function createMasterCell(
     input.setAttribute("aria-autocomplete", "list");
     input.readOnly = isViewMode;
     input.style.cssText = `
-        width: 100%; height: 36px; padding: 8px 32px 8px 12px; border: 1px solid #E5E7EB; border-radius: 6px;
+        width: 100%; height: 36px; padding: 8px ${isViewMode ? "32px" : "52px"} 8px 12px; border: 1px solid #E5E7EB; border-radius: 6px;
         font-size: ${fontSize}px; font-family: 'Inter', sans-serif; box-sizing: border-box;
         background: ${isViewMode ? "#F5F5F7" : "#ffffff"}; color: ${isViewMode ? "#1F2937" : "#1F2937"};
         transition: border-color 0.2s ease; ${isViewMode ? "cursor: not-allowed;" : ""}
     `;
+
+    const clearBtn = document.createElement("button");
+    clearBtn.type = "button";
+    clearBtn.setAttribute("aria-label", "Clear selection");
+    clearBtn.textContent = "×";
+    clearBtn.style.cssText = `
+        position: absolute; right: 26px; top: 50%; transform: translateY(-50%);
+        width: 22px; height: 22px; padding: 0; margin: 0; border: none; border-radius: 4px;
+        background: transparent; color: #6B7280; font-size: ${Math.max(16, fontSize + 2)}px; line-height: 1;
+        cursor: pointer; display: none; align-items: center; justify-content: center;
+        font-family: 'Inter', sans-serif;
+    `;
+    clearBtn.addEventListener("mouseenter", () => {
+        clearBtn.style.backgroundColor = "#F3F4F6";
+        clearBtn.style.color = "#1F2937";
+    });
+    clearBtn.addEventListener("mouseleave", () => {
+        clearBtn.style.backgroundColor = "transparent";
+        clearBtn.style.color = "#6B7280";
+    });
 
     const chevron = document.createElement("span");
     chevron.textContent = "▾";
@@ -217,9 +258,6 @@ function createMasterCell(
         overflow-y: auto; box-shadow: 0 4px 12px rgba(0,0,0,0.15);
     `;
     dropdown.addEventListener("mousedown", (e) => e.preventDefault());
-
-    const category = typeof field.data === "string" ? field.data : "";
-    const masterOptions = (category && masterDataCache[category]) ? masterDataCache[category] : [];
 
     let removeGlobalScrollListener: (() => void) | undefined;
     const onReposition = () => {
@@ -262,6 +300,7 @@ function createMasterCell(
                     input.value = option;
                     ctx.updateRowValue(rowIndex, fieldName, option);
                     hideDropdown();
+                    syncClearVisibility();
                 });
                 dropdown.appendChild(div);
             });
@@ -279,9 +318,10 @@ function createMasterCell(
         wrapper.appendChild(dropdown);
     };
 
-    const showDropdown = () => {
+    /** `filter` narrows the list; pass "" to show every master option (e.g. reopening after a selection). */
+    const showDropdown = (filter = "") => {
         if (masterOptions.length === 0) return;
-        updateDropdown(input.value);
+        updateDropdown(filter);
         document.body.appendChild(dropdown);
         dropdown.style.display = "block";
         input.setAttribute("aria-expanded", "true");
@@ -290,31 +330,68 @@ function createMasterCell(
         window.addEventListener("resize", onReposition);
     };
 
+    const syncClearVisibility = (): void => {
+        if (isViewMode) return;
+        clearBtn.style.display = input.value.trim() ? "flex" : "none";
+    };
+
+    const commitMasterIfValid = (): void => {
+        const resolved = resolveCanonicalMaster(input.value);
+        if (resolved === null) {
+            input.value = "";
+            ctx.updateRowValue(rowIndex, fieldName, "");
+            syncClearVisibility();
+            return;
+        }
+        input.value = resolved;
+        ctx.updateRowValue(rowIndex, fieldName, resolved);
+        syncClearVisibility();
+    };
+
     if (!isViewMode) {
+        clearBtn.addEventListener("mousedown", (e) => e.preventDefault());
+        clearBtn.addEventListener("click", (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            input.value = "";
+            ctx.updateRowValue(rowIndex, fieldName, "");
+            hideDropdown();
+            syncClearVisibility();
+            input.focus();
+        });
+
         input.addEventListener("input", () => {
-            updateDropdown(input.value);
+            syncClearVisibility();
             if (input.value && masterOptions.length > 0) {
-                showDropdown();
+                showDropdown(input.value);
             } else {
                 hideDropdown();
             }
-            ctx.updateRowValue(rowIndex, fieldName, input.value);
         });
         input.addEventListener("focus", () => {
             input.style.borderColor = "#004687"; input.style.outline = "none";
-            if (masterOptions.length > 0) showDropdown();
+            if (masterOptions.length > 0) showDropdown("");
         });
         input.addEventListener("blur", () => {
-            setTimeout(() => hideDropdown(), 150);
             input.style.borderColor = "#E5E7EB";
+            setTimeout(() => {
+                hideDropdown();
+                commitMasterIfValid();
+            }, 150);
         });
         input.addEventListener("keydown", (e) => {
-            if (e.key === "Enter") { hideDropdown(); e.preventDefault(); }
+            if (e.key === "Enter") {
+                e.preventDefault();
+                hideDropdown();
+                commitMasterIfValid();
+            }
             if (e.key === "Escape") { hideDropdown(); }
         });
+        syncClearVisibility();
     }
 
     innerRow.appendChild(input);
+    if (!isViewMode) innerRow.appendChild(clearBtn);
     innerRow.appendChild(chevron);
     wrapper.appendChild(innerRow);
     wrapper.appendChild(dropdown);
@@ -441,10 +518,10 @@ function createBooleanCell(
 ): HTMLDivElement {
     const { isViewMode } = ctx;
     const wrapper = document.createElement("div");
-    wrapper.style.cssText = "display: flex; align-items: center; justify-content: center; height: 36px;";
+    wrapper.style.cssText = "display: flex; align-items: center; justify-content: flex-start; height: 32px; width: 100%;";
     const cb = document.createElement("input");
     cb.type = "checkbox"; cb.checked = value || false; cb.disabled = isViewMode;
-    cb.style.cssText = `width: 18px; height: 18px; cursor: ${isViewMode ? "not-allowed" : "pointer"};`;
+    cb.style.cssText = `width: 16px; height: 16px; margin: 0; cursor: ${isViewMode ? "not-allowed" : "pointer"};`;
     if (!isViewMode) cb.addEventListener("change", () => ctx.updateRowValue(rowIndex, fieldName, cb.checked));
     wrapper.appendChild(cb);
     return wrapper;

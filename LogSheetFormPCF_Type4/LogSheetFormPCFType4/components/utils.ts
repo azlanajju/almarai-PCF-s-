@@ -18,34 +18,44 @@ export function getFileLinkFromMaster(
     fileId: string
 ): string | null {
     if (!masterData || !fileId) return null;
-    const categoryKey = "Attachments";
-    if (masterData[categoryKey]?.Items) {
-        const items = masterData[categoryKey].Items;
-        if (items.length > 0 && typeof items[0] === "object" && items[0] !== null && !Array.isArray(items[0])) {
-            const fileItem = items.find(
-                (item: any) => item && typeof item === "object" && "key" in item && item.key === fileId
-            ) as { key: string; link: string } | undefined;
-            if (fileItem && "link" in fileItem && typeof fileItem.link === "string") {
-                return String(fileItem.link);
-            }
-        }
+    const categoryKey = Object.keys(masterData).find((k) => {
+        const n = k.trim().toLowerCase();
+        return n === "attachments" || n === "attachment";
+    });
+    if (!categoryKey || !masterData[categoryKey]?.Items) return null;
+    const items = masterData[categoryKey].Items;
+    if (items.length === 0 || typeof items[0] !== "object" || items[0] === null || Array.isArray(items[0])) return null;
+    const normalizedId = String(fileId).trim().toLowerCase();
+    const fileItem = items.find((item: any) => {
+        if (!item || typeof item !== "object") return false;
+        const itemId = item.key ?? item.fileId ?? item.fileid ?? item.id;
+        return itemId != null && String(itemId).trim().toLowerCase() === normalizedId;
+    }) as Record<string, unknown> | undefined;
+    if (fileItem) {
+        const link = fileItem.link ?? fileItem.url ?? fileItem.fileUrl ?? fileItem.path;
+        if (typeof link === "string" && link.trim()) return link.trim();
     }
     return null;
 }
 
 export function getFileNameFromMaster(masterData: MasterItemsData | null, fileId: string): string | null {
     if (!masterData || !fileId) return null;
-    const categoryKey = "Attachments";
-    if (masterData[categoryKey]?.Items) {
-        const items = masterData[categoryKey].Items;
-        if (items.length > 0 && typeof items[0] === "object" && items[0] !== null && !Array.isArray(items[0])) {
-            const fileItem = items.find(
-                (item: any) => item && typeof item === "object" && "key" in item && item.key === fileId
-            ) as { key: string; name?: string } | undefined;
-            if (fileItem && "name" in fileItem && typeof fileItem.name === "string" && fileItem.name.trim()) {
-                return String(fileItem.name).trim();
-            }
-        }
+    const categoryKey = Object.keys(masterData).find((k) => {
+        const n = k.trim().toLowerCase();
+        return n === "attachments" || n === "attachment";
+    });
+    if (!categoryKey || !masterData[categoryKey]?.Items) return null;
+    const items = masterData[categoryKey].Items;
+    if (items.length === 0 || typeof items[0] !== "object" || items[0] === null || Array.isArray(items[0])) return null;
+    const normalizedId = String(fileId).trim().toLowerCase();
+    const fileItem = items.find((item: any) => {
+        if (!item || typeof item !== "object") return false;
+        const itemId = item.key ?? item.fileId ?? item.fileid ?? item.id;
+        return itemId != null && String(itemId).trim().toLowerCase() === normalizedId;
+    }) as Record<string, unknown> | undefined;
+    if (fileItem) {
+        const name = fileItem.name ?? fileItem.fileName ?? fileItem.filename;
+        if (typeof name === "string" && name.trim()) return name.trim();
     }
     return null;
 }

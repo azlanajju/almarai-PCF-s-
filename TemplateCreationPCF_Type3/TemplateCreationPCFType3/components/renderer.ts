@@ -167,8 +167,8 @@ function renderTemplateForm(container: HTMLDivElement): void {
         }
         
         const fields = [
-            { key: "templatename", label: "Template Name", type: "text", required: true },
-            { key: "description", label: "Description/Instructions", type: "textarea", required: false }
+            { key: "templatename", label: "Logsheet Name", type: "text", required: true },
+            { key: "description", label: "Logsheet Description", type: "textarea", required: false }
         ];
         
         fields.forEach(field => {

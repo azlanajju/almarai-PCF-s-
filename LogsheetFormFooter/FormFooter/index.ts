@@ -3,7 +3,7 @@ import { FooterFields, FooterRow, RenderContext } from "./components/types";
 import { loadInterFont } from "./components/utils";
 import { render } from "./components/renderer";
 
-export class ALMLSFormFooterV1 implements ComponentFramework.StandardControl<IInputs, IOutputs> {
+export class ALMLSFormFooterV11 implements ComponentFramework.StandardControl<IInputs, IOutputs> {
     private readonly overlayNamespace = `ftr-${Math.random().toString(36).slice(2)}`;
     private context!: ComponentFramework.Context<IInputs>;
     private notifyOutputChanged!: () => void;

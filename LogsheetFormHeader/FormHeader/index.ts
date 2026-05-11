@@ -3,7 +3,7 @@ import { HeaderField, HeaderFields, RenderContext } from "./components/types";
 import { loadInterFont } from "./components/utils";
 import { render as rendererRender } from "./components/renderer";
 
-export class ALMFormHeaderV3 implements ComponentFramework.StandardControl<IInputs, IOutputs> {
+export class ALMFormHeaderV1 implements ComponentFramework.StandardControl<IInputs, IOutputs> {
     private readonly overlayNamespace = `hdr-${Math.random().toString(36).slice(2)}`;
     private context!: ComponentFramework.Context<IInputs>;
     private notifyOutputChanged!: () => void;

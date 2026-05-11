@@ -14,6 +14,7 @@ import {
 
 /** Minimum width for table cells (headers, row labels, field cells). */
 const CELL_MIN_WIDTH = "150px";
+const CELL_FIXED_WIDTH = "220px";
 
 function isNumberOutOfRange(cell: Cell, cellValue: CellValue | undefined): boolean {
     if (!cellValue || cellValue.value === null || cellValue.value === undefined || cellValue.value === "") return false;
@@ -173,6 +174,7 @@ function createBaseTable(): HTMLTableElement {
     const table = document.createElement("table");
     table.style.cssText = `
         width: 100%; border-collapse: collapse; background: white;
+        table-layout: fixed;
         border-radius: 12px; overflow: hidden;
         box-shadow: 0 2px 8px rgba(0,0,0,0.06); border: 0.5px solid #E5E7EB;
     `;
@@ -201,7 +203,7 @@ function createHeaderRow(_templateName: string, columnCells: Cell[], fontSize: n
         padding: 16px 20px; text-align: left; color: white; font-weight: 600;
         font-size: ${fontSize}px; font-family: 'Inter', sans-serif;
         border-right: 1px solid rgba(255,255,255,0.2);
-        min-width: ${CELL_MIN_WIDTH};
+        min-width: ${CELL_MIN_WIDTH}; width: ${CELL_FIXED_WIDTH}; max-width: ${CELL_FIXED_WIDTH};
     `;
     headerRow.appendChild(sectionHeader);
 
@@ -218,7 +220,7 @@ function createHeaderRow(_templateName: string, columnCells: Cell[], fontSize: n
             padding: 16px 20px; text-align: left; color: white; font-weight: 600;
             font-size: ${fontSize}px; font-family: 'Inter', sans-serif;
             border-right: 1px solid rgba(255,255,255,0.2);
-            min-width: ${CELL_MIN_WIDTH};
+            min-width: ${CELL_MIN_WIDTH}; width: ${CELL_FIXED_WIDTH}; max-width: ${CELL_FIXED_WIDTH};
         `;
         headerRow.appendChild(cellHeader);
     });
@@ -260,15 +262,20 @@ function renderTableRowFromCell(
         rowLabelCell.appendChild(asterisk);
     }
     rowLabelCell.style.cssText = `
-        padding: 16px 20px; font-weight: 500; font-size: ${ctx.fontSize}px;
+        padding: 16px 20px; font-weight: 600; font-size: ${ctx.fontSize}px;
         color: #1d1d1f; border-right: 1px solid #E5E7EB; background: #f9f9f9; text-align: left;
-        min-width: ${CELL_MIN_WIDTH};
+        min-width: ${CELL_MIN_WIDTH}; width: ${CELL_FIXED_WIDTH}; max-width: ${CELL_FIXED_WIDTH};
+        overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
     `;
     row.appendChild(rowLabelCell);
 
     columnCells.forEach((columnCell) => {
         const inputCell = document.createElement("td");
-        inputCell.style.cssText = `padding: 10px 10px; border-right: 1px solid #E5E7EB; min-width: ${CELL_MIN_WIDTH};`;
+        inputCell.style.cssText = `
+            padding: 10px 10px; border-right: 1px solid #E5E7EB;
+            min-width: ${CELL_MIN_WIDTH}; width: ${CELL_FIXED_WIDTH}; max-width: ${CELL_FIXED_WIDTH};
+            overflow: hidden;
+        `;
 
         const rowsInSection = allCells.filter(
             (c) => c.sectionId === rowCell.sectionId && c.cellType.toLowerCase() === "row"
@@ -535,7 +542,7 @@ function createAttachmentInput(
     ctx: RenderContext
 ): HTMLDivElement {
     const container = document.createElement("div");
-    container.style.cssText = "position: relative; width: 100%;";
+    container.style.cssText = "position: relative; width: 100%; min-width: 0; max-width: 100%; overflow: hidden;";
 
     const isReadOnly = ctx.isViewMode;
     let existingFileId: string | null = null;
@@ -611,15 +618,17 @@ function createAttachmentInput(
         justify-content: space-between; gap: 12px;
         cursor: ${isReadOnly ? "not-allowed" : existingFileId ? "default" : "pointer"};
         transition: all 0.2s ease; font-size: ${ctx.fontSize}px; font-family: 'Inter', sans-serif;
+        min-width: 0; max-width: 100%; overflow: hidden;
     `;
 
     const fileInfo = document.createElement("div");
-    fileInfo.style.cssText = "flex: 1; display: flex; align-items: center; gap: 8px; overflow: hidden;";
+    fileInfo.style.cssText = "flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; overflow: hidden;";
     const fileIcon = document.createElement("span");
     fileIcon.innerHTML = "📎";
     fileIcon.style.cssText = `font-size: ${ctx.fontSize}px; flex-shrink: 0;`;
     const fileNameText = document.createElement("span");
     fileNameText.style.cssText = `
+        flex: 1; min-width: 0; display: block;
         font-size: ${ctx.fontSize}px; color: ${existingFileName ? "#1F2937" : "#6B7280"};
         overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: 'Inter', sans-serif;
     `;

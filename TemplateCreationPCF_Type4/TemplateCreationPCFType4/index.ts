@@ -43,7 +43,7 @@ interface HeaderFooterField {
 }
 type HeaderFooterFields = Record<string, HeaderFooterField>;
 
-export class ALMTemplateCreationPCFType4V2 implements ComponentFramework.StandardControl<IInputs, IOutputs> {
+export class ALMTemplateCreationPCFType4V3 implements ComponentFramework.StandardControl<IInputs, IOutputs> {
     private context!: ComponentFramework.Context<IInputs>;
     private notifyOutputChanged!: () => void;
     private container!: HTMLDivElement;
@@ -538,8 +538,8 @@ export class ALMTemplateCreationPCFType4V2 implements ComponentFramework.Standar
         }
         
         const fields = [
-            { key: "templatename", label: "Template Name", type: "text", required: true },
-            { key: "instructions", label: "Template Description", type: "textarea", required: false }
+            { key: "templatename", label: "Logsheet Name", type: "text", required: true },
+            { key: "instructions", label: "Logsheet Description", type: "textarea", required: false }
         ];
         
         fields.forEach(field => {
@@ -3298,6 +3298,7 @@ export class ALMTemplateCreationPCFType4V2 implements ComponentFramework.Standar
         };
         cancelBtn.onclick = () => {
             document.body.removeChild(modal);
+            this.render();
         };
         
         const saveBtn = document.createElement("button");
@@ -3320,42 +3321,38 @@ export class ALMTemplateCreationPCFType4V2 implements ComponentFramework.Standar
         saveBtn.onmouseleave = () => {
             saveBtn.style.opacity = "1";
         };
-        saveBtn.onclick = async () => {
-            // Check if using existing field mode
+        const saveField = async (closeModal: boolean): Promise<boolean> => {
             const isUsingExisting = formData._fieldMode === "existing";
-            
+
             if (!formData.sectionid) {
                 await this.showAlert("Please select a section");
-                return;
+                return false;
             }
-            
+
             if (isUsingExisting) {
-                // Using existing field - validate that a field is selected
-                const fieldSelect = fieldSelectDiv.querySelector("select") as HTMLSelectElement;
-                if (!fieldSelect || !fieldSelect.value) {
+                const fieldSelectEl = fieldSelectDiv.querySelector("select") as HTMLSelectElement;
+                if (!fieldSelectEl || !fieldSelectEl.value) {
                     await this.showAlert("Please select an existing field");
-                    return;
+                    return false;
                 }
             } else {
-                // Creating new field - validate required fields
                 if (!formData.fieldlabel || !formData.fieldtype) {
                     await this.showAlert("Please fill in required fields");
-                    return;
+                    return false;
                 }
-                
+
                 const optionsRequiredTypes = ["dropdown", "selections"];
                 if (optionsRequiredTypes.includes(String(formData.fieldtype)) && !formData.options) {
                     await this.showAlert(`Please provide options for ${String(formData.fieldtype)} field type`);
-                    return;
+                    return false;
                 }
             }
-            
-            // Set sort order if new field
+
             if (!this.editingFieldMapId) {
                 const sectionFields = this.fieldmaps.filter(f => f.sectionid === formData.sectionid);
                 formData.sortorder = sectionFields.length > 0 ? Math.max(...sectionFields.map(f => f.sortorder)) + 1 : 1;
             }
-            
+
             if (this.editingFieldMapId) {
                 const index = this.fieldmaps.findIndex(f => f.fieldid === this.editingFieldMapId);
                 this.fieldmaps[index] = {
@@ -3369,7 +3366,6 @@ export class ALMTemplateCreationPCFType4V2 implements ComponentFramework.Standar
                     sortorder: Number(formData.sortorder)
                 };
             } else {
-                // Always generate new fieldid for new fieldmap entry (even when reusing existing field properties)
                 this.fieldmaps.push({
                     fieldid: this.generateGuid(),
                     sectionid: String(formData.sectionid),
@@ -3381,13 +3377,52 @@ export class ALMTemplateCreationPCFType4V2 implements ComponentFramework.Standar
                     sortorder: Number(formData.sortorder)
                 });
             }
-            
-            document.body.removeChild(modal);
-            this.editingFieldMapId = null;
-            this.render();
+
             this.updateOutput();
+            if (closeModal) {
+                document.body.removeChild(modal);
+                this.editingFieldMapId = null;
+                this.render();
+            }
+            return true;
         };
-        
+
+        saveBtn.onclick = async () => {
+            await saveField(true);
+        };
+
+        if (!this.editingFieldMapId) {
+            const addAnotherBtn = document.createElement("button");
+            addAnotherBtn.textContent = "Save & Add Another";
+            addAnotherBtn.style.cssText = `
+                padding: 8px 16px;
+                background: #107c10;
+                color: white;
+                border: none;
+                border-radius: 8px;
+                font-size: 13px;
+                font-weight: 600;
+                cursor: pointer;
+                font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
+                transition: opacity 0.2s ease;
+            `;
+            addAnotherBtn.onmouseenter = () => {
+                addAnotherBtn.style.opacity = "0.9";
+            };
+            addAnotherBtn.onmouseleave = () => {
+                addAnotherBtn.style.opacity = "1";
+            };
+            addAnotherBtn.onclick = async () => {
+                const saved = await saveField(false);
+                if (!saved) return;
+                switchTab("create");
+                formData.fieldid = this.generateGuid();
+                formData.sortorder = Number(formData.sortorder || 0) + 1;
+                if (fieldLabelInput) fieldLabelInput.focus();
+            };
+            buttons.appendChild(addAnotherBtn);
+        }
+
         buttons.appendChild(cancelBtn);
         buttons.appendChild(saveBtn);
         modalContent.appendChild(buttons);

@@ -80,8 +80,8 @@ function renderTemplateForm(container: HTMLDivElement, ctx: RenderContext): void
     if (!ctx.template.lstemplateid) ctx.updateTemplate("lstemplateid", ctx.generateGuid());
 
     const fields: Array<{ key: keyof Template; label: string; type: string; required: boolean }> = [
-        { key: "lstemplatename", label: "Template Name", type: "text", required: true },
-        { key: "instructions", label: "Template Description", type: "textarea", required: false },
+        { key: "lstemplatename", label: "Logsheet Name", type: "text", required: true },
+        { key: "instructions", label: "Logsheet Description", type: "textarea", required: false },
     ];
 
     fields.forEach((field) => {
@@ -114,7 +114,10 @@ function renderTemplateForm(container: HTMLDivElement, ctx: RenderContext): void
         }
         const val = ctx.template[field.key];
         input.value = val !== undefined && val !== null ? String(val) : "";
-        input.oninput = () => ctx.updateTemplate(field.key, input.value);
+        input.oninput = () => {
+            ctx.updateTemplate(field.key, input.value);
+            ctx.updateOutput();
+        };
         fieldDiv.appendChild(input);
         form.appendChild(fieldDiv);
     });
@@ -560,13 +563,42 @@ function showFieldmapModal(ctx: RenderContext, preSelectedSectionId?: string): v
             fieldmap.sortorder = maps.length > 0 ? Math.max(...maps.map((fm) => fm.sortorder)) + 1 : 1;
         }
     };
-    modalContent.appendChild(createFormGroup("Section *", () => sectionSelect));
+    const sectionGroup = createFormGroup("Section *", () => sectionSelect);
+
+    const getUniqueFields = (): FieldMap[] => {
+        const unique = new Map<string, FieldMap>();
+        ctx.getFieldmaps().forEach((fm) => {
+            const key = [
+                fm.fieldlabel,
+                fm.fieldtype,
+                fm.options || "",
+                fm.hinttexts || "",
+                fm.unit || "",
+                fm.minvalue || "",
+                fm.maxvalue || "",
+                fm.isrequired ? "1" : "0",
+            ].join("|");
+            if (!unique.has(key)) unique.set(key, { ...fm });
+        });
+        return Array.from(unique.values());
+    };
+
+    const existingFields = getUniqueFields();
+    const canUseExisting = !ctx.editingFieldMapId && existingFields.length > 0;
+    let isUsingExistingMode = false;
+    let selectedExistingField = "";
+
+    let fieldSelectContainer: HTMLDivElement | null = null;
+    let fieldSelect: HTMLSelectElement | null = null;
+    let createNewTab: HTMLButtonElement | null = null;
+    let useExistingTab: HTMLButtonElement | null = null;
 
     // Field label
     const fieldLabelInput = createTextInput(String(fieldmap.fieldlabel || ""));
     fieldLabelInput.id = "fieldmap-fieldlabel";
     fieldLabelInput.oninput = () => { fieldmap.fieldlabel = fieldLabelInput.value; };
-    modalContent.appendChild(createFormGroup("Field Label *", () => fieldLabelInput));
+    const fieldLabelGroup = createFormGroup("Field Label *", () => fieldLabelInput);
+    modalContent.appendChild(fieldLabelGroup);
 
     // Field type
     const fieldTypeSelect = document.createElement("select");
@@ -582,7 +614,8 @@ function showFieldmapModal(ctx: RenderContext, preSelectedSectionId?: string): v
         fieldmap.fieldtype = fieldTypeSelect.value;
         updateFieldTypeDependentFields(modalContent, fieldmap, fieldTypeSelect.value, ctx);
     };
-    modalContent.appendChild(createFormGroup("Field Type *", () => fieldTypeSelect));
+    const fieldTypeGroup = createFormGroup("Field Type *", () => fieldTypeSelect);
+    modalContent.appendChild(fieldTypeGroup);
 
     // Additional fields
     const additionalFieldsContainer = document.createElement("div");
@@ -590,6 +623,104 @@ function showFieldmapModal(ctx: RenderContext, preSelectedSectionId?: string): v
     modalContent.appendChild(additionalFieldsContainer);
     updateFieldTypeDependentFields(modalContent, fieldmap, String(fieldmap.fieldtype || "text"), ctx);
     setAdditionalFieldValues(modalContent, fieldmap);
+
+    let addAnotherBtn: HTMLButtonElement | null = null;
+    const switchFieldMode = (mode: "create" | "existing"): void => {
+        isUsingExistingMode = mode === "existing";
+        if (createNewTab && useExistingTab) {
+            if (mode === "create") {
+                createNewTab.style.borderBottomColor = PRIMARY_COLOR;
+                createNewTab.style.color = PRIMARY_COLOR;
+                useExistingTab.style.borderBottomColor = "transparent";
+                useExistingTab.style.color = "#6B7280";
+            } else {
+                useExistingTab.style.borderBottomColor = PRIMARY_COLOR;
+                useExistingTab.style.color = PRIMARY_COLOR;
+                createNewTab.style.borderBottomColor = "transparent";
+                createNewTab.style.color = "#6B7280";
+            }
+        }
+        if (fieldSelectContainer) fieldSelectContainer.style.display = mode === "existing" ? "block" : "none";
+        fieldLabelGroup.style.display = mode === "existing" ? "none" : "block";
+        fieldTypeGroup.style.display = mode === "existing" ? "none" : "block";
+        additionalFieldsContainer.style.display = mode === "existing" ? "none" : "block";
+        if (addAnotherBtn) addAnotherBtn.style.display = mode === "existing" ? "none" : "inline-block";
+    };
+
+    if (!ctx.editingFieldMapId) {
+        const modeTabs = document.createElement("div");
+        modeTabs.style.cssText = "display: flex; border-bottom: 1px solid #E5E7EB; margin-bottom: 20px;";
+
+        createNewTab = document.createElement("button");
+        createNewTab.type = "button";
+        createNewTab.textContent = "Create New";
+        createNewTab.style.cssText = `
+            flex: 1; padding: 10px 14px; background: transparent; border: none;
+            border-bottom: 2px solid ${PRIMARY_COLOR}; color: ${PRIMARY_COLOR};
+            font-size: 13px; font-weight: 600; cursor: pointer;
+        `;
+
+        useExistingTab = document.createElement("button");
+        useExistingTab.type = "button";
+        useExistingTab.textContent = "Use Existing";
+        useExistingTab.style.cssText = `
+            flex: 1; padding: 10px 14px; background: transparent; border: none;
+            border-bottom: 2px solid transparent; color: ${canUseExisting ? "#6B7280" : "#9CA3AF"};
+            font-size: 13px; font-weight: 600; cursor: ${canUseExisting ? "pointer" : "not-allowed"};
+        `;
+        if (!canUseExisting) useExistingTab.disabled = true;
+
+        modeTabs.appendChild(createNewTab);
+        modeTabs.appendChild(useExistingTab);
+        modalContent.insertBefore(modeTabs, fieldLabelGroup);
+
+        fieldSelectContainer = document.createElement("div");
+        fieldSelectContainer.style.cssText = "margin-bottom: 20px; display: none;";
+        const existingLabel = document.createElement("label");
+        existingLabel.textContent = "Select Existing Field *";
+        existingLabel.style.cssText = "display: block; margin-bottom: 8px; font-weight: 600; color: #1F2937; font-size: 14px;";
+        fieldSelectContainer.appendChild(existingLabel);
+
+        fieldSelect = document.createElement("select");
+        fieldSelect.style.cssText = inputStyle();
+        const emptyOpt = document.createElement("option");
+        emptyOpt.value = "";
+        emptyOpt.textContent = "-- Select Field --";
+        fieldSelect.appendChild(emptyOpt);
+        existingFields.forEach((f, index) => {
+            const opt = document.createElement("option");
+            opt.value = String(index);
+            opt.textContent = `${f.fieldlabel} (${f.fieldtype})`;
+            fieldSelect!.appendChild(opt);
+        });
+        fieldSelect.onchange = () => {
+            selectedExistingField = fieldSelect!.value;
+            const idx = Number(selectedExistingField);
+            const selected = Number.isNaN(idx) ? null : existingFields[idx];
+            if (!selected) return;
+            fieldmap.fieldlabel = selected.fieldlabel;
+            fieldmap.fieldtype = selected.fieldtype;
+            fieldmap.options = selected.options || null;
+            fieldmap.hinttexts = selected.hinttexts || null;
+            fieldmap.unit = selected.unit || null;
+            fieldmap.minvalue = selected.minvalue || null;
+            fieldmap.maxvalue = selected.maxvalue || null;
+            fieldmap.isrequired = selected.isrequired === true;
+            fieldLabelInput.value = selected.fieldlabel;
+            fieldTypeSelect.value = selected.fieldtype;
+            updateFieldTypeDependentFields(modalContent, fieldmap, selected.fieldtype, ctx);
+            setAdditionalFieldValues(modalContent, fieldmap);
+        };
+        fieldSelectContainer.appendChild(fieldSelect);
+        modalContent.insertBefore(fieldSelectContainer, fieldLabelGroup);
+
+        createNewTab.onclick = () => switchFieldMode("create");
+        useExistingTab.onclick = () => {
+            if (canUseExisting) switchFieldMode("existing");
+        };
+    }
+
+    modalContent.insertBefore(sectionGroup, fieldLabelGroup);
 
     // Buttons
     const buttons = createButtonRow();
@@ -600,6 +731,10 @@ function showFieldmapModal(ctx: RenderContext, preSelectedSectionId?: string): v
         const ft = modalContent.querySelector("#fieldmap-fieldtype") as HTMLSelectElement;
 
         if (!sc?.value) { await showAlert("Please select a section"); return false; }
+        if (isUsingExistingMode && !selectedExistingField) {
+            await showAlert("Please select an existing field");
+            return false;
+        }
         if (!fl?.value.trim()) { await showAlert("Please fill in Field Label"); return false; }
         if (!ft?.value) { await showAlert("Please select a Field Type"); return false; }
 
@@ -674,28 +809,35 @@ function showFieldmapModal(ctx: RenderContext, preSelectedSectionId?: string): v
 
     // Save & Add Another (only for new fields)
     if (!ctx.editingFieldMapId) {
-        const addAnotherBtn = document.createElement("button");
-        addAnotherBtn.textContent = "Save & Add Another";
-        addAnotherBtn.style.cssText = `
+        const saveAndAddAnotherBtn = document.createElement("button");
+        addAnotherBtn = saveAndAddAnotherBtn;
+        saveAndAddAnotherBtn.textContent = "Save & Add Another";
+        saveAndAddAnotherBtn.style.cssText = `
             padding: 8px 16px; background: #107c10; color: white; border: none; border-radius: 8px;
             font-size: 13px; font-weight: 600; cursor: pointer; font-family: 'Inter', sans-serif; transition: opacity 0.2s ease;
         `;
-        addAnotherBtn.onmouseenter = () => { addAnotherBtn.style.opacity = "0.9"; };
-        addAnotherBtn.onmouseleave = () => { addAnotherBtn.style.opacity = "1"; };
-        addAnotherBtn.onclick = async () => {
+        saveAndAddAnotherBtn.onmouseenter = () => { saveAndAddAnotherBtn.style.opacity = "0.9"; };
+        saveAndAddAnotherBtn.onmouseleave = () => { saveAndAddAnotherBtn.style.opacity = "1"; };
+        saveAndAddAnotherBtn.onclick = async () => {
             if (await saveCurrentFieldmap(false)) {
                 const flInput = modalContent.querySelector("#fieldmap-fieldlabel") as HTMLInputElement;
                 const ftSel = modalContent.querySelector("#fieldmap-fieldtype") as HTMLSelectElement;
                 if (flInput) flInput.value = "";
-                if (ftSel) { ftSel.value = "text"; fieldmap.fieldtype = "text"; updateFieldTypeDependentFields(modalContent, fieldmap, "text", ctx); }
                 fieldmap.fieldid = ctx.generateGuid();
                 fieldmap.fieldlabel = ""; fieldmap.fieldtype = "text"; fieldmap.options = null;
                 fieldmap.hinttexts = null; fieldmap.unit = null; fieldmap.minvalue = null;
                 fieldmap.maxvalue = null; fieldmap.isrequired = false;
+                if (ftSel) {
+                    ftSel.value = "text";
+                    updateFieldTypeDependentFields(modalContent, fieldmap, "text", ctx);
+                }
+                if (fieldSelect) fieldSelect.value = "";
+                selectedExistingField = "";
+                switchFieldMode("create");
                 if (flInput) flInput.focus();
             }
         };
-        buttons.appendChild(addAnotherBtn);
+        buttons.appendChild(saveAndAddAnotherBtn);
     }
 
     const cancelBtn = makeCancelBtn();

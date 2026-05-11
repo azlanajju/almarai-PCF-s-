@@ -101,29 +101,73 @@ function createMasterInput(fieldName: string, field: HeaderField, ctx: RenderCon
     const innerRow = document.createElement("div");
     innerRow.style.cssText = "position: relative; width: 100%;";
 
+    const category = typeof field.data === "string" ? field.data : "";
+    const masterOptions: string[] = (category && masterDataCache[category])
+        ? masterDataCache[category]
+        : (MASTER_DATA_FALLBACK[category] || []);
+
+    /** Empty string = cleared field; non-null string = valid canonical master label; null = invalid typed text. */
+    const resolveCanonicalMaster = (text: string): string | null => {
+        const t = text.trim();
+        if (!t) return "";
+        if (masterOptions.length === 0) return null;
+        const exact = masterOptions.find((o) => o === t);
+        if (exact !== undefined) return exact;
+        const ci = masterOptions.find((o) => o.toLowerCase() === t.toLowerCase());
+        return ci !== undefined ? ci : null;
+    };
+
+    const initialRaw = fieldValues[fieldName] !== undefined
+        ? (typeof fieldValues[fieldName] === "string" ? fieldValues[fieldName] as string : "")
+        : (typeof field.data === "string" ? field.data : "");
+    const initialResolved = resolveCanonicalMaster(initialRaw);
+
     const input = document.createElement("input");
     input.type = "text";
     input.setAttribute("autocomplete", "off");
     input.setAttribute("role", "combobox");
     input.setAttribute("aria-expanded", "false");
     input.setAttribute("aria-autocomplete", "list");
-    const iv = fieldValues[fieldName] !== undefined
-        ? (typeof fieldValues[fieldName] === "string" ? fieldValues[fieldName] as string : "")
-        : (typeof field.data === "string" ? field.data : "");
-    input.value = iv || "";
+    if (initialRaw.trim() && initialResolved === null) {
+        input.value = "";
+        if (!isViewMode) ctx.updateFieldValue(fieldName, "");
+    } else {
+        input.value = initialResolved ?? "";
+    }
+    input.placeholder = "Search or select…";
     input.style.cssText = `
-        width: 100%; height: 38px; padding: 12px 36px 12px 16px; border: 1px solid #E5E7EB; border-radius: 8px;
+        width: 100%; height: 38px; padding: 12px ${isViewMode ? "36px" : "56px"} 12px 16px; border: 1px solid #E5E7EB; border-radius: 8px;
         font-size: ${fontSize}px; box-sizing: border-box; font-family: 'Inter', sans-serif; transition: all 0.2s ease;
         background: ${isViewMode ? "#F5F5F7" : "#faf9f7"}; text-align: left;
         color: ${isViewMode ? "#1F2937" : "#1F2937"}; ${isViewMode ? "cursor: not-allowed;" : ""}
     `;
     input.readOnly = isViewMode;
 
+    const clearBtn = document.createElement("button");
+    clearBtn.type = "button";
+    clearBtn.setAttribute("aria-label", "Clear selection");
+    clearBtn.textContent = "×";
+    clearBtn.style.cssText = `
+        position: absolute; right: 28px; top: 50%; transform: translateY(-50%);
+        width: 22px; height: 22px; padding: 0; margin: 0; border: none; border-radius: 4px;
+        background: transparent; color: #6B7280; font-size: ${Math.max(16, fontSize + 2)}px; line-height: 1;
+        cursor: pointer; display: none; align-items: center; justify-content: center;
+        font-family: 'Inter', sans-serif;
+    `;
+    clearBtn.addEventListener("mouseenter", () => {
+        clearBtn.style.backgroundColor = "#F5F5F7";
+        clearBtn.style.color = "#1F2937";
+    });
+    clearBtn.addEventListener("mouseleave", () => {
+        clearBtn.style.backgroundColor = "transparent";
+        clearBtn.style.color = "#6B7280";
+    });
+
     const chevron = document.createElement("span");
     chevron.textContent = "▾";
     chevron.setAttribute("aria-hidden", "true");
     chevron.style.cssText = `
-        position: absolute; right: 14px; top: 50%; transform: translateY(-50%);
+        position: absolute; right: 10px; top: 50%; transform: translateY(-50%);
         color: #6B7280; font-size: ${Math.max(12, fontSize)}px; line-height: 1; pointer-events: none;
         font-family: 'Inter', sans-serif;
     `;
@@ -136,11 +180,6 @@ function createMasterInput(fieldName: string, field: HeaderField, ctx: RenderCon
         overflow-y: auto; box-shadow: 0 4px 12px rgba(0,0,0,0.1);
     `;
     dropdown.addEventListener("mousedown", (e) => e.preventDefault());
-
-    const category = typeof field.data === "string" ? field.data : "";
-    const masterOptions: string[] = (category && masterDataCache[category])
-        ? masterDataCache[category]
-        : (MASTER_DATA_FALLBACK[category] || []);
 
     let removeGlobalScrollListener: (() => void) | undefined;
     const onReposition = () => {
@@ -183,6 +222,7 @@ function createMasterInput(fieldName: string, field: HeaderField, ctx: RenderCon
                     input.value = option;
                     ctx.updateFieldValue(fieldName, option);
                     hideDropdown();
+                    syncClearVisibility();
                 });
                 dropdown.appendChild(div);
             });
@@ -200,9 +240,10 @@ function createMasterInput(fieldName: string, field: HeaderField, ctx: RenderCon
         wrapper.appendChild(dropdown);
     };
 
-    const showDropdown = () => {
+    /** `filter` narrows the list; pass "" to show every master option (e.g. reopening after a selection). */
+    const showDropdown = (filter = "") => {
         if (masterOptions.length === 0) return;
-        updateDropdown(input.value);
+        updateDropdown(filter);
         document.body.appendChild(dropdown);
         dropdown.style.display = "block";
         input.setAttribute("aria-expanded", "true");
@@ -211,33 +252,70 @@ function createMasterInput(fieldName: string, field: HeaderField, ctx: RenderCon
         window.addEventListener("resize", onReposition);
     };
 
+    const syncClearVisibility = (): void => {
+        if (isViewMode) return;
+        clearBtn.style.display = input.value.trim() ? "flex" : "none";
+    };
+
+    const commitMasterIfValid = (): void => {
+        const resolved = resolveCanonicalMaster(input.value);
+        if (resolved === null) {
+            input.value = "";
+            ctx.updateFieldValue(fieldName, "");
+            syncClearVisibility();
+            return;
+        }
+        input.value = resolved;
+        ctx.updateFieldValue(fieldName, resolved);
+        syncClearVisibility();
+    };
+
     if (!isViewMode) {
+        clearBtn.addEventListener("mousedown", (e) => e.preventDefault());
+        clearBtn.addEventListener("click", (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            input.value = "";
+            ctx.updateFieldValue(fieldName, "");
+            hideDropdown();
+            syncClearVisibility();
+            input.focus();
+        });
+
         input.addEventListener("input", () => {
-            updateDropdown(input.value);
+            syncClearVisibility();
             if (input.value && masterOptions.length > 0) {
-                showDropdown();
+                showDropdown(input.value);
             } else {
                 hideDropdown();
             }
-            ctx.updateFieldValue(fieldName, input.value);
         });
         input.addEventListener("focus", () => {
             input.style.borderColor = "#004687"; input.style.boxShadow = "0 0 0 3px rgba(0,70,135,0.1)"; input.style.outline = "none";
-            if (masterOptions.length > 0) showDropdown();
+            if (masterOptions.length > 0) showDropdown("");
         });
         input.addEventListener("blur", () => {
-            setTimeout(() => hideDropdown(), 150);
             input.style.borderColor = "#E5E7EB"; input.style.boxShadow = "none";
+            setTimeout(() => {
+                hideDropdown();
+                commitMasterIfValid();
+            }, 150);
         });
         input.addEventListener("keydown", (e) => {
-            if (e.key === "Enter") { hideDropdown(); e.preventDefault(); }
+            if (e.key === "Enter") {
+                e.preventDefault();
+                hideDropdown();
+                commitMasterIfValid();
+            }
             if (e.key === "Escape") { hideDropdown(); }
         });
+        syncClearVisibility();
     } else {
         dropdown.style.display = "none";
     }
 
     innerRow.appendChild(input);
+    if (!isViewMode) innerRow.appendChild(clearBtn);
     innerRow.appendChild(chevron);
     wrapper.appendChild(innerRow);
     wrapper.appendChild(dropdown);

@@ -322,6 +322,8 @@ function renderSections(
             isExpanded = !isExpanded;
             sectionContent.style.display = isExpanded ? "flex" : "none";
             chevron.style.transform = isExpanded ? "rotate(0deg)" : "rotate(-90deg)";
+            // Notify host so requiredControlHeight reflects collapsed/expanded content.
+            ctx.updateOutput();
         };
 
         section.fields.forEach((field) => {
@@ -377,7 +379,7 @@ function renderField(field: Field, fieldValue: FieldValue, record: FormRecord, c
             ast.textContent = " *"; ast.style.cssText = "color: #FF3B30; font-weight: 600;";
             label.appendChild(ast);
         }
-        label.style.cssText = `display: block; margin-bottom: 8px; font-weight: 500; color: #6B7280; font-size: ${fontSize}px; text-align: left; font-family: 'Inter', sans-serif;`;
+        label.style.cssText = `display: block; margin-bottom: 8px; font-weight: 600; color: #6B7280; font-size: ${fontSize}px; text-align: left; font-family: 'Inter', sans-serif;`;
     }
 
     let input: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | HTMLDivElement;
@@ -637,7 +639,7 @@ function buildNoteSection(
 
     const noteLabelEl = document.createElement("label");
     noteLabelEl.textContent = "Note";
-    noteLabelEl.style.cssText = `display: block; margin-bottom: 8px; font-weight: 500; color: ${NOTE_COLOR}; font-size: ${fontSize}px; font-family: 'Inter', sans-serif; text-align: left;`;
+    noteLabelEl.style.cssText = `display: block; margin-bottom: 8px; font-weight: 600; color: ${NOTE_COLOR}; font-size: ${fontSize}px; font-family: 'Inter', sans-serif; text-align: left;`;
 
     const noteInput = document.createElement("textarea");
     noteInput.rows = 4;
@@ -742,40 +744,76 @@ function buildAttachmentSection(
     attachBtn.appendChild(attachIcon);
     attachBtn.appendChild(attachText);
 
-    if ((existingFileId && (existingFileLink || hasFileData)) || (hasFileData && !existingFileId)) {
-        attachBtn.style.display = "none";
-        const infoContainer = buildAttachmentInfo(existingFileName, existingFileLink, existingFileId, attachFieldValue, record, ctx, attachBtn);
-        noteAttachRow.appendChild(infoContainer);
-    } else {
-        if (!isViewMode) {
-            const fileInput = document.createElement("input");
-            fileInput.type = "file"; fileInput.style.cssText = "display: none;"; fileInput.accept = "*/*";
-            attachBtn.onclick = (e) => { e.stopPropagation(); fileInput.click(); };
-            fileInput.onchange = (e) => {
-                const target = e.target as HTMLInputElement;
-                const file = target.files?.[0];
-                if (!file) return;
-                const reader = new FileReader();
-                reader.onload = () => {
-                    const b64str = reader.result as string;
-                    const base64 = b64str.includes(",") ? b64str.split(",")[1] : b64str;
-                    const fileId = generateGuid();
-                    const fileData = { fileId, fileName: file.name, fileSize: file.size, fileType: file.type, base64 };
-                    attachFieldValue._fileData = fileData;
-                    attachFieldValue.value = fileId;
-                    record.isDirty = true;
-                    ctx.updateOutput();
-                    ctx.renderForm();
-                };
-                reader.onerror = () => console.error("Error reading file");
-                reader.readAsDataURL(file);
-            };
-            noteAttachRow.appendChild(attachBtn);
-            noteAttachRow.appendChild(fileInput);
-        } else {
-            noteAttachRow.appendChild(attachBtn);
+    const attachHost = document.createElement("div");
+    attachHost.style.cssText = "display: flex; align-items: center; min-width: 0; flex: 1;";
+    noteAttachRow.appendChild(attachHost);
+
+    const fileInput = document.createElement("input");
+    fileInput.type = "file";
+    fileInput.style.cssText = "display: none;";
+    fileInput.accept = "*/*";
+
+    const renderAttachmentUi = (): void => {
+        attachHost.innerHTML = "";
+
+        const currentId = attachFieldValue.value ? String(attachFieldValue.value).trim() : "";
+        const currentHasFileData = attachFieldValue._fileData != null;
+        const resolvedExistingLink = currentId
+            ? getFileLinkFromMaster(masterItemsData, attachLabel, currentId)
+            : existingFileLink;
+        const shouldShowInfo = (currentId && (resolvedExistingLink || currentHasFileData)) || (currentHasFileData && !currentId);
+
+        if (shouldShowInfo) {
+            let resolvedName = attachFieldValue._fileData?.fileName || existingFileName || "Attached File";
+            let resolvedId = currentId || attachFieldValue._fileData?.fileId || existingFileId || null;
+            let resolvedLink = resolvedId ? getFileLinkFromMaster(masterItemsData, attachLabel, resolvedId) : existingFileLink;
+            const masterName = resolvedId ? getFileNameFromMaster(masterItemsData, resolvedId) : null;
+            if (masterName) resolvedName = masterName;
+            const infoContainer = buildAttachmentInfo(
+                resolvedName,
+                resolvedLink,
+                resolvedId,
+                attachFieldValue,
+                record,
+                ctx,
+                attachBtn,
+                renderAttachmentUi
+            );
+            attachHost.appendChild(infoContainer);
+            return;
         }
+
+        attachHost.appendChild(attachBtn);
+    };
+
+    if (!isViewMode) {
+        attachBtn.onclick = (e) => {
+            e.stopPropagation();
+            fileInput.click();
+        };
+        fileInput.onchange = (e) => {
+            const target = e.target as HTMLInputElement;
+            const file = target.files?.[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = () => {
+                const b64str = reader.result as string;
+                const base64 = b64str.includes(",") ? b64str.split(",")[1] : b64str;
+                const fileId = generateGuid();
+                const fileData = { fileId, fileName: file.name, fileSize: file.size, fileType: file.type, base64 };
+                attachFieldValue._fileData = fileData;
+                attachFieldValue.value = fileId;
+                record.isDirty = true;
+                ctx.updateOutput();
+                renderAttachmentUi();
+            };
+            reader.onerror = () => console.error("Error reading file");
+            reader.readAsDataURL(file);
+        };
+        noteAttachRow.appendChild(fileInput);
     }
+
+    renderAttachmentUi();
 }
 
 function buildAttachmentInfo(
@@ -785,7 +823,8 @@ function buildAttachmentInfo(
     attachFieldValue: FieldValue,
     record: FormRecord,
     ctx: RenderContext,
-    _attachBtn: HTMLButtonElement
+    _attachBtn: HTMLButtonElement,
+    onDelete?: () => void
 ): HTMLDivElement {
     const { fontSize, isViewMode } = ctx;
     const container = document.createElement("div");
@@ -836,7 +875,8 @@ function buildAttachmentInfo(
         deleteBtn.onclick = (e) => {
             e.stopPropagation();
             attachFieldValue.value = null; attachFieldValue._fileData = undefined;
-            record.isDirty = true; ctx.updateOutput(); ctx.renderForm();
+            record.isDirty = true; ctx.updateOutput();
+            if (onDelete) onDelete();
         };
         btnContainer.appendChild(deleteBtn);
     }
@@ -857,7 +897,7 @@ function buildMasterFieldWrapper(field: Field, fieldValue: FieldValue, record: F
     if (field.isRequired) {
         const ast = document.createElement("span"); ast.textContent = " *"; ast.style.cssText = "color: #FF3B30; font-weight: 600;"; lbl.appendChild(ast);
     }
-    lbl.style.cssText = `display: block; margin-bottom: 8px; font-weight: 500; color: #6B7280; font-size: ${fontSize}px; text-align: left; font-family: 'Inter', sans-serif;`;
+    lbl.style.cssText = `display: block; margin-bottom: 8px; font-weight: 600; color: #6B7280; font-size: ${fontSize}px; text-align: left; font-family: 'Inter', sans-serif;`;
     wrapper.appendChild(lbl);
     wrapper.appendChild(createMasterDropdown(field, fieldValue, record, ctx));
     if (field.placeholderText) {
@@ -1036,7 +1076,7 @@ function buildAttachmentFieldWrapper(field: Field, fieldValue: FieldValue, recor
     if (field.isRequired) {
         const ast = document.createElement("span"); ast.textContent = " *"; ast.style.cssText = "color: #FF3B30; font-weight: 600;"; lbl.appendChild(ast);
     }
-    lbl.style.cssText = `display: block; margin-bottom: 8px; font-weight: 500; color: #6B7280; font-size: ${fontSize}px; text-align: left; font-family: 'Inter', sans-serif;`;
+    lbl.style.cssText = `display: block; margin-bottom: 8px; font-weight: 600; color: #6B7280; font-size: ${fontSize}px; text-align: left; font-family: 'Inter', sans-serif;`;
     wrapper.appendChild(lbl);
     wrapper.appendChild(createStandaloneAttachmentInput(field, fieldValue, record, ctx));
     if (field.placeholderText) {
