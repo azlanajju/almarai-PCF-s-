@@ -1,15 +1,23 @@
 import { Field, FieldValue, FormRecord, FormStructure, RenderContext, Section } from "./types";
 import {
+    applyMultiLineTextMaxLength,
+    applySingleLineTextMaxLength,
     BIN_ICON_SVG,
+    clampMultiLineText,
+    clampSingleLineText,
     DANGER_COLOR,
     HEADER_BG_COLOR,
+    isMultiLineTextFieldType,
+    isSingleLineTextFieldType,
     PRIMARY_COLOR,
     fieldValueHasValue,
     generateGuid,
     getDefaultValue,
+    getAttachmentFileTooLargeMessage,
     getFileLinkFromMaster,
     getFileNameFromMaster,
     getMasterStringItemsForField,
+    isAttachmentFileTooLarge,
     isFieldRequired,
     loadInterFont,
 } from "./utils";
@@ -143,45 +151,75 @@ function renderMainSection(
 
     const sectionDiv = document.createElement("div");
     sectionDiv.style.cssText = `
-        margin-bottom: 20px; background: white; border-radius: 12px;
-        overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.06); border: 0.5px solid #E5E7EB;
+        margin-bottom: 24px; min-width: 0; max-width: 100%;
+        display: block; overflow: visible;
+    `;
+
+    const sectionCard = document.createElement("div");
+    sectionCard.className = "section-card-container";
+    sectionCard.style.cssText = `
+        background: #FFFFFF; border-radius: 12px;
+        border: 2px solid #E5E7EB;
+        min-width: 0; width: 100%; max-width: 100%; overflow: hidden;
+        transition: border-color 0.2s ease; position: relative;
     `;
 
     const sectionHeader = document.createElement("div");
     sectionHeader.style.cssText = `
-        background: #E5E7EB; padding: 16px 20px;
-        display: flex; justify-content: space-between; align-items: center;
-        cursor: pointer; user-select: none;
+        background: #004687; padding: 16px 20px; cursor: pointer;
+        font-weight: 800; color: #FFFFFF;
+        display: flex; align-items: center; gap: 12px;
+        transition: all 0.2s ease; border-radius: 12px 12px 0 0;
+        font-family: 'Inter', sans-serif; user-select: none;
+        -webkit-user-select: none; -moz-user-select: none; -ms-user-select: none;
     `;
 
-    const headerLeft = document.createElement("div");
-    headerLeft.style.cssText = "display: flex; align-items: center; gap: 12px;";
-    const icon = document.createElement("span");
-    icon.innerHTML = "📊";
-    icon.style.cssText = `font-size: ${ctx.fontSize}px;`;
     const title = document.createElement("span");
     title.textContent = mainSection.sectionName;
-    title.style.cssText = `color: #1F2937; font-weight: 600; font-size: ${ctx.fontSize}px; line-height: 1.4; font-family: 'Inter', sans-serif;`;
-    headerLeft.appendChild(icon);
-    headerLeft.appendChild(title);
-    sectionHeader.appendChild(headerLeft);
+    title.style.cssText = `
+        flex: 1; font-size: ${ctx.fontSize + 1}px; font-weight: 800; color: #FFFFFF;
+        font-family: 'Inter', sans-serif; text-align: left; user-select: none;
+        -webkit-user-select: none; -moz-user-select: none; -ms-user-select: none;
+    `;
 
-    const collapseIcon = document.createElement("span");
-    collapseIcon.innerHTML = "▼";
-    collapseIcon.style.cssText = `color: #1F2937; font-size: ${ctx.fontSize}px; font-family: 'Inter', sans-serif; transition: transform 0.3s ease;`;
-    sectionHeader.appendChild(collapseIcon);
+    const chevronIcon = document.createElement("span");
+    chevronIcon.innerHTML = `
+        <svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M5 7.5L10 12.5L15 7.5" stroke="#FFFFFF" stroke-width="1.66667" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+    `;
+    chevronIcon.style.cssText = `
+        display: flex; align-items: center; justify-content: center;
+        transition: transform 0.3s ease; flex-shrink: 0; width: 20px; height: 20px;
+        user-select: none; -webkit-user-select: none; -moz-user-select: none; -ms-user-select: none;
+    `;
+
+    sectionHeader.appendChild(title);
+    sectionHeader.appendChild(chevronIcon);
+    sectionHeader.onmouseenter = () => { sectionHeader.style.opacity = "0.95"; };
+    sectionHeader.onmouseleave = () => { sectionHeader.style.opacity = "1"; };
 
     const sectionContent = document.createElement("div");
-    sectionContent.style.cssText = "display: block; padding: 0;";
+    sectionContent.className = "section-content-grid";
+    sectionContent.style.cssText = `
+        display: block; padding: 20px; background: #FFFFFF;
+        position: relative; min-width: 0; overflow-x: auto;
+    `;
+
     let isExpanded = true;
+    chevronIcon.style.transform = "rotate(0deg)";
     sectionHeader.onclick = () => {
         isExpanded = !isExpanded;
         sectionContent.style.display = isExpanded ? "block" : "none";
-        collapseIcon.style.transform = isExpanded ? "rotate(0deg)" : "rotate(-90deg)";
+        chevronIcon.style.transform = isExpanded ? "rotate(0deg)" : "rotate(-90deg)";
+        sectionHeader.style.borderRadius = isExpanded ? "12px 12px 0 0" : "12px";
+        ctx.updateOutput();
+        requestAnimationFrame(() => ctx.updateOutput());
     };
 
-    sectionDiv.appendChild(sectionHeader);
-    sectionDiv.appendChild(sectionContent);
+    sectionCard.appendChild(sectionHeader);
+    sectionCard.appendChild(sectionContent);
+    sectionDiv.appendChild(sectionCard);
 
     const subSections = formStructure.sections
         .filter((s) => s.parentSectionId === mainSection.sectionId)
@@ -620,13 +658,15 @@ function renderFieldInput(
         case "text":
             input = document.createElement("input");
             (input as HTMLInputElement).type = "text";
-            (input as HTMLInputElement).value = value ? String(value) : "";
+            (input as HTMLInputElement).value = value ? clampSingleLineText(String(value)) : "";
+            applySingleLineTextMaxLength(input as HTMLInputElement);
             (input as HTMLInputElement).readOnly = isReadOnly;
             (input as HTMLInputElement).placeholder = field.placeholderText || "";
             break;
         case "multilinetext": case "textarea":
             input = document.createElement("textarea");
-            (input as HTMLTextAreaElement).value = value ? String(value) : "";
+            (input as HTMLTextAreaElement).value = value ? clampMultiLineText(String(value)) : "";
+            applyMultiLineTextMaxLength(input as HTMLTextAreaElement);
             (input as HTMLTextAreaElement).readOnly = isReadOnly;
             (input as HTMLTextAreaElement).placeholder = field.placeholderText || "";
             (input as HTMLTextAreaElement).rows = 2;
@@ -698,7 +738,8 @@ function renderFieldInput(
         default:
             input = document.createElement("input");
             (input as HTMLInputElement).type = "text";
-            (input as HTMLInputElement).value = value ? String(value) : "";
+            (input as HTMLInputElement).value = value ? clampSingleLineText(String(value)) : "";
+            applySingleLineTextMaxLength(input as HTMLInputElement);
             (input as HTMLInputElement).readOnly = isReadOnly;
     }
 
@@ -777,7 +818,10 @@ function getFieldInputValue(input: HTMLElement, fieldType: string): string | num
         return numValue === "" ? null : Number(numValue);
     }
     const strValue = (input as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement).value;
-    return strValue === "" ? null : strValue;
+    if (strValue === "") return null;
+    if (isMultiLineTextFieldType(type)) return clampMultiLineText(strValue);
+    if (isSingleLineTextFieldType(type)) return clampSingleLineText(strValue);
+    return strValue;
 }
 
 function createAttachmentInput(
@@ -928,6 +972,18 @@ function createAttachmentInput(
             const target = e.target as HTMLInputElement;
             const file = target.files?.[0];
             if (!file) return;
+            if (isAttachmentFileTooLarge(file)) {
+                showInfoModal(getAttachmentFileTooLargeMessage(), ctx.fontSize);
+                target.value = "";
+                const hasFileNow = existingFileId || fieldValue?._fileData;
+                fileNameText.textContent = hasFileNow
+                    ? existingFileName
+                    : isReadOnly
+                    ? "No file attached"
+                    : "Click to attach file";
+                fileNameText.style.color = hasFileNow ? "#1d1d1f" : "#6B7280";
+                return;
+            }
             fileNameText.textContent = "Processing...";
             fileNameText.style.color = "#6B7280";
             const reader = new FileReader();

@@ -84,3 +84,14 @@ export function getParameterString(parameter: ComponentFramework.PropertyTypes.P
     if (typeof paramStr === "string") return paramStr.trim();
     return "";
 }
+
+export const SINGLE_LINE_TEXT_MAX_LENGTH = 255;
+export const MULTI_LINE_TEXT_MAX_LENGTH = 2500;
+
+export function applySingleLineTextMaxLength(input: HTMLInputElement): void {
+    input.maxLength = SINGLE_LINE_TEXT_MAX_LENGTH;
+}
+
+export function applyMultiLineTextMaxLength(textarea: HTMLTextAreaElement): void {
+    textarea.maxLength = MULTI_LINE_TEXT_MAX_LENGTH;
+}

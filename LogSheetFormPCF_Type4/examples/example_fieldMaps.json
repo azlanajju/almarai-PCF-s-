@@ -36,6 +36,16 @@
     "sortorder": 4
   },
   {
+    "fieldid": "field-023",
+    "sectionid": "section-001",
+    "fieldlabel": "Reporting Manager",
+    "fieldtype": "master",
+    "options": "People",
+    "hinttexts": "Select your reporting manager from the list",
+    "isrequired": false,
+    "sortorder": 5
+  },
+  {
     "fieldid": "field-005",
     "sectionid": "section-002",
     "fieldlabel": "Department",

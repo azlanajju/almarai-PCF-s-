@@ -1,5 +1,12 @@
 import { RenderContext, Template, Section, Cell, HeaderFooterField, HeaderFooterFields } from "./types";
-import { generateGuid, PRIMARY_COLOR, DANGER_COLOR, FIELD_TYPES } from "./utils";
+import {
+    applyMultiLineTextMaxLength,
+    applySingleLineTextMaxLength,
+    generateGuid,
+    PRIMARY_COLOR,
+    DANGER_COLOR,
+    FIELD_TYPES,
+} from "./utils";
 
 // eslint-disable-next-line prefer-const
 let ctx: RenderContext = null!;
@@ -216,6 +223,7 @@ function renderTemplateForm(container: HTMLDivElement): void {
             if (field.type === "textarea") {
                 input = document.createElement("textarea");
                 (input as HTMLTextAreaElement).rows = 4;
+                applyMultiLineTextMaxLength(input as HTMLTextAreaElement);
                 (input as HTMLTextAreaElement).style.cssText = `
                     width: 100%;
                     padding: 5px 12px;
@@ -231,6 +239,7 @@ function renderTemplateForm(container: HTMLDivElement): void {
             } else {
                 input = document.createElement("input");
                 (input as HTMLInputElement).type = field.type;
+                if (field.type === "text") applySingleLineTextMaxLength(input as HTMLInputElement);
                 input.style.cssText = `
                     width: 100%;
                     padding: 5px 12px;

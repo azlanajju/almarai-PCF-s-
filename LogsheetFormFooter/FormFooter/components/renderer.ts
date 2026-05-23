@@ -1,5 +1,12 @@
 import { FooterField, FooterRow, RenderContext } from "./types";
-import { formatFieldName, PLACEHOLDER_MAP } from "./utils";
+import {
+    applyMultiLineTextMaxLength,
+    applySingleLineTextMaxLength,
+    clampMultiLineText,
+    clampSingleLineText,
+    formatFieldName,
+    PLACEHOLDER_MAP,
+} from "./utils";
 
 function formatTimeValueForInput(raw: string | null | undefined): string {
     if (!raw || !raw.trim()) return "";
@@ -153,7 +160,8 @@ function createTextCell(
     const { fontSize, isViewMode } = ctx;
     const input = document.createElement("input");
     input.type = "text";
-    input.value = value || "";
+    input.value = clampSingleLineText(value || "");
+    applySingleLineTextMaxLength(input);
     input.placeholder = "Enter value";
     input.readOnly = isViewMode;
     input.style.cssText = `
@@ -163,7 +171,11 @@ function createTextCell(
         outline: none; transition: border-color 0.2s ease; ${isViewMode ? "cursor: not-allowed;" : ""}
     `;
     if (!isViewMode) {
-        input.addEventListener("input", () => ctx.updateRowValue(rowIndex, fieldName, input.value));
+        input.addEventListener("input", () => {
+            const v = clampSingleLineText(input.value);
+            if (input.value !== v) input.value = v;
+            ctx.updateRowValue(rowIndex, fieldName, v);
+        });
         input.addEventListener("focus", () => { input.style.borderColor = "#004687"; });
         input.addEventListener("blur", () => { input.style.borderColor = "#E5E7EB"; });
     }
@@ -537,7 +549,8 @@ export function createLargeTextInput(
 ): HTMLTextAreaElement {
     const { fontSize, isViewMode } = ctx;
     const ta = document.createElement("textarea");
-    ta.value = value || "";
+    ta.value = clampMultiLineText(value || "");
+    applyMultiLineTextMaxLength(ta);
     const lowerName = fieldName.toLowerCase();
     const dispName = formatFieldName(fieldName).toLowerCase();
     ta.placeholder = PLACEHOLDER_MAP[lowerName] || PLACEHOLDER_MAP[dispName] || `Enter ${dispName}...`;
@@ -554,7 +567,11 @@ export function createLargeTextInput(
         document.head.appendChild(style);
     }
     if (!isViewMode) {
-        ta.addEventListener("input", () => ctx.updateRowValue(rowIndex, fieldName, ta.value));
+        ta.addEventListener("input", () => {
+            const v = clampMultiLineText(ta.value);
+            if (ta.value !== v) ta.value = v;
+            ctx.updateRowValue(rowIndex, fieldName, v);
+        });
         ta.addEventListener("focus", () => { ta.style.outline = "none"; });
     }
     return ta;

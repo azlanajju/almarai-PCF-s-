@@ -1,5 +1,5 @@
 import { FieldMap, FIELD_TYPES, HeaderFooterField, HeaderFooterFields, RenderContext, Section, Template } from "./types";
-import { DANGER_COLOR, PRIMARY_COLOR } from "./utils";
+import { applyMultiLineTextMaxLength, applySingleLineTextMaxLength, DANGER_COLOR, PRIMARY_COLOR } from "./utils";
 
 // ─── Top-level render ─────────────────────────────────────────────────────────
 
@@ -99,6 +99,7 @@ function renderTemplateForm(container: HTMLDivElement, ctx: RenderContext): void
         if (field.type === "textarea") {
             input = document.createElement("textarea");
             (input as HTMLTextAreaElement).rows = 4;
+            applyMultiLineTextMaxLength(input as HTMLTextAreaElement);
             input.style.cssText = `
                 width: 100%; padding: 5px 12px; border: 1px solid #E5E7EB; border-radius: 8px;
                 font-size: 14px; font-family: 'Inter', sans-serif; background: white; color: #1F2937;
@@ -107,6 +108,7 @@ function renderTemplateForm(container: HTMLDivElement, ctx: RenderContext): void
         } else {
             input = document.createElement("input");
             (input as HTMLInputElement).type = field.type;
+            if (field.type === "text") applySingleLineTextMaxLength(input as HTMLInputElement);
             input.style.cssText = `
                 width: 100%; height: 38px; padding: 5px 12px; border: 1px solid #E5E7EB; border-radius: 8px;
                 font-size: 14px; font-family: 'Inter', sans-serif; background: white; color: #1F2937; box-sizing: border-box;
@@ -1280,7 +1282,10 @@ function inputStyle(): string {
 
 function createTextInput(value: string): HTMLInputElement {
     const input = document.createElement("input");
-    input.type = "text"; input.value = value; input.style.cssText = inputStyle();
+    input.type = "text";
+    input.value = value;
+    applySingleLineTextMaxLength(input);
+    input.style.cssText = inputStyle();
     return input;
 }
 

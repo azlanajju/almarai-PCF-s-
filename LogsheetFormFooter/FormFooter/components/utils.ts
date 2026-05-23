@@ -60,3 +60,22 @@ export function loadInterFont(): void {
     `;
     document.head.appendChild(fontStyle);
 }
+
+export const SINGLE_LINE_TEXT_MAX_LENGTH = 255;
+export const MULTI_LINE_TEXT_MAX_LENGTH = 2500;
+
+export function clampSingleLineText(value: string): string {
+    return value.length > SINGLE_LINE_TEXT_MAX_LENGTH ? value.slice(0, SINGLE_LINE_TEXT_MAX_LENGTH) : value;
+}
+
+export function clampMultiLineText(value: string): string {
+    return value.length > MULTI_LINE_TEXT_MAX_LENGTH ? value.slice(0, MULTI_LINE_TEXT_MAX_LENGTH) : value;
+}
+
+export function applySingleLineTextMaxLength(input: HTMLInputElement): void {
+    input.maxLength = SINGLE_LINE_TEXT_MAX_LENGTH;
+}
+
+export function applyMultiLineTextMaxLength(textarea: HTMLTextAreaElement): void {
+    textarea.maxLength = MULTI_LINE_TEXT_MAX_LENGTH;
+}

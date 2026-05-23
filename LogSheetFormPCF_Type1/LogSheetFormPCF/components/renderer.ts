@@ -1,11 +1,18 @@
 import { Field, FieldValue, FormRecord, RenderContext, Section } from "./types";
 import {
+    applyMultiLineTextMaxLength,
+    applySingleLineTextMaxLength,
     BIN_ICON_SVG,
+    clampFormTextValue,
     fieldHasValue,
     generateGuid,
+    getAttachmentFileTooLargeMessage,
     getFileLinkFromMaster,
     getFileNameFromMaster,
     getMasterStringItems,
+    isAttachmentFileTooLarge,
+    isMultiLineTextFieldType,
+    isSingleLineTextFieldType,
     loadInterFont,
 } from "./utils";
 
@@ -501,6 +508,7 @@ function renderSections(
             sectionHeader.style.borderRadius = isExpanded ? "12px 12px 0 0" : "12px";
             // Notify host so requiredControlHeight can be recalculated after expand/collapse.
             ctx.updateOutput();
+            requestAnimationFrame(() => ctx.updateOutput());
         };
 
         section.fields.forEach((field) => {
@@ -558,6 +566,7 @@ function renderField(
             input = document.createElement("input");
             (input as HTMLInputElement).type = "text";
             (input as HTMLInputElement).placeholder = "";
+            applySingleLineTextMaxLength(input as HTMLInputElement);
             break;
 
         case "multilinetext":
@@ -565,6 +574,7 @@ function renderField(
             input = document.createElement("textarea");
             (input as HTMLTextAreaElement).rows = 4;
             (input as HTMLTextAreaElement).placeholder = "";
+            applyMultiLineTextMaxLength(input as HTMLTextAreaElement);
             break;
 
         case "number":
@@ -669,6 +679,7 @@ function renderField(
         default:
             input = document.createElement("input");
             (input as HTMLInputElement).type = "text";
+            applySingleLineTextMaxLength(input as HTMLInputElement);
     }
 
     const isReadOnlyField = ctx.isViewMode;
@@ -769,6 +780,13 @@ function renderField(
     } else if (fieldTypeLower === "number" || fieldTypeLower === "continuous") {
         (input as HTMLInputElement).value =
             fieldValue.value !== null && fieldValue.value !== undefined ? String(fieldValue.value) : "";
+    } else if (isSingleLineTextFieldType(fieldTypeLower) || isMultiLineTextFieldType(fieldTypeLower)) {
+        const raw = fieldValue.value ? String(fieldValue.value) : "";
+        const clamped = clampFormTextValue(raw, fieldTypeLower);
+        input.value = clamped;
+        if (fieldValue.value !== null && fieldValue.value !== undefined && String(fieldValue.value) !== clamped) {
+            fieldValue.value = clamped;
+        }
     } else {
         input.value = fieldValue.value ? String(fieldValue.value) : "";
     }
@@ -796,6 +814,10 @@ function renderField(
                 } else if (t === "number" || t === "continuous") {
                     const numValue = (input as HTMLInputElement).value;
                     fieldValue.value = numValue === "" ? null : Number(numValue);
+                } else if (isSingleLineTextFieldType(t) || isMultiLineTextFieldType(t)) {
+                    const clamped = clampFormTextValue(input.value, t);
+                    fieldValue.value = clamped;
+                    if (input.value !== clamped) input.value = clamped;
                 } else {
                     fieldValue.value = input.value;
                 }
@@ -1280,6 +1302,18 @@ function createAttachmentInput(
             const target = e.target as HTMLInputElement;
             const file = target.files?.[0];
             if (file) {
+                if (isAttachmentFileTooLarge(file)) {
+                    showInfoModal(getAttachmentFileTooLargeMessage(), ctx.fontSize);
+                    target.value = "";
+                    fileNameText.textContent =
+                        existingFileId || hasFileData
+                            ? existingFileName
+                            : isReadOnly
+                            ? "No file attached"
+                            : "Click to attach file";
+                    fileNameText.style.color = existingFileId || hasFileData ? "#1F2937" : "#9CA3AF";
+                    return;
+                }
                 fileNameText.textContent = "Processing...";
                 fileNameText.style.color = "#9CA3AF";
 

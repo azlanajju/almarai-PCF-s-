@@ -1,20 +1,61 @@
 import { Cell, CellValue, FormRecord, RenderContext, Section } from "./types";
 import {
+    applyMultiLineTextMaxLength,
+    applySingleLineTextMaxLength,
     BIN_ICON_SVG,
+    clampMultiLineText,
+    clampSingleLineText,
     DANGER_COLOR,
     HEADER_BG_COLOR,
+    isMultiLineTextFieldType,
+    isSingleLineTextFieldType,
+    PARENT_SECTION_HEADER_BG,
     PRIMARY_COLOR,
     cellHasValue,
+    countsTowardRequiredRowValidation,
     generateGuid,
+    getAttachmentFileTooLargeMessage,
     getDefaultValue,
     getFileLinkFromMaster,
     getFileNameFromMaster,
+    isAttachmentFileTooLarge,
     loadInterFont,
+    computeViewModeLongTextMaxWidth,
+    VIEW_MODE_LONG_TEXT_MAX_WIDTH_PX,
+    VIEW_MODE_LONG_TEXT_THRESHOLD,
+    VIEW_ICON_SVG,
 } from "./utils";
 
-/** Minimum width for table cells (headers, row labels, field cells). */
-const CELL_MIN_WIDTH = "150px";
-const CELL_FIXED_WIDTH = "220px";
+/** Long attachment file names truncate instead of stretching the table. */
+const ATTACHMENT_NAME_MAX_WIDTH = "220px";
+
+function showRequiredBorderForCell(
+    columnCell: Cell,
+    rowCell: Cell,
+    ctx: RenderContext,
+    isEmpty: boolean
+): boolean {
+    return countsTowardRequiredRowValidation(columnCell, rowCell) && ctx.showRequiredBorders && isEmpty;
+}
+
+function makeViewIconButton(onClick: (e: Event) => void): HTMLButtonElement {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.innerHTML = VIEW_ICON_SVG;
+    btn.title = "View";
+    btn.setAttribute("aria-label", "View full text");
+    btn.style.cssText = `
+        flex-shrink: 0; width: 22px; height: 22px; padding: 0;
+        display: flex; align-items: center; justify-content: center;
+        background: white; color: ${PRIMARY_COLOR};
+        border: 1px solid ${PRIMARY_COLOR}; border-radius: 4px; cursor: pointer;
+        transition: background 0.2s ease;
+    `;
+    btn.onmouseenter = () => { btn.style.background = "#F0F7FF"; };
+    btn.onmouseleave = () => { btn.style.background = "white"; };
+    btn.onclick = onClick;
+    return btn;
+}
 
 function isNumberOutOfRange(cell: Cell, cellValue: CellValue | undefined): boolean {
     if (!cellValue || cellValue.value === null || cellValue.value === undefined || cellValue.value === "") return false;
@@ -50,6 +91,15 @@ export function showError(container: HTMLElement, message: string, fontSize: num
 }
 
 export function showInfoModal(message: string, fontSize: number): void {
+    showFullTextModal("Notice", message, fontSize, { compact: true });
+}
+
+function showFullTextModal(
+    title: string,
+    text: string,
+    fontSize: number,
+    options?: { compact?: boolean }
+): void {
     const overlay = document.createElement("div");
     overlay.style.cssText = `
         position: fixed; top: 0; left: 0; right: 0; bottom: 0;
@@ -60,24 +110,134 @@ export function showInfoModal(message: string, fontSize: number): void {
     const modal = document.createElement("div");
     modal.style.cssText = `
         background: white; border-radius: 12px; padding: 24px;
-        max-width: 400px; width: 90%; box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+        max-width: ${options?.compact ? "400px" : "560px"};
+        width: 90%; max-height: 85vh; display: flex; flex-direction: column;
+        box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+    `;
+    const titleDiv = document.createElement("div");
+    titleDiv.textContent = title;
+    titleDiv.style.cssText = `
+        font-size: ${fontSize + 2}px; color: #1F2937; margin-bottom: 12px;
+        font-weight: 600; font-family: 'Inter', sans-serif;
     `;
     const messageDiv = document.createElement("div");
-    messageDiv.textContent = message;
-    messageDiv.style.cssText = `font-size: ${fontSize}px; color: #1F2937; margin-bottom: 24px; font-weight: 500; font-family: 'Inter', sans-serif;`;
+    messageDiv.textContent = text;
+    messageDiv.style.cssText = `
+        font-size: ${fontSize}px; color: #1F2937; margin-bottom: 24px;
+        font-weight: ${options?.compact ? "500" : "400"}; font-family: 'Inter', sans-serif;
+        white-space: pre-wrap; word-break: break-word; line-height: 1.5;
+        ${options?.compact ? "" : "padding: 12px; background: #F9FAFB; border-radius: 8px; overflow-y: auto; max-height: 50vh;"}
+    `;
     const okButton = document.createElement("button");
     okButton.textContent = "OK";
     okButton.style.cssText = `
         padding: 10px 20px; background: ${PRIMARY_COLOR}; color: white;
-        border: none; border-radius: 8px; cursor: pointer;
+        border: none; border-radius: 8px; cursor: pointer; align-self: flex-end;
         font-size: ${fontSize}px; font-weight: 500; font-family: 'Inter', sans-serif;
     `;
     okButton.onclick = () => document.body.removeChild(overlay);
     overlay.onclick = (e) => { if (e.target === overlay) document.body.removeChild(overlay); };
+    modal.appendChild(titleDiv);
     modal.appendChild(messageDiv);
     modal.appendChild(okButton);
     overlay.appendChild(modal);
     document.body.appendChild(overlay);
+}
+
+function getColumnAndHeaderWidths(dataCell: HTMLElement): { columnWidth: number; headerWidth: number } {
+    const row = dataCell.parentElement as HTMLTableRowElement | null;
+    const table = dataCell.closest("table");
+    if (!row || !table) {
+        return { columnWidth: 0, headerWidth: 0 };
+    }
+    const columnWidth = Math.floor(dataCell.getBoundingClientRect().width);
+    const cellIndex = Array.from(row.children).indexOf(dataCell);
+    if (cellIndex <= 0) {
+        return { columnWidth, headerWidth: 0 };
+    }
+    const headerRows = table.querySelectorAll("thead tr");
+    const headerRow = headerRows.length > 0 ? headerRows[headerRows.length - 1] : null;
+    const headerCell = headerRow?.children[cellIndex] as HTMLElement | undefined;
+    const headerWidth = headerCell ? Math.floor(headerCell.getBoundingClientRect().width) : 0;
+    return { columnWidth, headerWidth };
+}
+
+function applyViewModeLongTextLayout(container: HTMLDivElement): void {
+    const cell = container.parentElement as HTMLTableCellElement | null;
+    if (!cell) return;
+
+    const { columnWidth, headerWidth } = getColumnAndHeaderWidths(cell);
+    const maxW = computeViewModeLongTextMaxWidth(headerWidth, columnWidth);
+    const maxPx = `${maxW}px`;
+
+    container.style.maxWidth = maxPx;
+    container.style.overflow = "hidden";
+
+    if (headerWidth > VIEW_MODE_LONG_TEXT_MAX_WIDTH_PX) {
+        cell.style.maxWidth = "";
+    } else {
+        cell.style.maxWidth = maxPx;
+    }
+    cell.style.overflow = "hidden";
+    cell.style.boxSizing = "border-box";
+}
+
+function createViewModeSingleLineTextDisplay(
+    text: string,
+    ctx: RenderContext,
+    borderColor: string,
+    fieldLabel: string
+): HTMLDivElement {
+    const container = document.createElement("div");
+    container.dataset.longTextView = "true";
+    container.style.cssText = `
+        display: flex; align-items: center; gap: 4px;
+        width: 100%; min-width: 0; max-width: ${VIEW_MODE_LONG_TEXT_MAX_WIDTH_PX}px;
+        box-sizing: border-box; overflow: hidden;
+        padding: 8px; border: 1px solid ${borderColor}; border-radius: 8px;
+        background: #F5F5F7; font-size: ${ctx.fontSize}px;
+        font-family: 'Inter', sans-serif;
+    `;
+
+    const textEl = document.createElement("span");
+    const displayText = text.trim() ? text : "—";
+    textEl.textContent = displayText;
+    textEl.style.cssText = `
+        flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis;
+        white-space: nowrap; color: ${text.trim() ? "#1F2937" : "#9CA3AF"};
+    `;
+    if (text.trim()) {
+        textEl.title = text;
+    }
+    container.appendChild(textEl);
+
+    const isLong = text.length > VIEW_MODE_LONG_TEXT_THRESHOLD;
+    if (isLong && text.trim()) {
+        const syncLayout = () => applyViewModeLongTextLayout(container);
+        requestAnimationFrame(() => {
+            syncLayout();
+            const cell = container.parentElement;
+            if (cell && typeof ResizeObserver !== "undefined") {
+                const headerRow = cell.closest("table")?.querySelectorAll("thead tr");
+                const lastHeaderRow = headerRow && headerRow.length > 0 ? headerRow[headerRow.length - 1] : null;
+                const ro = new ResizeObserver(() => syncLayout());
+                ro.observe(cell);
+                const cellIndex = Array.from((cell.parentElement as HTMLTableRowElement).children).indexOf(cell);
+                const headerCell = lastHeaderRow?.children[cellIndex] as HTMLElement | undefined;
+                if (headerCell) ro.observe(headerCell);
+            }
+        });
+        const openModal = (e: Event) => {
+            e.stopPropagation();
+            showFullTextModal(fieldLabel || "Value", text, ctx.fontSize);
+        };
+        textEl.style.cursor = "pointer";
+        textEl.onclick = openModal;
+
+        container.appendChild(makeViewIconButton(openModal));
+    }
+
+    return container;
 }
 
 export function renderForm(container: HTMLElement, ctx: RenderContext): void {
@@ -136,14 +296,18 @@ function renderTable(container: HTMLElement, ctx: RenderContext): void {
 
                 const categoryThead = document.createElement("thead");
                 const categoryHeaderRow = document.createElement("tr");
-                categoryHeaderRow.style.cssText = "background: #F5F5F7;";
+                categoryHeaderRow.style.cssText = `
+                    background: ${HEADER_BG_COLOR};
+                    border-bottom: 1px solid rgba(0, 0, 0, 0.12);
+                `;
                 const categoryHeaderCell = document.createElement("th");
                 categoryHeaderCell.colSpan = categoryColumnCells.length + 1;
                 categoryHeaderCell.textContent = category.sectionName;
                 categoryHeaderCell.style.cssText = `
-                    padding: 16px 20px; font-weight: 600; color: #1F2937;
-                    font-size: ${ctx.fontSize}px; font-family: 'Inter', sans-serif;
+                    padding: 14px 20px; font-weight: 800; color: #FFFFFF;
+                    font-size: ${ctx.fontSize + 1}px; font-family: 'Inter', sans-serif;
                     text-align: left; border-radius: 12px 12px 0 0;
+                    letter-spacing: 0.01em;
                 `;
                 categoryHeaderRow.appendChild(categoryHeaderCell);
                 categoryThead.appendChild(categoryHeaderRow);
@@ -173,10 +337,11 @@ function renderTable(container: HTMLElement, ctx: RenderContext): void {
 function createBaseTable(): HTMLTableElement {
     const table = document.createElement("table");
     table.style.cssText = `
-        width: 100%; border-collapse: collapse; background: white;
-        table-layout: fixed;
+        width: 100%; border-collapse: collapse; background: #FFFFFF;
+        table-layout: auto;
         border-radius: 12px; overflow: hidden;
-        box-shadow: 0 2px 8px rgba(0,0,0,0.06); border: 0.5px solid #E5E7EB;
+        border: 2px solid #E5E7EB;
+        box-shadow: none;
     `;
     return table;
 }
@@ -195,15 +360,21 @@ function wrapTableInHorizontalScroll(table: HTMLTableElement, marginBottom: stri
 
 function createHeaderRow(_templateName: string, columnCells: Cell[], fontSize: number): HTMLTableRowElement {
     const headerRow = document.createElement("tr");
-    headerRow.style.cssText = `background: ${HEADER_BG_COLOR};`;
+    headerRow.style.cssText = `
+        background: ${PARENT_SECTION_HEADER_BG};
+        font-family: 'Inter', sans-serif;
+        user-select: none;
+        -webkit-user-select: none;
+    `;
 
     const sectionHeader = document.createElement("th");
     sectionHeader.textContent = "Parameters";
     sectionHeader.style.cssText = `
-        padding: 16px 20px; text-align: left; color: white; font-weight: 600;
-        font-size: ${fontSize}px; font-family: 'Inter', sans-serif;
-        border-right: 1px solid rgba(255,255,255,0.2);
-        min-width: ${CELL_MIN_WIDTH}; width: ${CELL_FIXED_WIDTH}; max-width: ${CELL_FIXED_WIDTH};
+        padding: 16px 20px; text-align: left; color: #FFFFFF; font-weight: 800;
+        font-size: ${fontSize + 1}px; font-family: 'Inter', sans-serif;
+        border-right: 1px solid rgba(255,255,255,0.22);
+        white-space: nowrap; min-width: max-content; vertical-align: middle;
+        letter-spacing: 0.01em;
     `;
     headerRow.appendChild(sectionHeader);
 
@@ -217,10 +388,11 @@ function createHeaderRow(_templateName: string, columnCells: Cell[], fontSize: n
             cellHeader.appendChild(asterisk);
         }
         cellHeader.style.cssText = `
-            padding: 16px 20px; text-align: left; color: white; font-weight: 600;
-            font-size: ${fontSize}px; font-family: 'Inter', sans-serif;
-            border-right: 1px solid rgba(255,255,255,0.2);
-            min-width: ${CELL_MIN_WIDTH}; width: ${CELL_FIXED_WIDTH}; max-width: ${CELL_FIXED_WIDTH};
+            padding: 16px 20px; text-align: left; color: #FFFFFF; font-weight: 800;
+            font-size: ${fontSize + 1}px; font-family: 'Inter', sans-serif;
+            border-right: 1px solid rgba(255,255,255,0.22);
+            white-space: nowrap; min-width: max-content; vertical-align: middle;
+            letter-spacing: 0.01em;
         `;
         headerRow.appendChild(cellHeader);
     });
@@ -264,7 +436,6 @@ function renderTableRowFromCell(
     rowLabelCell.style.cssText = `
         padding: 16px 20px; font-weight: 600; font-size: ${ctx.fontSize}px;
         color: #1d1d1f; border-right: 1px solid #E5E7EB; background: #f9f9f9; text-align: left;
-        min-width: ${CELL_MIN_WIDTH}; width: ${CELL_FIXED_WIDTH}; max-width: ${CELL_FIXED_WIDTH};
         overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
     `;
     row.appendChild(rowLabelCell);
@@ -273,8 +444,7 @@ function renderTableRowFromCell(
         const inputCell = document.createElement("td");
         inputCell.style.cssText = `
             padding: 10px 10px; border-right: 1px solid #E5E7EB;
-            min-width: ${CELL_MIN_WIDTH}; width: ${CELL_FIXED_WIDTH}; max-width: ${CELL_FIXED_WIDTH};
-            overflow: hidden;
+            vertical-align: top; overflow: hidden;
         `;
 
         const rowsInSection = allCells.filter(
@@ -301,6 +471,9 @@ function renderTableRowFromCell(
 
         const inputElement = renderCellInput(cellForInput, cellValue, currentRecord, section, rowCell, allCells, ctx);
         inputCell.appendChild(inputElement);
+        if (inputElement instanceof HTMLDivElement && inputElement.dataset.longTextView === "true") {
+            applyViewModeLongTextLayout(inputElement);
+        }
         row.appendChild(inputCell);
     });
 
@@ -327,6 +500,18 @@ function renderCellInput(
         return createMasterDropdown(cell, cellValue, record, section, rowCell, allCells, ctx);
     }
 
+    const hasValue = cellHasValue(cell, cellValue);
+    const isNumType = fieldType === "number" || fieldType === "continuous";
+    const outOfRange = isNumType && isNumberOutOfRange(cell, cellValue);
+    const showMinMaxError = outOfRange && !ctx.isViewMode;
+    const borderColor =
+        showRequiredBorderForCell(cell, rowCell, ctx, !hasValue) || showMinMaxError ? "#FF3B30" : "#E5E7EB";
+
+    if (isReadOnly && isSingleLineTextFieldType(fieldType)) {
+        const textValue = value ? clampSingleLineText(String(value)) : "";
+        return createViewModeSingleLineTextDisplay(textValue, ctx, borderColor, cell.cellName);
+    }
+
     let input: HTMLElement;
 
     switch (fieldType) {
@@ -334,14 +519,16 @@ function renderCellInput(
         case "textinput":
             input = document.createElement("input");
             (input as HTMLInputElement).type = "text";
-            (input as HTMLInputElement).value = value ? String(value) : "";
+            (input as HTMLInputElement).value = value ? clampSingleLineText(String(value)) : "";
+            applySingleLineTextMaxLength(input as HTMLInputElement);
             (input as HTMLInputElement).readOnly = isReadOnly;
             (input as HTMLInputElement).placeholder = cell.hintTexts || "";
             break;
         case "multilinetext":
         case "textarea":
             input = document.createElement("textarea");
-            (input as HTMLTextAreaElement).value = value ? String(value) : "";
+            (input as HTMLTextAreaElement).value = value ? clampMultiLineText(String(value)) : "";
+            applyMultiLineTextMaxLength(input as HTMLTextAreaElement);
             (input as HTMLTextAreaElement).readOnly = isReadOnly;
             (input as HTMLTextAreaElement).placeholder = cell.hintTexts || "";
             (input as HTMLTextAreaElement).rows = 3;
@@ -419,25 +606,27 @@ function renderCellInput(
             (input as HTMLInputElement).disabled = isReadOnly;
             break;
         default:
+            if (isReadOnly) {
+                const textValue = value ? clampSingleLineText(String(value)) : "";
+                return createViewModeSingleLineTextDisplay(textValue, ctx, borderColor, cell.cellName);
+            }
             input = document.createElement("input");
             (input as HTMLInputElement).type = "text";
-            (input as HTMLInputElement).value = value ? String(value) : "";
+            (input as HTMLInputElement).value = value ? clampSingleLineText(String(value)) : "";
+            applySingleLineTextMaxLength(input as HTMLInputElement);
             (input as HTMLInputElement).readOnly = isReadOnly;
     }
 
-    const hasValue = cellHasValue(cell, cellValue);
-    const isRowRequired = rowCell.isRequired === true || rowCell.isRequired === 1;
-    const isNumType = fieldType === "number" || fieldType === "continuous";
-    const outOfRange = isNumType && isNumberOutOfRange(cell, cellValue);
-    const showMinMaxError = outOfRange && !ctx.isViewMode;
-    const borderColor = (isRowRequired && ctx.showRequiredBorders && !hasValue) || showMinMaxError ? "#FF3B30" : "#E5E7EB";
     const isSelect = fieldType === "yesno" || fieldType === "dropdown" || fieldType === "choice";
+    const isMultiLine = isMultiLineTextFieldType(fieldType);
     input.style.cssText = `
-        width: 100%; padding: 12px 16px; border: ${isSelect ? "none" : `1px solid ${borderColor}`}; border-radius: 8px;
+        width: 100%; padding: 8px 8px; border: ${isSelect ? "none" : `1px solid ${borderColor}`}; border-radius: 8px;
         font-size: ${ctx.fontSize}px; font-family: 'Inter', sans-serif; color: #1F2937;
         box-sizing: border-box; transition: all 0.2s ease;
         background: ${isReadOnly ? "#F5F5F7" : "white"};
         ${isReadOnly ? "cursor: not-allowed; color: #1F2937; opacity: 1;" : ""}
+        ${isMultiLine ? "min-width: 0; max-width: 100%; resize: vertical;" : ""}
+        ${isMultiLine && isReadOnly ? "resize: none;" : ""}
     `;
 
     let borderTarget: HTMLElement = input as HTMLElement;
@@ -479,10 +668,10 @@ function renderCellInput(
                 if (!cellValue.rowCellId) cellValue.rowCellId = rowCell.cellId;
             }
             const hv = cellHasValue(cell, cellValue);
-            const isRR = rowCell.isRequired === true || rowCell.isRequired === 1;
             const outOfRangeNow = (fieldType === "number" || fieldType === "continuous") && isNumberOutOfRange(cell, cellValue);
             const showMinMaxErrorNow = outOfRangeNow && !ctx.isViewMode;
-            const bc = (isRR && ctx.showRequiredBorders && !hv) || showMinMaxErrorNow ? "#FF3B30" : "#E5E7EB";
+            const bc =
+                showRequiredBorderForCell(cell, rowCell, ctx, !hv) || showMinMaxErrorNow ? "#FF3B30" : "#E5E7EB";
             borderTarget.style.borderColor = bc;
             record.isDirty = true;
             ctx.updateOutput();
@@ -508,10 +697,10 @@ function renderCellInput(
                             (!v.rowCellId && rowsInSection.length === 1))
                 ) || cellValue;
             const hv = cellHasValue(cell, updatedCellValue);
-            const isRR = rowCell.isRequired === true || rowCell.isRequired === 1;
             const outOfRangeNow = (fieldType === "number" || fieldType === "continuous") && isNumberOutOfRange(cell, updatedCellValue);
             const showMinMaxErrorNow = outOfRangeNow && !ctx.isViewMode;
-            const bc = (isRR && ctx.showRequiredBorders && !hv) || showMinMaxErrorNow ? "#FF3B30" : "#E5E7EB";
+            const bc =
+                showRequiredBorderForCell(cell, rowCell, ctx, !hv) || showMinMaxErrorNow ? "#FF3B30" : "#E5E7EB";
             borderTarget.style.borderColor = bc;
             const tr = (input as HTMLElement).closest("tr");
             if (tr) updateRowRequiredBorder(tr, rowCell, record, allCells, ctx);
@@ -529,7 +718,10 @@ function getInputValue(input: HTMLElement, fieldType: string): string | number |
         return numValue === "" ? null : Number(numValue);
     }
     const strValue = (input as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement).value;
-    return strValue === "" ? null : strValue;
+    if (strValue === "") return null;
+    if (isMultiLineTextFieldType(type)) return clampMultiLineText(strValue);
+    if (isSingleLineTextFieldType(type)) return clampSingleLineText(strValue);
+    return strValue;
 }
 
 function createAttachmentInput(
@@ -606,8 +798,7 @@ function createAttachmentInput(
     if (hasExistingFile) fileInput.disabled = true;
 
     const hasFile = existingFileId || cellValue?._fileData;
-    const isRowRequired = rowCell.isRequired === true || rowCell.isRequired === 1;
-    const borderColor = isRowRequired && ctx.showRequiredBorders && !hasFile ? "#FF3B30" : "#E5E7EB";
+    const borderColor = showRequiredBorderForCell(cell, rowCell, ctx, !hasFile) ? "#FF3B30" : "#E5E7EB";
 
     const displayArea = document.createElement("div");
     displayArea.style.cssText = `
@@ -628,7 +819,7 @@ function createAttachmentInput(
     fileIcon.style.cssText = `font-size: ${ctx.fontSize}px; flex-shrink: 0;`;
     const fileNameText = document.createElement("span");
     fileNameText.style.cssText = `
-        flex: 1; min-width: 0; display: block;
+        flex: 1; min-width: 0; max-width: ${ATTACHMENT_NAME_MAX_WIDTH}; display: block;
         font-size: ${ctx.fontSize}px; color: ${existingFileName ? "#1F2937" : "#6B7280"};
         overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: 'Inter', sans-serif;
     `;
@@ -711,8 +902,9 @@ function createAttachmentInput(
                 );
                 if (idx >= 0) record.values.splice(idx, 1);
             }
-            const isRR = rowCell.isRequired === true || rowCell.isRequired === 1;
-            displayArea.style.borderColor = isRR && ctx.showRequiredBorders ? "#FF3B30" : "#E5E7EB";
+            displayArea.style.borderColor = showRequiredBorderForCell(cell, rowCell, ctx, true)
+                ? "#FF3B30"
+                : "#E5E7EB";
             record.isDirty = true;
             ctx.updateOutput();
             const tr = displayArea.closest("tr");
@@ -728,6 +920,19 @@ function createAttachmentInput(
             const target = e.target as HTMLInputElement;
             const file = target.files?.[0];
             if (!file) return;
+
+            if (isAttachmentFileTooLarge(file)) {
+                showInfoModal(getAttachmentFileTooLargeMessage(), ctx.fontSize);
+                target.value = "";
+                const hasFileNow = existingFileId || cellValue?._fileData;
+                fileNameText.textContent = hasFileNow
+                    ? existingFileName
+                    : isReadOnly
+                    ? "No file attached"
+                    : "Click to attach file";
+                fileNameText.style.color = hasFileNow ? "#1F2937" : "#6B7280";
+                return;
+            }
 
             fileNameText.textContent = "Processing...";
             fileNameText.style.color = "#6B7280";
@@ -795,8 +1000,7 @@ function createAttachmentInput(
                         );
                         if (idx >= 0) record.values.splice(idx, 1);
                     }
-                    const isRR = rowCell.isRequired === true || rowCell.isRequired === 1;
-                    const bc = isRR && ctx.showRequiredBorders ? "#FF3B30" : "#E5E7EB";
+                    const bc = showRequiredBorderForCell(cell, rowCell, ctx, true) ? "#FF3B30" : "#E5E7EB";
                     displayArea.style.borderColor = bc;
                     record.isDirty = true;
                     ctx.updateOutput();
@@ -868,8 +1072,7 @@ function createAttachmentInput(
                         ? String(currentCellValue.value).trim()
                         : null;
                 const hf = currentFileId || currentCellValue?._fileData || existingFileId;
-                const isRR = rowCell.isRequired === true || rowCell.isRequired === 1;
-                const bc = isRR && ctx.showRequiredBorders && !hf ? "#FF3B30" : "#E5E7EB";
+                const bc = showRequiredBorderForCell(cell, rowCell, ctx, !hf) ? "#FF3B30" : "#E5E7EB";
                 displayArea.style.borderColor = bc;
                 const tr = displayArea.closest("tr");
                 if (tr) updateRowRequiredBorder(tr, rowCell, record, allCells, ctx);
@@ -945,8 +1148,7 @@ function createMasterDropdown(
     searchInput.placeholder = cell.hintTexts || "Type to search...";
 
     const hasValue = cellHasValue(cell, cellValue);
-    const isRowRequired = rowCell.isRequired === true || rowCell.isRequired === 1;
-    const borderColor = isRowRequired && ctx.showRequiredBorders && !hasValue ? "#FF3B30" : "#E5E7EB";
+    const borderColor = showRequiredBorderForCell(cell, rowCell, ctx, !hasValue) ? "#FF3B30" : "#E5E7EB";
     searchInput.style.cssText = `
         width: 100%; padding: 12px 16px; padding-right: 40px;
         border: 1px solid ${borderColor}; border-radius: 8px;
@@ -1054,8 +1256,7 @@ function createMasterDropdown(
                             updatedCellValue = cellValue;
                         }
                         const hv = cellHasValue(cell, updatedCellValue);
-                        const isRR = rowCell.isRequired === true || rowCell.isRequired === 1;
-                        const bc = isRR && ctx.showRequiredBorders && !hv ? "#FF3B30" : "#E5E7EB";
+                        const bc = showRequiredBorderForCell(cell, rowCell, ctx, !hv) ? "#FF3B30" : "#E5E7EB";
                         searchInput.style.borderColor = bc;
                         record.isDirty = true;
                         ctx.updateOutput();
@@ -1162,8 +1363,7 @@ function createMasterDropdown(
                 }
                 const updatedCellValue = findCellValue() || cellValue;
                 const hv = cellHasValue(cell, updatedCellValue);
-                const isRR = rowCell.isRequired === true || rowCell.isRequired === 1;
-                const bc = isRR && ctx.showRequiredBorders && !hv ? "#FF3B30" : "#E5E7EB";
+                const bc = showRequiredBorderForCell(cell, rowCell, ctx, !hv) ? "#FF3B30" : "#E5E7EB";
                 searchInput.style.borderColor = bc;
                 hideDropdown();
                 const tr = searchInput.closest("tr");

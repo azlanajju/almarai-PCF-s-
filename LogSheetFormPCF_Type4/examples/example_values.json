@@ -27,6 +27,11 @@
     },
     {
       "sectionname": "Personal Information",
+      "fieldlabel": "Reporting Manager",
+      "value": "Muhammad Ajlan"
+    },
+    {
+      "sectionname": "Personal Information",
       "fieldlabel": "Full Name - Note",
       "value": "Verified with HR department on 2024-01-10"
     },

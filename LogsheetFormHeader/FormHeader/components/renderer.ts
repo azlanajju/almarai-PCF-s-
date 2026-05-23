@@ -1,5 +1,58 @@
 import { HeaderField, RenderContext } from "./types";
-import { formatFieldName, MASTER_DATA_FALLBACK } from "./utils";
+import {
+    applySingleLineTextMaxLength,
+    clampSingleLineText,
+    DEFAULT_FIELD_BORDER,
+    formatFieldName,
+    getMasterOptionsForField,
+    REQUIRED_EMPTY_BORDER,
+} from "./utils";
+
+function getFieldBorderColor(fieldName: string, ctx: RenderContext): string {
+    if (!ctx.showRequiredBorders || ctx.isViewMode) return DEFAULT_FIELD_BORDER;
+    return ctx.fieldHasValue(fieldName) ? DEFAULT_FIELD_BORDER : REQUIRED_EMPTY_BORDER;
+}
+
+function applyFieldBorder(el: HTMLElement, fieldName: string, ctx: RenderContext): void {
+    el.style.borderColor = getFieldBorderColor(fieldName, ctx);
+}
+
+function tagFieldInput(el: HTMLElement, fieldName: string): void {
+    el.setAttribute("data-header-field-input", "1");
+    el.setAttribute("data-field-name", fieldName);
+}
+
+function tagFieldLabel(el: HTMLElement, fieldName: string): void {
+    el.setAttribute("data-header-field-label", "1");
+    el.setAttribute("data-field-name", fieldName);
+}
+
+/** Updates red/grey borders without re-rendering (live validation). */
+export function syncRequiredBorders(container: HTMLElement, ctx: RenderContext): void {
+    const card = container.querySelector("[data-header-card]") as HTMLElement | null;
+    if (card) {
+        const missing = ctx.showRequiredBorders && !ctx.isViewMode && ctx.hasMissingRequired();
+        card.style.border = missing ? `1px solid ${REQUIRED_EMPTY_BORDER}` : "0.5px solid #E5E7EB";
+    }
+    container.querySelectorAll("[data-header-field-input]").forEach((node) => {
+        const el = node as HTMLElement;
+        const fieldName = el.getAttribute("data-field-name");
+        if (!fieldName) return;
+        applyFieldBorder(el, fieldName, ctx);
+    });
+}
+
+/** Updates borders and required asterisks without destroying inputs. */
+export function syncRequiredUI(container: HTMLElement, ctx: RenderContext): void {
+    syncRequiredBorders(container, ctx);
+    container.querySelectorAll("[data-header-field-label]").forEach((node) => {
+        const el = node as HTMLElement;
+        const fieldName = el.getAttribute("data-field-name");
+        if (!fieldName) return;
+        const labelText = formatFieldName(fieldName);
+        el.textContent = ctx.showRequiredBorders && !ctx.isViewMode ? `${labelText} *` : labelText;
+    });
+}
 
 export function render(container: HTMLElement, ctx: RenderContext): void {
     document.querySelectorAll(`[data-pcf-master-dd="${ctx.overlayNamespace}"]`).forEach((el) => el.remove());
@@ -8,8 +61,13 @@ export function render(container: HTMLElement, ctx: RenderContext): void {
     const fieldKeys = Object.keys(headerFields);
 
     const card = document.createElement("div");
+    card.setAttribute("data-header-card", "1");
+    const cardBorder =
+        ctx.showRequiredBorders && !ctx.isViewMode && ctx.hasMissingRequired()
+            ? `1px solid ${REQUIRED_EMPTY_BORDER}`
+            : "0.5px solid #E5E7EB";
     card.style.cssText = `
-        background: white; border: 0.5px solid #E5E7EB; border-radius: 12px;
+        background: white; border: ${cardBorder}; border-radius: 12px;
         box-shadow: 0 2px 8px rgba(0,0,0,0.06); margin: 10px 20px; overflow: visible;
     `;
 
@@ -45,7 +103,9 @@ function createFieldContainer(fieldName: string, field: HeaderField, ctx: Render
     container.style.cssText = "display: flex; flex-direction: column; width: 100%; min-width: 0; box-sizing: border-box;";
 
     const label = document.createElement("label");
-    label.textContent = formatFieldName(fieldName);
+    const labelText = formatFieldName(fieldName);
+    tagFieldLabel(label, fieldName);
+    label.textContent = ctx.showRequiredBorders && !ctx.isViewMode ? `${labelText} *` : labelText;
     label.style.cssText = `
         display: block; margin-bottom: 8px; font-weight: 500; color: #6A7282;
         font-size: ${ctx.fontSize}px; text-align: left; font-family: 'Inter', sans-serif;
@@ -74,21 +134,28 @@ function createTextInput(fieldName: string, field: HeaderField, ctx: RenderConte
     const { fontSize, isViewMode, fieldValues } = ctx;
     const input = document.createElement("input");
     input.type = "text";
+    tagFieldInput(input, fieldName);
     const iv = fieldValues[fieldName] !== undefined
         ? (typeof fieldValues[fieldName] === "string" ? fieldValues[fieldName] as string : "")
         : (typeof field.data === "string" ? field.data : "");
-    input.value = iv || "";
+    input.value = clampSingleLineText(iv || "");
+    applySingleLineTextMaxLength(input);
+    const borderColor = getFieldBorderColor(fieldName, ctx);
     input.style.cssText = `
-        width: 100%; height: 38px; padding: 12px 16px; border: 1px solid #E5E7EB; border-radius: 8px;
+        width: 100%; height: 38px; padding: 12px 16px; border: 1px solid ${borderColor}; border-radius: 8px;
         font-size: ${fontSize}px; box-sizing: border-box; font-family: 'Inter', sans-serif; transition: all 0.2s ease;
         background: ${isViewMode ? "#F5F5F7" : "#faf9f7"}; text-align: left;
         color: ${isViewMode ? "#1F2937" : "#1F2937"}; ${isViewMode ? "cursor: not-allowed;" : ""}
     `;
     input.readOnly = isViewMode;
     if (!isViewMode) {
-        input.addEventListener("input", () => ctx.updateFieldValue(fieldName, input.value));
+        input.addEventListener("input", () => {
+            const v = clampSingleLineText(input.value);
+            if (input.value !== v) input.value = v;
+            ctx.updateFieldValue(fieldName, v);
+        });
         input.addEventListener("focus", () => { input.style.borderColor = "#004687"; input.style.boxShadow = "0 0 0 3px rgba(0,70,135,0.1)"; input.style.outline = "none"; });
-        input.addEventListener("blur", () => { input.style.borderColor = "#E5E7EB"; input.style.boxShadow = "none"; });
+        input.addEventListener("blur", () => { applyFieldBorder(input, fieldName, ctx); input.style.boxShadow = "none"; });
     }
     return input;
 }
@@ -101,10 +168,7 @@ function createMasterInput(fieldName: string, field: HeaderField, ctx: RenderCon
     const innerRow = document.createElement("div");
     innerRow.style.cssText = "position: relative; width: 100%;";
 
-    const category = typeof field.data === "string" ? field.data : "";
-    const masterOptions: string[] = (category && masterDataCache[category])
-        ? masterDataCache[category]
-        : (MASTER_DATA_FALLBACK[category] || []);
+    const masterOptions = getMasterOptionsForField(field, masterDataCache, ctx.masterFieldCategories, fieldName);
 
     /** Empty string = cleared field; non-null string = valid canonical master label; null = invalid typed text. */
     const resolveCanonicalMaster = (text: string): string | null => {
@@ -135,8 +199,10 @@ function createMasterInput(fieldName: string, field: HeaderField, ctx: RenderCon
         input.value = initialResolved ?? "";
     }
     input.placeholder = "Search or select…";
+    tagFieldInput(input, fieldName);
+    const masterBorder = getFieldBorderColor(fieldName, ctx);
     input.style.cssText = `
-        width: 100%; height: 38px; padding: 12px ${isViewMode ? "36px" : "56px"} 12px 16px; border: 1px solid #E5E7EB; border-radius: 8px;
+        width: 100%; height: 38px; padding: 12px ${isViewMode ? "36px" : "56px"} 12px 16px; border: 1px solid ${masterBorder}; border-radius: 8px;
         font-size: ${fontSize}px; box-sizing: border-box; font-family: 'Inter', sans-serif; transition: all 0.2s ease;
         background: ${isViewMode ? "#F5F5F7" : "#faf9f7"}; text-align: left;
         color: ${isViewMode ? "#1F2937" : "#1F2937"}; ${isViewMode ? "cursor: not-allowed;" : ""}
@@ -268,6 +334,7 @@ function createMasterInput(fieldName: string, field: HeaderField, ctx: RenderCon
         input.value = resolved;
         ctx.updateFieldValue(fieldName, resolved);
         syncClearVisibility();
+        applyFieldBorder(input, fieldName, ctx);
     };
 
     if (!isViewMode) {
@@ -295,7 +362,7 @@ function createMasterInput(fieldName: string, field: HeaderField, ctx: RenderCon
             if (masterOptions.length > 0) showDropdown("");
         });
         input.addEventListener("blur", () => {
-            input.style.borderColor = "#E5E7EB"; input.style.boxShadow = "none";
+            input.style.boxShadow = "none";
             setTimeout(() => {
                 hideDropdown();
                 commitMasterIfValid();
@@ -325,12 +392,14 @@ function createMasterInput(fieldName: string, field: HeaderField, ctx: RenderCon
 function createDropdownInput(fieldName: string, field: HeaderField, ctx: RenderContext): HTMLSelectElement {
     const { fontSize, isViewMode, fieldValues } = ctx;
     const select = document.createElement("select");
+    tagFieldInput(select, fieldName);
     const options = Array.isArray(field.data) ? field.data : [];
     const cv = fieldValues[fieldName] !== undefined
         ? (typeof fieldValues[fieldName] === "string" ? fieldValues[fieldName] as string : "")
         : (typeof field.data === "string" ? field.data : "");
+    const borderColor = getFieldBorderColor(fieldName, ctx);
     select.style.cssText = `
-        width: 100%; min-height: 42px; height: 42px; padding: 10px 16px; border: 1px solid #E5E7EB; border-radius: 8px;
+        width: 100%; min-height: 42px; height: 42px; padding: 10px 16px; border: 1px solid ${borderColor}; border-radius: 8px;
         font-size: ${fontSize}px; line-height: 1.4; box-sizing: border-box; font-family: 'Inter', sans-serif; transition: all 0.2s ease;
         background: ${isViewMode ? "#F5F5F7" : "#faf9f7"}; cursor: ${isViewMode ? "not-allowed" : "pointer"};
         text-align: left; color: ${isViewMode ? "#1F2937" : "#1F2937"};
@@ -345,7 +414,7 @@ function createDropdownInput(fieldName: string, field: HeaderField, ctx: RenderC
     if (!isViewMode) {
         select.addEventListener("change", () => ctx.updateFieldValue(fieldName, select.value));
         select.addEventListener("focus", () => { select.style.borderColor = "#004687"; select.style.boxShadow = "0 0 0 3px rgba(0,70,135,0.1)"; select.style.outline = "none"; });
-        select.addEventListener("blur", () => { select.style.borderColor = "#E5E7EB"; select.style.boxShadow = "none"; });
+        select.addEventListener("blur", () => { applyFieldBorder(select, fieldName, ctx); select.style.boxShadow = "none"; });
     }
     return select;
 }
@@ -361,12 +430,14 @@ function createNumberInput(fieldName: string, field: HeaderField, ctx: RenderCon
     const input = document.createElement("input");
     input.type = "number";
     input.step = "any";
+    tagFieldInput(input, fieldName);
     const iv = fieldValues[fieldName] !== undefined
         ? stringFromHeaderValue(fieldValues[fieldName])
         : (typeof field.data === "number" ? String(field.data) : typeof field.data === "string" ? field.data : "");
     input.value = iv || "";
+    const borderColor = getFieldBorderColor(fieldName, ctx);
     input.style.cssText = `
-        width: 100%; height: 38px; padding: 12px 16px; border: 1px solid #E5E7EB; border-radius: 8px;
+        width: 100%; height: 38px; padding: 12px 16px; border: 1px solid ${borderColor}; border-radius: 8px;
         font-size: ${fontSize}px; box-sizing: border-box; font-family: 'Inter', sans-serif; transition: all 0.2s ease;
         background: ${isViewMode ? "#F5F5F7" : "#faf9f7"}; text-align: left;
         color: ${isViewMode ? "#1F2937" : "#1F2937"}; ${isViewMode ? "cursor: not-allowed;" : ""}
@@ -375,7 +446,7 @@ function createNumberInput(fieldName: string, field: HeaderField, ctx: RenderCon
     if (!isViewMode) {
         input.addEventListener("input", () => ctx.updateFieldValue(fieldName, input.value));
         input.addEventListener("focus", () => { input.style.borderColor = "#004687"; input.style.boxShadow = "0 0 0 3px rgba(0,70,135,0.1)"; input.style.outline = "none"; });
-        input.addEventListener("blur", () => { input.style.borderColor = "#E5E7EB"; input.style.boxShadow = "none"; });
+        input.addEventListener("blur", () => { applyFieldBorder(input, fieldName, ctx); input.style.boxShadow = "none"; });
     }
     return input;
 }
@@ -402,13 +473,15 @@ function createTimeInput(fieldName: string, field: HeaderField, ctx: RenderConte
     const { fontSize, isViewMode, fieldValues } = ctx;
     const input = document.createElement("input");
     input.type = "time";
+    tagFieldInput(input, fieldName);
     const fromValues = fieldValues[fieldName] !== undefined
         ? stringFromHeaderValue(fieldValues[fieldName])
         : "";
     const fromField = typeof field.data === "string" ? field.data : "";
     input.value = formatTimeValueForInput(fromValues || fromField);
+    const borderColor = getFieldBorderColor(fieldName, ctx);
     input.style.cssText = `
-        width: 100%; height: 38px; padding: 12px 16px; border: 1px solid #E5E7EB; border-radius: 8px;
+        width: 100%; height: 38px; padding: 12px 16px; border: 1px solid ${borderColor}; border-radius: 8px;
         font-size: ${fontSize}px; box-sizing: border-box; font-family: 'Inter', sans-serif; transition: all 0.2s ease;
         background: ${isViewMode ? "#F5F5F7" : "#faf9f7"}; text-align: left;
         color: ${isViewMode ? "#1F2937" : "#1F2937"}; ${isViewMode ? "cursor: not-allowed;" : ""}
@@ -418,7 +491,7 @@ function createTimeInput(fieldName: string, field: HeaderField, ctx: RenderConte
         input.addEventListener("change", () => ctx.updateFieldValue(fieldName, input.value || ""));
         input.addEventListener("input", () => ctx.updateFieldValue(fieldName, input.value || ""));
         input.addEventListener("focus", () => { input.style.borderColor = "#004687"; input.style.boxShadow = "0 0 0 3px rgba(0,70,135,0.1)"; input.style.outline = "none"; });
-        input.addEventListener("blur", () => { input.style.borderColor = "#E5E7EB"; input.style.boxShadow = "none"; });
+        input.addEventListener("blur", () => { applyFieldBorder(input, fieldName, ctx); input.style.boxShadow = "none"; });
     }
     return input;
 }
@@ -427,12 +500,14 @@ function createDateInput(fieldName: string, field: HeaderField, ctx: RenderConte
     const { fontSize, isViewMode, fieldValues } = ctx;
     const input = document.createElement("input");
     input.type = "date";
+    tagFieldInput(input, fieldName);
     const dv = fieldValues[fieldName] !== undefined
         ? (typeof fieldValues[fieldName] === "string" ? fieldValues[fieldName] as string : null)
         : (typeof field.data === "string" ? field.data : null);
     if (dv) { const d = new Date(dv); if (!isNaN(d.getTime())) input.value = d.toISOString().split("T")[0]; }
+    const borderColor = getFieldBorderColor(fieldName, ctx);
     input.style.cssText = `
-        width: 100%; height: 38px; padding: 12px 16px; border: 1px solid #E5E7EB; border-radius: 8px;
+        width: 100%; height: 38px; padding: 12px 16px; border: 1px solid ${borderColor}; border-radius: 8px;
         font-size: ${fontSize}px; box-sizing: border-box; font-family: 'Inter', sans-serif; transition: all 0.2s ease;
         background: ${isViewMode ? "#F5F5F7" : "#faf9f7"}; text-align: left;
         color: ${isViewMode ? "#1F2937" : "#1F2937"}; ${isViewMode ? "cursor: not-allowed;" : ""}
@@ -441,7 +516,7 @@ function createDateInput(fieldName: string, field: HeaderField, ctx: RenderConte
     if (!isViewMode) {
         input.addEventListener("change", () => ctx.updateFieldValue(fieldName, input.value || null));
         input.addEventListener("focus", () => { input.style.borderColor = "#004687"; input.style.boxShadow = "0 0 0 3px rgba(0,70,135,0.1)"; input.style.outline = "none"; });
-        input.addEventListener("blur", () => { input.style.borderColor = "#E5E7EB"; input.style.boxShadow = "none"; });
+        input.addEventListener("blur", () => { applyFieldBorder(input, fieldName, ctx); input.style.boxShadow = "none"; });
     }
     return input;
 }
@@ -454,6 +529,7 @@ function createBooleanInput(fieldName: string, field: HeaderField, ctx: RenderCo
 
     const cb = document.createElement("input");
     cb.type = "checkbox";
+    tagFieldInput(cb, fieldName);
     const iv = fieldValues[fieldName] !== undefined
         ? (typeof fieldValues[fieldName] === "boolean" ? fieldValues[fieldName] as boolean : false)
         : (typeof field.data === "boolean" ? field.data : false);

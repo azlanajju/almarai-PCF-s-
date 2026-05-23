@@ -1,9 +1,9 @@
 import { IInputs, IOutputs } from "./generated/ManifestTypes";
 import { HeaderField, HeaderFields, RenderContext } from "./components/types";
-import { loadInterFont } from "./components/utils";
-import { render as rendererRender } from "./components/renderer";
+import { headerFieldHasValue, loadInterFont } from "./components/utils";
+import { render as rendererRender, syncRequiredBorders, syncRequiredUI } from "./components/renderer";
 
-export class ALMFormHeaderV1 implements ComponentFramework.StandardControl<IInputs, IOutputs> {
+export class ALMFormHeaderV11 implements ComponentFramework.StandardControl<IInputs, IOutputs> {
     private readonly overlayNamespace = `hdr-${Math.random().toString(36).slice(2)}`;
     private context!: ComponentFramework.Context<IInputs>;
     private notifyOutputChanged!: () => void;
@@ -19,6 +19,8 @@ export class ALMFormHeaderV1 implements ComponentFramework.StandardControl<IInpu
     private lastAllocatedWidth: number = 0;
     private lastDisplayMode: string = "";
     private lastFontSize: number = -1;
+    private lastShowRequiredBorders = false;
+    private masterFieldCategories: { [fieldName: string]: string } = {};
 
     private get isViewMode(): boolean {
         const mode = this.getParameterString(this.context?.parameters?.displayMode).trim().toLowerCase();
@@ -30,6 +32,10 @@ export class ALMFormHeaderV1 implements ComponentFramework.StandardControl<IInpu
         if (!raw) return 10;
         const n = parseInt(raw, 10);
         return (isNaN(n) || n < 6 || n > 72) ? 10 : n;
+    }
+
+    private get showRequiredBorders(): boolean {
+        return this.context.parameters.showRequiredBorders?.raw || false;
     }
 
     constructor() {
@@ -83,14 +89,27 @@ export class ALMFormHeaderV1 implements ComponentFramework.StandardControl<IInpu
 
         const displayMode = this.getParameterString(context.parameters.displayMode);
         const fontSize = this.fontSize;
+        const showRequiredBorders = this.showRequiredBorders;
         if (displayMode !== this.lastDisplayMode || fontSize !== this.lastFontSize) {
             this.lastDisplayMode = displayMode;
             this.lastFontSize = fontSize;
             shouldRender = true;
         }
+        if (showRequiredBorders !== this.lastShowRequiredBorders) {
+            this.lastShowRequiredBorders = showRequiredBorders;
+            if (this.container.querySelector("[data-header-grid]")) {
+                syncRequiredUI(this.container, this.buildRenderContext());
+                this.updateOutput();
+            } else {
+                shouldRender = true;
+            }
+        }
 
         if (shouldRender) {
             this.doRender();
+        } else if (showRequiredBorders && !this.isViewMode) {
+            syncRequiredBorders(this.container, this.buildRenderContext());
+            this.updateOutput();
         }
 
         const width = context.mode.allocatedWidth;
@@ -186,18 +205,36 @@ export class ALMFormHeaderV1 implements ComponentFramework.StandardControl<IInpu
     private parseFieldValues(jsonString: string): void {
         try {
             if (!jsonString || jsonString.trim() === "") {
-                this.fieldValues = {};
+                if (Object.keys(this.fieldValues).length === 0) {
+                    this.fieldValues = {};
+                }
                 this.normalizeFieldValues();
                 return;
             }
-            const parsed = JSON.parse(jsonString);
-            this.fieldValues = parsed || {};
+            const parsed = JSON.parse(jsonString) as { [fieldName: string]: string | number | boolean | null };
+            if (parsed && typeof parsed === "object") {
+                Object.keys(parsed).forEach((key) => {
+                    this.fieldValues[key] = parsed[key];
+                });
+            }
             this.normalizeFieldValues();
         } catch (error) {
             console.error("Error parsing field values JSON:", error);
-            this.fieldValues = {};
+            if (Object.keys(this.fieldValues).length === 0) {
+                this.fieldValues = {};
+            }
             this.normalizeFieldValues();
         }
+    }
+
+    private refreshMasterFieldCategories(): void {
+        this.masterFieldCategories = {};
+        Object.keys(this.headerFields).forEach((fieldName) => {
+            const field = this.headerFields[fieldName];
+            if (field.type === "Master" && typeof field.data === "string" && field.data.trim() !== "") {
+                this.masterFieldCategories[fieldName] = field.data;
+            }
+        });
     }
 
     private normalizeHeaderFields(): void {
@@ -213,6 +250,7 @@ export class ALMFormHeaderV1 implements ComponentFramework.StandardControl<IInpu
                 }
             }
         });
+        this.refreshMasterFieldCategories();
     }
 
     private normalizeFieldValues(): void {
@@ -247,7 +285,12 @@ export class ALMFormHeaderV1 implements ComponentFramework.StandardControl<IInpu
                 } else {
                     out[fieldName] = v as string | boolean | null;
                 }
-            } else if (field.data !== undefined && field.data !== null) {
+            } else if (
+                field.type !== "Master" &&
+                field.type !== "Dropdown" &&
+                field.data !== undefined &&
+                field.data !== null
+            ) {
                 if (field.type === "Boolean") out[fieldName] = typeof field.data === "boolean" ? field.data : false;
                 else if (field.type === "Date") out[fieldName] = typeof field.data === "string" ? field.data : null;
                 else if (field.type === "Number") out[fieldName] = String(field.data);
@@ -266,22 +309,102 @@ export class ALMFormHeaderV1 implements ComponentFramework.StandardControl<IInpu
         return out;
     }
 
-    private doRender(): void {
-        loadInterFont();
-        const ctx: RenderContext = {
+    private getFieldValue(fieldName: string): string | number | boolean | null {
+        if (Object.prototype.hasOwnProperty.call(this.fieldValues, fieldName)) {
+            return this.fieldValues[fieldName];
+        }
+        const field = this.headerFields[fieldName];
+        if (!field) return null;
+        // Master/Dropdown use field.data for config (category/options), not the user's value.
+        if (field.type === "Master" || field.type === "Dropdown") {
+            return "";
+        }
+        if (field.type === "Boolean" && typeof field.data === "boolean") return field.data;
+        if (field.type === "Date" && (field.data === null || typeof field.data === "string")) {
+            return field.data as string | null;
+        }
+        if (field.data !== undefined && field.data !== null) {
+            return typeof field.data === "string" || typeof field.data === "number" || typeof field.data === "boolean"
+                ? field.data
+                : null;
+        }
+        return null;
+    }
+
+    private fieldHasValue(fieldName: string): boolean {
+        const field = this.headerFields[fieldName];
+        if (!field) return true;
+        return headerFieldHasValue(
+            fieldName,
+            field,
+            this.getFieldValue(fieldName),
+            this.masterDataCache,
+            this.masterFieldCategories
+        );
+    }
+
+    private hasMissingRequired(): boolean {
+        const keys = Object.keys(this.headerFields);
+        if (keys.length === 0) return false;
+        return keys.some((name) => !this.fieldHasValue(name));
+    }
+
+    private checkAllRequiredFieldsFilled(): boolean {
+        const keys = Object.keys(this.headerFields);
+        if (keys.length === 0) return true;
+        return keys.every((name) => this.fieldHasValue(name));
+    }
+
+    private buildRenderContext(): RenderContext {
+        return {
             fontSize: this.fontSize,
             isViewMode: this.isViewMode,
+            showRequiredBorders: this.showRequiredBorders,
             overlayNamespace: this.overlayNamespace,
             headerFields: this.headerFields,
             masterDataCache: this.masterDataCache,
+            masterFieldCategories: this.masterFieldCategories,
             fieldValues: this.fieldValues,
-            updateFieldValue: (fieldName: string, value: string | boolean | null) => {
-                this.headerFields[fieldName].data = value;
+            fieldHasValue: (fieldName) => this.fieldHasValue(fieldName),
+            hasMissingRequired: () => this.hasMissingRequired(),
+            updateFieldValue: (fieldName, value) => {
                 this.fieldValues[fieldName] = value;
                 this.updateOutput();
+                if (this.showRequiredBorders && !this.isViewMode) {
+                    syncRequiredBorders(this.container, this.buildRenderContext());
+                }
+            },
+            syncFieldBorders: () => {
+                if (this.showRequiredBorders && !this.isViewMode) {
+                    syncRequiredBorders(this.container, this.buildRenderContext());
+                }
             },
         };
-        rendererRender(this.container, ctx);
+    }
+
+    private captureFieldValuesFromDOM(): void {
+        if (!this.container || Object.keys(this.headerFields).length === 0) return;
+        this.container.querySelectorAll("[data-header-field-input]").forEach((node) => {
+            const el = node as HTMLInputElement | HTMLSelectElement;
+            const fieldName = el.getAttribute("data-field-name");
+            if (!fieldName || !this.headerFields[fieldName]) return;
+            const field = this.headerFields[fieldName];
+            if (el instanceof HTMLInputElement && el.type === "checkbox") {
+                this.fieldValues[fieldName] = el.checked;
+            } else if (field.type === "Date") {
+                this.fieldValues[fieldName] = el.value ? el.value : null;
+            } else if (field.type === "Boolean") {
+                this.fieldValues[fieldName] = el instanceof HTMLInputElement && el.type === "checkbox" ? el.checked : false;
+            } else {
+                this.fieldValues[fieldName] = el.value;
+            }
+        });
+    }
+
+    private doRender(): void {
+        this.captureFieldValuesFromDOM();
+        loadInterFont();
+        rendererRender(this.container, this.buildRenderContext());
     }
 
     private updateOutput(): void {
@@ -304,10 +427,16 @@ export class ALMFormHeaderV1 implements ComponentFramework.StandardControl<IInpu
                 headerFieldsOutput: outputJson,
                 fieldCountOutput: this.fieldCount,
                 rowCountOutput: this.rowCount,
+                allRequiredFieldsFilled: this.checkAllRequiredFieldsFilled(),
             };
         } catch (error) {
             console.error("Error getting outputs:", error);
-            return { headerFieldsOutput: "", fieldCountOutput: 0, rowCountOutput: 0 };
+            return {
+                headerFieldsOutput: "",
+                fieldCountOutput: 0,
+                rowCountOutput: 0,
+                allRequiredFieldsFilled: false,
+            };
         }
     }
 

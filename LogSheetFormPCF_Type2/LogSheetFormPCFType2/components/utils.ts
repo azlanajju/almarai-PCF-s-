@@ -10,9 +10,14 @@ export function generateGuid(): string {
 
 export const BIN_ICON_SVG = `<svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M2 4H14" stroke="currentColor" stroke-width="1.33333" stroke-linecap="round" stroke-linejoin="round"/><path d="M12.6666 4V13.3333C12.6666 14 11.9999 14.6667 11.3333 14.6667H4.66659C3.99992 14.6667 3.33325 14 3.33325 13.3333V4" stroke="currentColor" stroke-width="1.33333" stroke-linecap="round" stroke-linejoin="round"/><path d="M5.33325 4.00001V2.66668C5.33325 2.00001 5.99992 1.33334 6.66659 1.33334H9.33325C9.99992 1.33334 10.6666 2.00001 10.6666 2.66668V4.00001" stroke="currentColor" stroke-width="1.33333" stroke-linecap="round" stroke-linejoin="round"/><path d="M6.66675 7.33334V11.3333" stroke="currentColor" stroke-width="1.33333" stroke-linecap="round" stroke-linejoin="round"/><path d="M9.33325 7.33334V11.3333" stroke="currentColor" stroke-width="1.33333" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
+export const VIEW_ICON_SVG = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M1 12C1 12 5 4 12 4C19 4 23 12 23 12C23 12 19 20 12 20C5 20 1 12 1 12Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="2"/></svg>`;
+
 export const PRIMARY_COLOR = "#004687";
 export const DANGER_COLOR = "#FF3B30";
+/** Main section (category) bar — blue. */
 export const HEADER_BG_COLOR = "#004687";
+/** Parameters + column header row — subtle dark grey. */
+export const PARENT_SECTION_HEADER_BG = "#5C6778";
 
 export function getFileLinkFromMaster(
     masterData: MasterItemsData | null,
@@ -50,6 +55,18 @@ export function getFileNameFromMaster(masterData: MasterItemsData | null, fileId
         }
     }
     return null;
+}
+
+export function isAttachmentFieldType(fieldType: string): boolean {
+    const t = fieldType.toLowerCase();
+    return t === "attachment" || t === "file";
+}
+
+/** Only required rows participate; attachment/file columns are excluded on those rows. */
+export function countsTowardRequiredRowValidation(columnCell: Cell, rowCell: Cell): boolean {
+    const rowRequired = rowCell.isRequired === true || rowCell.isRequired === 1;
+    if (!rowRequired) return false;
+    return !isAttachmentFieldType(columnCell.cellFieldType);
 }
 
 export function cellHasValue(cell: Cell, cellValue: CellValue | undefined): boolean {
@@ -112,4 +129,67 @@ export function loadInterFont(): void {
             src: url('${fontBasePath}Inter_24pt-SemiBold.ttf') format('truetype'); }
     `;
     document.head.appendChild(fontStyle);
+}
+
+export const SINGLE_LINE_TEXT_MAX_LENGTH = 255;
+export const MULTI_LINE_TEXT_MAX_LENGTH = 2500;
+/** In view mode, single-line values longer than this show truncation + View. */
+export const VIEW_MODE_LONG_TEXT_THRESHOLD = 48;
+/** Max width for long value display in view mode (not applied to column/row headers). */
+export const VIEW_MODE_LONG_TEXT_MAX_WIDTH_PX = 250;
+
+/**
+ * Long value max-width in view mode (header = column name cell, not row label):
+ * - Column name > 250px: value may use full column width.
+ * - Column name <= 250px: always cap at 250px (ignore content-inflated column width).
+ */
+export function computeViewModeLongTextMaxWidth(headerWidth: number, columnWidth: number): number {
+    const base = VIEW_MODE_LONG_TEXT_MAX_WIDTH_PX;
+    if (headerWidth > base && columnWidth > 0) {
+        return columnWidth;
+    }
+    return base;
+}
+
+export function isMultiLineTextFieldType(fieldType: string): boolean {
+    const t = fieldType.toLowerCase();
+    return t === "multilinetext" || t === "textarea";
+}
+
+export function isSingleLineTextFieldType(fieldType: string): boolean {
+    const t = fieldType.toLowerCase();
+    return t === "text" || t === "textinput";
+}
+
+export function clampSingleLineText(value: string): string {
+    return value.length > SINGLE_LINE_TEXT_MAX_LENGTH ? value.slice(0, SINGLE_LINE_TEXT_MAX_LENGTH) : value;
+}
+
+export function clampMultiLineText(value: string): string {
+    return value.length > MULTI_LINE_TEXT_MAX_LENGTH ? value.slice(0, MULTI_LINE_TEXT_MAX_LENGTH) : value;
+}
+
+export function clampFormTextValue(value: string, fieldType: string): string {
+    if (isMultiLineTextFieldType(fieldType)) return clampMultiLineText(value);
+    if (isSingleLineTextFieldType(fieldType)) return clampSingleLineText(value);
+    return value;
+}
+
+export function applySingleLineTextMaxLength(input: HTMLInputElement): void {
+    input.maxLength = SINGLE_LINE_TEXT_MAX_LENGTH;
+}
+
+export function applyMultiLineTextMaxLength(textarea: HTMLTextAreaElement): void {
+    textarea.maxLength = MULTI_LINE_TEXT_MAX_LENGTH;
+}
+
+export const MAX_ATTACHMENT_SIZE_BYTES = 10 * 1024 * 1024;
+export const MAX_ATTACHMENT_SIZE_LABEL = "10 MB";
+
+export function isAttachmentFileTooLarge(file: File): boolean {
+    return file.size > MAX_ATTACHMENT_SIZE_BYTES;
+}
+
+export function getAttachmentFileTooLargeMessage(): string {
+    return `File size must not exceed ${MAX_ATTACHMENT_SIZE_LABEL}. Please choose a smaller file.`;
 }

@@ -137,3 +137,52 @@ export function loadInterFont(): void {
     `;
     document.head.appendChild(fontStyle);
 }
+
+/** Max length for single-line text form fields. */
+export const SINGLE_LINE_TEXT_MAX_LENGTH = 255;
+/** Max length for multi-line text form fields. */
+export const MULTI_LINE_TEXT_MAX_LENGTH = 2500;
+
+export function isMultiLineTextFieldType(fieldType: string): boolean {
+    const t = fieldType.toLowerCase();
+    return t === "multilinetext" || t === "textarea";
+}
+
+export function isSingleLineTextFieldType(fieldType: string): boolean {
+    const t = fieldType.toLowerCase();
+    return t === "text" || t === "textinput";
+}
+
+export function clampSingleLineText(value: string): string {
+    return value.length > SINGLE_LINE_TEXT_MAX_LENGTH ? value.slice(0, SINGLE_LINE_TEXT_MAX_LENGTH) : value;
+}
+
+export function clampMultiLineText(value: string): string {
+    return value.length > MULTI_LINE_TEXT_MAX_LENGTH ? value.slice(0, MULTI_LINE_TEXT_MAX_LENGTH) : value;
+}
+
+export function clampFormTextValue(value: string, fieldType: string): string {
+    if (isMultiLineTextFieldType(fieldType)) return clampMultiLineText(value);
+    if (isSingleLineTextFieldType(fieldType)) return clampSingleLineText(value);
+    return value;
+}
+
+export function applySingleLineTextMaxLength(input: HTMLInputElement): void {
+    input.maxLength = SINGLE_LINE_TEXT_MAX_LENGTH;
+}
+
+export function applyMultiLineTextMaxLength(textarea: HTMLTextAreaElement): void {
+    textarea.maxLength = MULTI_LINE_TEXT_MAX_LENGTH;
+}
+
+/** Maximum attachment upload size (10 MB). */
+export const MAX_ATTACHMENT_SIZE_BYTES = 10 * 1024 * 1024;
+export const MAX_ATTACHMENT_SIZE_LABEL = "10 MB";
+
+export function isAttachmentFileTooLarge(file: File): boolean {
+    return file.size > MAX_ATTACHMENT_SIZE_BYTES;
+}
+
+export function getAttachmentFileTooLargeMessage(): string {
+    return `File size must not exceed ${MAX_ATTACHMENT_SIZE_LABEL}. Please choose a smaller file.`;
+}

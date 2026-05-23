@@ -1,4 +1,25 @@
 {
+  "People": {
+    "Items": [
+      "Muhammad Ajlan",
+      "VijayChethan",
+      "Shravyashree",
+      "Jane Smith",
+      "John Manager"
+    ]
+  },
+  "Departments": {
+    "Items": [
+      "Human Resources",
+      "Information Technology",
+      "Operations",
+      "Finance",
+      "Marketing",
+      "Sales",
+      "Customer Service",
+      "Other"
+    ]
+  },
   "Attachments": {
     "Items": [
       {
@@ -20,4 +41,3 @@
     ]
   }
 }
-

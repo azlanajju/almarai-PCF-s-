@@ -1,9 +1,14 @@
 import { IInputs, IOutputs } from "./generated/ManifestTypes";
 import { Cell, CellValue, FormRecord, FormStructure, MasterItemsData, RenderContext, Section } from "./components/types";
-import { cellHasValue, generateGuid, getDefaultValue } from "./components/utils";
+import {
+    cellHasValue,
+    countsTowardRequiredRowValidation,
+    generateGuid,
+    getDefaultValue,
+} from "./components/utils";
 import { renderForm, showError } from "./components/renderer";
 
-export class ALMLogSheetFormPCFType2V3 implements ComponentFramework.StandardControl<IInputs, IOutputs> {
+export class ALMLogSheetFormPCFType2V4 implements ComponentFramework.StandardControl<IInputs, IOutputs> {
     private context!: ComponentFramework.Context<IInputs>;
     private notifyOutputChanged!: () => void;
     private container!: HTMLDivElement;
@@ -450,6 +455,9 @@ export class ALMLogSheetFormPCFType2V3 implements ComponentFramework.StandardCon
                 const columnCellsForSection = this.getColumnCellsForSection(requiredRowCell.sectionId);
                 if (columnCellsForSection.length === 0) continue;
                 for (const columnCell of columnCellsForSection) {
+                    if (!countsTowardRequiredRowValidation(columnCell, requiredRowCell)) {
+                        continue;
+                    }
                     const rowsInSection = this.getRowCells().filter(
                         (r) => r.sectionId === requiredRowCell.sectionId
                     );
@@ -587,15 +595,34 @@ export class ALMLogSheetFormPCFType2V3 implements ComponentFramework.StandardCon
     private updateOutput(): void {
         if (this.updateTimer) clearTimeout(this.updateTimer);
         this.updateTimer = window.setTimeout(() => {
+            void this.container.offsetHeight;
             this.updateRequiredControlHeight();
             this.notifyOutputChanged();
             this.updateTimer = null;
         }, 300);
     }
 
+    private measureNaturalBlockHeight(element: HTMLElement): number {
+        const prevHeight = element.style.height;
+        const prevMinHeight = element.style.minHeight;
+        const prevFlex = element.style.flex;
+        element.style.height = "auto";
+        element.style.minHeight = "0";
+        element.style.flex = "0 0 auto";
+        void element.offsetHeight;
+        const measured = Math.ceil(element.offsetHeight);
+        element.style.height = prevHeight;
+        element.style.minHeight = prevMinHeight;
+        element.style.flex = prevFlex;
+        return measured;
+    }
+
     private updateRequiredControlHeight(): boolean {
-        const main = this.container.firstElementChild as HTMLElement | null;
-        const measuredHeight = main ? Math.ceil(main.scrollHeight) : Math.ceil(this.container.scrollHeight);
+        const mainRoot = this.container.firstElementChild as HTMLElement | null;
+        const measuredHeight = mainRoot
+            ? this.measureNaturalBlockHeight(mainRoot)
+            : this.measureNaturalBlockHeight(this.container);
+
         const nextHeight = Math.max(0, measuredHeight);
         if (nextHeight !== this.requiredControlHeight) {
             this.requiredControlHeight = nextHeight;
@@ -620,5 +647,6 @@ export class ALMLogSheetFormPCFType2V3 implements ComponentFramework.StandardCon
         schedule(0);
         schedule(80);
         schedule(200);
+        schedule(400);
     }
 }

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <manifest>
-  <control namespace="alm.Controls" constructor="ALMSidebarV2" version="0.0.1" display-name-key="ALMSidebarV2" description-key="ALMSidebarV2 description" control-type="standard" >
+  <control namespace="alm.Controls" constructor="ALMSidebarV3" version="0.0.1" display-name-key="ALMSidebarV3" description-key="ALMSidebarV3 description" control-type="standard" >
     <!--external-service-usage node declares whether this 3rd party PCF control is using external service or not, if yes, this control will be considered as premium and please also add the external domain it is using.
     If it is not using any external service, please set the enabled="false" and DO NOT add any domain below. The "enabled" will be false by default.
     Example1:
@@ -44,7 +44,7 @@
       <img path="assets/icons/plant.svg" />
       <img path="assets/icons/area.svg" />
       <!-- UNCOMMENT TO ADD MORE RESOURCES
-      <resx path="strings/ALMSidebarV2.1033.resx" version="1.0.0" />
+      <resx path="strings/ALMSidebarV3.1033.resx" version="1.0.0" />
       -->
     </resources>
     <!-- UNCOMMENT TO ENABLE THE SPECIFIED API

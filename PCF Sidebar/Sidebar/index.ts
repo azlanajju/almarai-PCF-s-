@@ -22,7 +22,7 @@ interface TreeNode {
     hierarchyId?: number;
 }
 
-export class ALMSidebarV2 implements ComponentFramework.StandardControl<IInputs, IOutputs> {
+export class ALMSidebarV3 implements ComponentFramework.StandardControl<IInputs, IOutputs> {
     private context!: ComponentFramework.Context<IInputs>;
     private notifyOutputChanged!: () => void;
     private container!: HTMLDivElement;
@@ -44,7 +44,7 @@ export class ALMSidebarV2 implements ComponentFramework.StandardControl<IInputs,
             this.context.mode.trackContainerResize(true);
         }
 
-        this.container.className = "ALMSidebarV2-container";
+        this.container.className = "ALMSidebarV3-container";
         this.container.style.cssText = `
             width: 100%;
             height: 100%;

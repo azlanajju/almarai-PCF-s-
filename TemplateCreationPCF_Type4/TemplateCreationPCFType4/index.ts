@@ -1,5 +1,5 @@
 import { IInputs, IOutputs } from "./generated/ManifestTypes";
-import { buildMasterItemsOutputCsv } from "./components/utils";
+import { applyMultiLineTextMaxLength, applySingleLineTextMaxLength, buildMasterItemsOutputCsv } from "./components/utils";
 
 // Interfaces for Type 4 (Templates -> Pages -> Sections -> Fields)
 interface Template {
@@ -563,6 +563,7 @@ export class ALMTemplateCreationPCFType4V3 implements ComponentFramework.Standar
             if (field.type === "textarea") {
                 input = document.createElement("textarea");
                 (input as HTMLTextAreaElement).rows = 4;
+                applyMultiLineTextMaxLength(input as HTMLTextAreaElement);
                 (input as HTMLTextAreaElement).style.cssText = `
                     width: 100%;
                     padding: 5px 12px;
@@ -578,6 +579,7 @@ export class ALMTemplateCreationPCFType4V3 implements ComponentFramework.Standar
             } else {
                 input = document.createElement("input");
                 (input as HTMLInputElement).type = field.type;
+                if (field.type === "text") applySingleLineTextMaxLength(input as HTMLInputElement);
                 input.style.cssText = `
                     width: 100%;
                     height: 38px;
