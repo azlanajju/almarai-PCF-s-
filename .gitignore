@@ -68,3 +68,17 @@ test.html
 *.log
 *.cache
 
+# ============================================
+# Build Scripts (local only)
+# ============================================
+Build.txt
+Build-*.ps1
+
+# ============================================
+# Documentation (local only)
+# ============================================
+**/*TECHNICAL_DOCUMENTATION.md
+**/TemplateCreationvalues.md
+**/VALUES_EXAMPLES.md
+**/README_EXAMPLES.md
+
