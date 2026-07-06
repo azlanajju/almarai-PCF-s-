@@ -1,4 +1,4 @@
-# PCF Template Creation Type 1 — Technical Documentation
+﻿# PCF Template Creation Type 1 — Technical Documentation
 
 **Control name:** `ALMTemplateCreationPCFType1V3`  
 **Namespace:** `alm`  
@@ -26,6 +26,7 @@ This document describes how to set up, build, and use the **Template Creation PC
 13. [Local Testing (Test Harness)](#13-local-testing-test-harness)
 14. [Deploying to Power Apps](#14-deploying-to-power-apps)
 15. [Pairing with Log Sheet Form Type 1](#15-pairing-with-log-sheet-form-type-1)
+16. [Comparison with Other Template Creation Types](#16-comparison-with-other-template-creation-types)
 
 ---
 
@@ -53,9 +54,6 @@ Type 1 template creation uses **field maps** (one row per field per section), ma
 | **Visual Studio / VS Code** | Optional | Development |
 | **.NET Framework** | 4.6.2+ | MSBuild (`.pcfproj`) |
 
-> **Image placeholder — Prerequisites**  
-> `[Insert screenshot: node -v, npm -v, pac --version]`
-
 ---
 
 ## 3. Extracting the Project from ZIP
@@ -65,9 +63,6 @@ Type 1 template creation uses **field maps** (one row per field per section), ma
 1. Obtain `TemplateCreationPCF_Type1.zip`.
 2. Extract to your workspace.
 3. Confirm root folder **`TemplateCreationPCF_Type1`**.
-
-> **Image placeholder — ZIP / Extract**  
-> `[Insert screenshots of ZIP and Extract All dialog]`
 
 ### 3.2 Expected layout
 
@@ -92,12 +87,15 @@ TemplateCreationPCF_Type1/
 └── examples/                       # Recommended samples for harness
 ```
 
-> **Image placeholder — Extracted folder**  
-> `[Insert screenshot of folder tree in Explorer]`
+### 3.3 Open in IDE
+
+Open `TemplateCreationPCF_Type1` in VS Code or `TemplateCreationPCF_Type1.pcfproj` in Visual Studio.
 
 ---
 
 ## 4. NPM Package Installation
+
+From project root:
 
 ```powershell
 cd "C:\path\to\TemplateCreationPCF_Type1"
@@ -110,9 +108,7 @@ npm run build
 | `pcf-scripts` / `pcf-start` | Build and test harness |
 | `typescript` | Compilation |
 | `@types/powerapps-component-framework` | PCF typings |
-
-> **Image placeholder — Build success**  
-> `[Insert screenshot of successful npm run build]`
+| ESLint packages | Linting |
 
 ---
 
@@ -168,9 +164,6 @@ npm run build
 
 Outputs update in real time as the user edits (`notifyOutputChanged`).
 
-> **Image placeholder — Maker portal I/O**  
-> `[Insert screenshot of Template Creation control properties]`
-
 ---
 
 ## 8. UI Tabs and Workflow
@@ -183,12 +176,6 @@ Outputs update in real time as the user edits (`notifyOutputChanged`).
 
 **Create mode:** All inputs empty → blank template; user builds structure in UI.  
 **Edit mode:** Paste JSON into inputs → form pre-populates; all fields remain editable.
-
-> **Image placeholder — Three tabs**  
-> `[Insert screenshot of segmented control with three tabs]`
-
-> **Image placeholder — Sections tree**  
-> `[Insert screenshot of nested sections with Add Field modal]`
 
 ---
 
@@ -294,19 +281,16 @@ For `master`, category comes from `options` or field label; must appear in `mast
 | `examples/example_footerFieldsJson.json` | `footerFieldsJson` |
 | `example_templates.json` (root) | `templatesJson` |
 | `example_sections.json` (root) | `sectionsJson` |
-| `example_masterItemsJson.txt` | `masterItemsJson` |
+| `example_masterItems.txt` (root) | `masterItemsJson` |
 
 ---
 
 ## 13. Local Testing (Test Harness)
 
-1. `npm run start`
-2. **Create:** leave inputs blank.
-3. **Edit:** paste example JSON into property fields.
+1. `npm install` && `npm run start`
+2. **Create mode:** leave inputs blank; build template in the UI.
+3. **Edit mode:** paste example JSON into property fields.
 4. Watch `*Output` properties update in the harness output panel.
-
-> **Image placeholder — Harness edit mode**  
-> `[Insert screenshot with fieldmapsJson loaded]`
 
 ---
 
@@ -316,9 +300,6 @@ For `master`, category comes from `options` or field label; must appear in `mast
 2. Place on an admin / template management screen.
 3. On save, read `templatesOutput`, `sectionsOutput`, `fieldmapsOutput`, `headerFieldsOutput`, `footerFieldsOutput`, `masterItemsOutput`.
 4. Persist to Dataverse or your API; pass same JSON to form PCF inputs when users fill logs.
-
-> **Image placeholder — Admin screen**  
-> `[Insert screenshot of template builder in Canvas app]`
 
 ---
 
@@ -337,10 +318,28 @@ See also: `LogSheetFormPCF_Type1/PCF_FORM_TYPE1_TECHNICAL_DOCUMENTATION.md`
 
 ---
 
+## 16. Comparison with Other Template Creation Types
+
+| Feature | **Type 1** | Type 2 | Type 3 | Type 4 |
+|---------|------------|--------|--------|--------|
+| Form layout | **Vertical fields** | Row × column matrix | Time-column grid | Multi-page wizard |
+| Field schema | **`fieldmapsJson`** | `cellsJson` (row/column) | `fieldMapsJson` (embedded) | `fieldMapsJson` + `pagesJson` |
+| Master input | **`masterItemsJson`** | `masterInput` | `masterItemsJson` | `masterItemsJson` |
+| Unique output | — | `cellsOutput` | `fieldMapsOutput` | `pagesOutput`, `valuesOutput` |
+| Tabs | **3** (combined sections/fields) | 4 (separate Cells tab) | 4 | 4 (Pages tab) |
+
+**Related documentation:**
+
+| Type | Document |
+|------|----------|
+| Template Creation Type 2 | `TemplateCreationPCF_Type2/PCF_TEMPLATE_CREATION_TYPE2_TECHNICAL_DOCUMENTATION.md` |
+| Template Creation Type 3 | `TemplateCreationPCF_Type3/PCF_TEMPLATE_CREATION_TYPE3_TECHNICAL_DOCUMENTATION.md` |
+| Template Creation Type 4 | `TemplateCreationPCF_Type4/PCF_TEMPLATE_CREATION_TYPE4_TECHNICAL_DOCUMENTATION.md` |
+
+---
+
 ## Document revision
 
 | Version | Date | Notes |
 |---------|------|-------|
-| 1.0 | _[Add date]_ | Initial Template Creation Type 1 documentation |
-
-**Suggested images:** `TemplateCreationPCF_Type1/docs/images/`
+| 1.0 | May 2026 | Initial Template Creation Type 1 documentation |

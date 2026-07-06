@@ -1,11 +1,11 @@
-# PCF Template Creation Type 3 — Technical Documentation
+﻿# PCF Template Creation Type 3 — Technical Documentation
 
 **Control name:** `ALMTemplateCreationPCFType3V3`  
 **Namespace:** `alm`  
 **Project folder:** `TemplateCreationPCF_Type3`  
 **Pairs with form:** `LogSheetFormPCF_Type3` → `ALMLogSheetFormPCFType3V4`
 
-Template Creation Type 3 designs **hourly / multi-column** checklists: sections (with parent groups), **field maps with embedded field properties**, and header/footer schemas. Output format matches `LogSheetFormPCF_Type3` `fieldMapsJson` and `valuesJson` column model.
+Template Creation Type 3 designs **hourly / multi-column** checklists: sections (with parent groups), **field maps with embedded field properties**, and header/footer schemas. Output format matches `LogSheetFormPCF_Type3` `fieldMapsJson` and the form's column model at runtime.
 
 ---
 
@@ -24,8 +24,10 @@ Template Creation Type 3 designs **hourly / multi-column** checklists: sections 
 11. [Field Maps with Embedded Fields](#11-field-maps-with-embedded-fields)
 12. [Supported Field Types](#12-supported-field-types)
 13. [Example JSON Files](#13-example-json-files)
-14. [Local Testing and Deployment](#14-local-testing-and-deployment)
-15. [Pairing with Log Sheet Form Type 3](#15-pairing-with-log-sheet-form-type-3)
+14. [Local Testing (Test Harness)](#14-local-testing-test-harness)
+15. [Deploying to Power Apps](#15-deploying-to-power-apps)
+16. [Pairing with Log Sheet Form Type 3](#16-pairing-with-log-sheet-form-type-3)
+17. [Comparison with Other Template Creation Types](#17-comparison-with-other-template-creation-types)
 
 ---
 
@@ -41,26 +43,38 @@ Template Creation Type 3 designs **hourly / multi-column** checklists: sections 
 
 See `README_EXAMPLES.md` for detailed JSON notes.
 
+**Key difference from Type 1:** Type 1 uses separate field map rows with flat field metadata. Type 3 field maps **embed** full field properties (`fieldlabel`, `fieldtype`, etc.) in each map row, matching the form PCF schema.
+
+**Key difference from Type 2:** Type 2 uses row/column **cells**. Type 3 uses **field maps** per section; time **columns** are added at form runtime, not in template creation.
+
 ---
 
 ## 2. Prerequisites
 
-Node.js LTS, npm, Power Platform CLI, optional Visual Studio for `.pcfproj`.
-
-> **Image placeholder — Prerequisites**  
-> `[Insert screenshot: node -v, npm -v, pac --version]`
+| Tool | Recommended version | Purpose |
+|------|---------------------|---------|
+| **Node.js** | LTS (18.x or 20.x) | npm / PCF toolchain |
+| **npm** | Bundled with Node.js | Dependencies |
+| **Power Platform CLI** | Latest | Build and deploy |
+| **Visual Studio / VS Code** | Optional | Development |
+| **.NET Framework** | 4.6.2+ | MSBuild (`.pcfproj`) |
 
 ---
 
 ## 3. Extracting the Project from ZIP
 
-1. Extract `TemplateCreationPCF_Type3.zip`.
-2. Root folder: **`TemplateCreationPCF_Type3`**.
+1. Obtain `TemplateCreationPCF_Type3.zip`.
+2. Extract to your workspace.
+3. Confirm root folder **`TemplateCreationPCF_Type3`**.
+
+### Expected layout
 
 ```
 TemplateCreationPCF_Type3/
 ├── TemplateCreationPCF_Type3.pcfproj
 ├── package.json
+├── pcfconfig.json
+├── tsconfig.json
 ├── README_EXAMPLES.md
 ├── TemplateCreationPCFType3/
 │   ├── ControlManifest.Input.xml
@@ -72,9 +86,6 @@ TemplateCreationPCF_Type3/
 └── examples/
 ```
 
-> **Image placeholder — Extracted folder**  
-> `[Insert screenshot of Explorer tree]`
-
 ---
 
 ## 4. NPM Package Installation
@@ -85,8 +96,11 @@ npm install
 npm run build
 ```
 
-> **Image placeholder — Build**  
-> `[Insert screenshot of successful build]`
+| Package | Role |
+|---------|------|
+| `pcf-scripts` / `pcf-start` | Build and test harness |
+| `typescript` | Compilation |
+| `@types/powerapps-component-framework` | PCF typings |
 
 ---
 
@@ -99,7 +113,7 @@ npm run build
 | `components/utils.ts` | `buildMasterItemsOutputCsv`, text limits, colors, `FIELD_TYPES` |
 | `components/renderer.ts` | Modular tab UI (mirror of index render patterns) |
 
-Default template: `templatetype: "Type3"`.
+Default template: `templatetype: "Type3"`. Primary brand color in UI: `#002581`.
 
 ---
 
@@ -107,9 +121,11 @@ Default template: `templatetype: "Type3"`.
 
 | Command | Description |
 |---------|-------------|
-| `npm run build` | Build control |
+| `npm install` | Install dependencies |
+| `npm run build` | Build control → `out/controls` |
 | `npm run start` | Test harness |
 | `npm run start:watch` | Watch mode |
+| `npm run rebuild` | Clean + build |
 | `npm run lint` | ESLint |
 
 ---
@@ -141,9 +157,6 @@ Default template: `templatetype: "Type3"`.
 
 `getOutputs()` merges live `fields[]` definitions back into each field map entry before stringify.
 
-> **Image placeholder — Properties**  
-> `[Insert screenshot of maker portal I/O properties]`
-
 ---
 
 ## 8. UI Tabs and Workflow
@@ -157,11 +170,8 @@ Default template: `templatetype: "Type3"`.
 
 Internal `fields[]` array is synced from field maps via `syncFieldsFromFieldMaps()` for the Fields tab UX.
 
-> **Image placeholder — Field Maps tab**  
-> `[Insert screenshot of field map list and edit modal]`
-
-> **Image placeholder — Section hierarchy**  
-> `[Insert screenshot of Hourly / Every 4 Hours parent sections]`
+**Create mode:** All inputs empty → blank template; user builds sections and field maps in UI.  
+**Edit mode:** Paste JSON into inputs → form pre-populates; all fields remain editable.
 
 ---
 
@@ -244,14 +254,14 @@ Note: API uses `placeholders` in field maps (form Type 3 accepts this key).
 
 Template creation defines **which fields exist per section**; the form PCF defines **how many time columns** at runtime via `columns` / `sectionColumns` in `valuesJson`.
 
-> **Image placeholder — Form with columns**  
-> `[Insert screenshot of LogSheetFormPCF_Type3 with time columns after template deploy]`
-
 ---
 
 ## 12. Supported Field Types
 
 `text`, `textinput`, `multilinetext`, `textarea`, `number`, `continuous`, `date`, `time`, `yesno`, `choice`, `dropdown`, `checkbox`, `attachment`, `file`, `master`
+
+For `dropdown` / `choice`, set `options` as comma-separated values.  
+For `master`, category must appear in `masterItemsOutput` and environment master data.
 
 ---
 
@@ -266,19 +276,25 @@ Template creation defines **which fields exist per section**; the form PCF defin
 
 ---
 
-## 14. Local Testing and Deployment
+## 14. Local Testing (Test Harness)
 
-1. `npm run start`
-2. Load all three structure JSON files for edit mode.
-3. Verify `fieldMapsOutput` updates when adding a field map.
-4. Deploy to admin app; on save, persist outputs to your template store.
-
-> **Image placeholder — Harness**  
-> `[Insert screenshot of harness with fieldMapsJson]`
+1. `npm install` && `npm run start`
+2. **Create mode:** leave inputs blank; add sections and field maps in UI.
+3. **Edit mode:** load `example_template.json`, `example_sections.json`, and `example_fieldmaps.json`.
+4. Verify `fieldMapsOutput` updates when adding or editing a field map.
 
 ---
 
-## 15. Pairing with Log Sheet Form Type 3
+## 15. Deploying to Power Apps
+
+1. `npm run build` → import solution component.
+2. Place on an admin / template management screen.
+3. On save, read `templatesOutput`, `sectionsOutput`, `fieldMapsOutput`, `headerFieldsOutput`, `footerFieldsOutput`, and `masterItemsOutput`.
+4. Persist to Dataverse or your API; pass structure JSON to the Type 3 form PCF. Form `valuesJson` (columns + values) is created at runtime by users, not by template creation.
+
+---
+
+## 16. Pairing with Log Sheet Form Type 3
 
 | Template Creation output | Form input |
 |--------------------------|------------|
@@ -290,7 +306,27 @@ Template creation defines **which fields exist per section**; the form PCF defin
 
 Form `valuesJson` is created at runtime (columns + values), not by template creation.
 
-See: `LogSheetFormPCF_Type3/PCF_FORM_TYPE3_TECHNICAL_DOCUMENTATION.md`
+See also: `LogSheetFormPCF_Type3/PCF_FORM_TYPE3_TECHNICAL_DOCUMENTATION.md`
+
+---
+
+## 17. Comparison with Other Template Creation Types
+
+| Feature | Type 1 | Type 2 | **Type 3** | Type 4 |
+|---------|--------|--------|------------|--------|
+| Form layout | Vertical fields | Row × column matrix | **Time-column grid** | Multi-page wizard |
+| Field schema | `fieldmapsJson` | `cellsJson` | **`fieldMapsJson` (embedded)** | `fieldMapsJson` + `pagesJson` |
+| Column definition | N/A | Fixed in `cellsJson` | **Dynamic in form UI** | N/A |
+| Unique output | — | `cellsOutput` | **`fieldMapsOutput`** | `pagesOutput`, `valuesOutput` |
+| Tabs | 3 | 4 | **4** | 4 (Pages tab) |
+
+**Related documentation:**
+
+| Type | Document |
+|------|----------|
+| Template Creation Type 1 | `TemplateCreationPCF_Type1/PCF_TEMPLATE_CREATION_TYPE1_TECHNICAL_DOCUMENTATION.md` |
+| Template Creation Type 2 | `TemplateCreationPCF_Type2/PCF_TEMPLATE_CREATION_TYPE2_TECHNICAL_DOCUMENTATION.md` |
+| Template Creation Type 4 | `TemplateCreationPCF_Type4/PCF_TEMPLATE_CREATION_TYPE4_TECHNICAL_DOCUMENTATION.md` |
 
 ---
 
@@ -298,6 +334,4 @@ See: `LogSheetFormPCF_Type3/PCF_FORM_TYPE3_TECHNICAL_DOCUMENTATION.md`
 
 | Version | Date | Notes |
 |---------|------|-------|
-| 1.0 | _[Add date]_ | Initial Template Creation Type 3 documentation |
-
-**Suggested images:** `TemplateCreationPCF_Type3/docs/images/`
+| 1.0 | May 2026 | Initial Template Creation Type 3 documentation |

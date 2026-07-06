@@ -1,4 +1,4 @@
-# PCF Template Creation Type 2 — Technical Documentation
+﻿# PCF Template Creation Type 2 — Technical Documentation
 
 **Control name:** `ALMTemplateCreationPCFType2V3`  
 **Namespace:** `alm`  
@@ -24,8 +24,10 @@ Template Creation Type 2 is the **design-time** tool for **row × column matrix*
 11. [Row and Column Cells](#11-row-and-column-cells)
 12. [Supported Cell Field Types](#12-supported-cell-field-types)
 13. [Example JSON Files](#13-example-json-files)
-14. [Local Testing and Deployment](#14-local-testing-and-deployment)
-15. [Pairing with Log Sheet Form Type 2](#15-pairing-with-log-sheet-form-type-2)
+14. [Local Testing (Test Harness)](#14-local-testing-test-harness)
+15. [Deploying to Power Apps](#15-deploying-to-power-apps)
+16. [Pairing with Log Sheet Form Type 2](#16-pairing-with-log-sheet-form-type-2)
+17. [Comparison with Other Template Creation Types](#17-comparison-with-other-template-creation-types)
 
 ---
 
@@ -45,36 +47,40 @@ See also: `README_EXAMPLES.md` in this folder for JSON format notes.
 
 ## 2. Prerequisites
 
-| Tool | Purpose |
-|------|---------|
-| Node.js LTS | npm / PCF |
-| Power Platform CLI | Deploy |
-| VS Code / Visual Studio | Edit and build |
-
-> **Image placeholder — Prerequisites**  
-> `[Insert screenshot: node -v, npm -v, pac --version]`
+| Tool | Recommended version | Purpose |
+|------|---------------------|---------|
+| **Node.js** | LTS (18.x or 20.x) | npm / PCF toolchain |
+| **npm** | Bundled with Node.js | Dependencies |
+| **Power Platform CLI** | Latest | Build and deploy |
+| **Visual Studio / VS Code** | Optional | Development |
+| **.NET Framework** | 4.6.2+ | MSBuild (`.pcfproj`) |
 
 ---
 
 ## 3. Extracting the Project from ZIP
 
-1. Extract `TemplateCreationPCF_Type2.zip`.
-2. Confirm root: **`TemplateCreationPCF_Type2`**.
+1. Obtain `TemplateCreationPCF_Type2.zip`.
+2. Extract to your workspace.
+3. Confirm root folder **`TemplateCreationPCF_Type2`**.
+
+### Expected layout
 
 ```
 TemplateCreationPCF_Type2/
 ├── TemplateCreationPCF_Type2.pcfproj
 ├── package.json
+├── pcfconfig.json
+├── tsconfig.json
 ├── README_EXAMPLES.md
 ├── TemplateCreationPCFType2/
 │   ├── ControlManifest.Input.xml
 │   ├── index.ts
 │   └── components/
+│       ├── types.ts
+│       ├── renderer.ts
+│       └── utils.ts
 └── examples/
 ```
-
-> **Image placeholder — Extracted folder**  
-> `[Insert screenshot of project tree]`
 
 ---
 
@@ -86,8 +92,11 @@ npm install
 npm run build
 ```
 
-> **Image placeholder — Build**  
-> `[Insert screenshot of successful build]`
+| Package | Role |
+|---------|------|
+| `pcf-scripts` / `pcf-start` | Build and test harness |
+| `typescript` | Compilation |
+| `@types/powerapps-component-framework` | PCF typings |
 
 ---
 
@@ -108,9 +117,11 @@ Default template includes `templatetype: "Type2"`, `revisionnumber`, `headercont
 
 | Command | Description |
 |---------|-------------|
-| `npm run build` | Production build |
+| `npm install` | Install dependencies |
+| `npm run build` | Production build → `out/controls` |
 | `npm run start` | Test harness |
 | `npm run start:watch` | Watch mode |
+| `npm run rebuild` | Clean + build |
 | `npm run lint` | ESLint |
 
 ---
@@ -140,9 +151,6 @@ Default template includes `templatetype: "Type2"`, `revisionnumber`, `headercont
 | `footerFieldsOutput` | Footer fields object |
 | `masterItemsOutput` | CSV of master categories from master-type cells + header/footer |
 
-> **Image placeholder — Properties**  
-> `[Insert screenshot of control properties in maker portal]`
-
 ---
 
 ## 8. UI Tabs and Workflow
@@ -154,8 +162,8 @@ Default template includes `templatetype: "Type2"`, `revisionnumber`, `headercont
 | **Cells (Rows & Columns)** | Define row labels and column field types per section |
 | **Header and Footer** | Header/footer field builder |
 
-> **Image placeholder — Cells tab**  
-> `[Insert screenshot of row and column cell lists in UI]`
+**Create mode:** All inputs empty → blank template; user builds matrix structure in UI.  
+**Edit mode:** Paste JSON into inputs → form pre-populates; all fields remain editable.
 
 ---
 
@@ -168,9 +176,11 @@ flowchart LR
     index --> outputs[getOutputs cellsOutput]
 ```
 
-- **index.ts:** Loads JSON, maintains `cells[]`, calls `renderer.render`.
-- **renderer.ts:** Segmented tabs; separate flows for sections vs cells.
-- **utils.ts:** Master CSV includes `cellfieldtype === "master"` and header/footer Master types.
+| File | Role |
+|------|------|
+| `index.ts` | Loads JSON, maintains `cells[]`, calls `renderer.render`, builds outputs |
+| `renderer.ts` | Segmented tabs; separate flows for sections vs cells |
+| `utils.ts` | Master CSV includes `cellfieldtype === "master"` and header/footer Master types |
 
 ---
 
@@ -235,10 +245,7 @@ Row cells **must** include `cellfieldtype` (validated at form runtime).
 
 The form PCF creates values for each **row × column** pair; column values reference `rowcellid` when multiple rows exist.
 
-**Weekly checklist pattern:** Use column cells named by day (Sun–Sat) and row cells as maintenance items — see `LogSheetFormPCF_Type2` weekly examples.
-
-> **Image placeholder — Matrix preview**  
-> `[Insert screenshot of resulting form grid from designed template]`
+**Weekly checklist pattern:** Use column cells named by day (Sun–Sat) and row cells as maintenance items — see `LogSheetFormPCF_Type2/examples/example_weekly_checklist_*.json`.
 
 ---
 
@@ -261,21 +268,25 @@ Dropdown/choice: comma-separated `options` (e.g. `"Pass,Fail,Pending Review"`).
 
 ---
 
-## 14. Local Testing and Deployment
+## 14. Local Testing (Test Harness)
 
-**Harness:** `npm run start` — load three JSON inputs for edit mode.
-
-**Deploy:** Build → solution import → bind outputs on Save to Dataverse/API.
-
-> **Image placeholder — Harness**  
-> `[Insert screenshot with templates, sections, cells JSON filled]`
-
-> **Image placeholder — Deployed admin app**  
-> `[Insert screenshot of template builder screen]`
+1. `npm install` && `npm run start`
+2. **Create mode:** leave all inputs blank; build template in the UI.
+3. **Edit mode:** paste `examples/example_template.json`, `example_sections.json`, and `example_cells.json` into the harness property fields.
+4. Confirm `cellsOutput` and `masterItemsOutput` update as you add row/column cells.
 
 ---
 
-## 15. Pairing with Log Sheet Form Type 2
+## 15. Deploying to Power Apps
+
+1. `npm run build` → import the solution component.
+2. Place on an admin / template management screen.
+3. On save, read `templatesOutput`, `sectionsOutput`, `cellsOutput`, `headerFieldsOutput`, `footerFieldsOutput`, and `masterItemsOutput`.
+4. Persist to Dataverse or your API; pass the same JSON to the Type 2 form PCF when users fill logs.
+
+---
+
+## 16. Pairing with Log Sheet Form Type 2
 
 | Template Creation output | Form input |
 |--------------------------|------------|
@@ -285,7 +296,27 @@ Dropdown/choice: comma-separated `options` (e.g. `"Pass,Fail,Pending Review"`).
 | `masterItemsOutput` | `masterItems` (as JSON in app) |
 | `headerFieldsOutput` / `footerFieldsOutput` | Header/Footer PCFs |
 
-See: `LogSheetFormPCF_Type2/PCF_FORM_TYPE2_TECHNICAL_DOCUMENTATION.md`
+See also: `LogSheetFormPCF_Type2/PCF_FORM_TYPE2_TECHNICAL_DOCUMENTATION.md`
+
+---
+
+## 17. Comparison with Other Template Creation Types
+
+| Feature | Type 1 | **Type 2** | Type 3 | Type 4 |
+|---------|--------|------------|--------|--------|
+| Form layout | Vertical fields | **Row × column matrix** | Time-column grid | Multi-page wizard |
+| Field schema | `fieldmapsJson` | **`cellsJson`** (row/column) | `fieldMapsJson` (embedded) | `fieldMapsJson` + `pagesJson` |
+| Master input | `masterItemsJson` | **`masterInput`** | `masterItemsJson` | `masterItemsJson` |
+| Unique output | — | **`cellsOutput`** | `fieldMapsOutput` | `pagesOutput`, `valuesOutput` |
+| Tabs | 3 (combined sections/fields) | **4** (separate Cells tab) | 4 | 4 (Pages tab) |
+
+**Related documentation:**
+
+| Type | Document |
+|------|----------|
+| Template Creation Type 1 | `TemplateCreationPCF_Type1/PCF_TEMPLATE_CREATION_TYPE1_TECHNICAL_DOCUMENTATION.md` |
+| Template Creation Type 3 | `TemplateCreationPCF_Type3/PCF_TEMPLATE_CREATION_TYPE3_TECHNICAL_DOCUMENTATION.md` |
+| Template Creation Type 4 | `TemplateCreationPCF_Type4/PCF_TEMPLATE_CREATION_TYPE4_TECHNICAL_DOCUMENTATION.md` |
 
 ---
 
@@ -293,6 +324,4 @@ See: `LogSheetFormPCF_Type2/PCF_FORM_TYPE2_TECHNICAL_DOCUMENTATION.md`
 
 | Version | Date | Notes |
 |---------|------|-------|
-| 1.0 | _[Add date]_ | Initial Template Creation Type 2 documentation |
-
-**Suggested images:** `TemplateCreationPCF_Type2/docs/images/`
+| 1.0 | May 2026 | Initial Template Creation Type 2 documentation |

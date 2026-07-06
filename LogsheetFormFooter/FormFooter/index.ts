@@ -3,7 +3,7 @@ import { FooterFields, FooterRow, RenderContext } from "./components/types";
 import { loadInterFont } from "./components/utils";
 import { render } from "./components/renderer";
 
-export class ALMLSFormFooterV11 implements ComponentFramework.StandardControl<IInputs, IOutputs> {
+export class ALMLSFormFooterV12 implements ComponentFramework.StandardControl<IInputs, IOutputs> {
     private readonly overlayNamespace = `ftr-${Math.random().toString(36).slice(2)}`;
     private context!: ComponentFramework.Context<IInputs>;
     private notifyOutputChanged!: () => void;
@@ -58,11 +58,13 @@ export class ALMLSFormFooterV11 implements ComponentFramework.StandardControl<II
         const valuesJson = this.getParameterString(context.parameters.valuesJson);
 
         let shouldRender = false;
+        let shouldNotifyOutput = false;
 
         if (footerFieldsJson !== this.lastFooterFieldsJson) {
             this.lastFooterFieldsJson = footerFieldsJson;
             this.parseFooterFields(footerFieldsJson);
             shouldRender = true;
+            shouldNotifyOutput = true;
         }
         if (masterItemsJson !== this.lastMasterItemsJson) {
             this.lastMasterItemsJson = masterItemsJson;
@@ -73,6 +75,7 @@ export class ALMLSFormFooterV11 implements ComponentFramework.StandardControl<II
             this.lastValuesJson = valuesJson;
             this.parseRowValues(valuesJson);
             shouldRender = true;
+            shouldNotifyOutput = true;
         }
 
         const displayMode = this.getParameterString(context.parameters.displayMode);
@@ -84,6 +87,7 @@ export class ALMLSFormFooterV11 implements ComponentFramework.StandardControl<II
         }
 
         if (shouldRender) this.doRender();
+        if (shouldNotifyOutput) this.updateOutput();
 
         const width = context.mode.allocatedWidth;
         const height = context.mode.allocatedHeight;

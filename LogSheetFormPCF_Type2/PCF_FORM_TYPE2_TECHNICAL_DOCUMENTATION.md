@@ -1,6 +1,6 @@
 # PCF Form Type 2 — Technical Documentation
 
-**Control name:** `ALMLogSheetFormPCFType2V4`  
+**Control name:** `ALMLogSheetFormPCFType2V42`  
 **Namespace:** `LogSheet`  
 **Project folder:** `LogSheetFormPCF_Type2`  
 **Layout:** Row-based matrix (table)
@@ -155,7 +155,7 @@ Output: `out/controls/`
 | Path | Description |
 |------|-------------|
 | `ControlManifest.Input.xml` | Properties: `templatesJson`, `sectionsJson`, **`cellsJson`** |
-| `index.ts` | Class `ALMLogSheetFormPCFType2V4` — structure load, matrix values, outputs |
+| `index.ts` | Class `ALMLogSheetFormPCFType2V42` — structure load, matrix values, outputs |
 | `components/types.ts` | `Cell`, `CellValue`, `FormStructure`, `Section`, `RenderContext` |
 | `components/renderer.ts` | Table UI, row/column headers, cell widgets |
 | `components/utils.ts` | `cellHasValue`, `countsTowardRequiredRowValidation`, GUID, attachments |
@@ -235,7 +235,7 @@ flowchart TD
 
 ### 8.2 `index.ts` — Control class
 
-**Class:** `ALMLogSheetFormPCFType2V4`
+**Class:** `ALMLogSheetFormPCFType2V42`
 
 | Area | Responsibility |
 |------|----------------|
@@ -448,7 +448,7 @@ Under `examples/`:
 
 1. `npm run build`
 2. Import control into solution (PAC CLI or Visual Studio)
-3. Add **ALMLogSheetFormPCFType2V4** to Canvas app
+3. Add **ALMLogSheetFormPCFType2V42** to Canvas app
 4. Bind JSON strings from collections / Dataverse
 5. On save, parse `outputData` and persist `values` array
 

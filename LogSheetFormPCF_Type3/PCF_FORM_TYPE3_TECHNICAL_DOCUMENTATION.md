@@ -1,4 +1,4 @@
-# PCF Form Type 3 — Technical Documentation
+﻿# PCF Form Type 3 â€” Technical Documentation
 
 **Control name:** `ALMLogSheetFormPCFType3V4`  
 **Namespace:** `LogSheet`  
@@ -56,8 +56,6 @@ This document describes how to set up, build, and understand the **Log Sheet For
 | **Visual Studio / VS Code** | Optional | Development |
 | **.NET Framework** | 4.6.2+ | MSBuild (Visual Studio) |
 
-> **Image placeholder — Prerequisites check**  
-> `[Insert screenshot: node -v, npm -v, pac --version]`
 
 ---
 
@@ -69,34 +67,25 @@ This document describes how to set up, build, and understand the **Log Sheet For
 2. Extract to your workspace.
 3. Confirm root folder **`LogSheetFormPCF_Type3`**.
 
-> **Image placeholder — ZIP file**  
-> `[Insert screenshot of ZIP in File Explorer]`
-
-> **Image placeholder — Extract dialog**  
-> `[Insert screenshot of Extract All]`
 
 ### 3.2 Expected root layout
 
 ```
 LogSheetFormPCF_Type3/
-├── LogSheetFormPCF_Type3.pcfproj
-├── package.json
-├── pcfconfig.json
-├── tsconfig.json
-├── eslint.config.mjs
-├── LogSheetFormPCFType3/
-└── examples/
+â”œâ”€â”€ LogSheetFormPCF_Type3.pcfproj
+â”œâ”€â”€ package.json
+â”œâ”€â”€ pcfconfig.json
+â”œâ”€â”€ tsconfig.json
+â”œâ”€â”€ eslint.config.mjs
+â”œâ”€â”€ LogSheetFormPCFType3/
+â””â”€â”€ examples/
 ```
 
-> **Image placeholder — Extracted folder**  
-> `[Insert screenshot of LogSheetFormPCF_Type3 in Explorer]`
 
 ### 3.3 Open in IDE
 
 Open `LogSheetFormPCF_Type3` in VS Code or `LogSheetFormPCF_Type3.pcfproj` in Visual Studio.
 
-> **Image placeholder — VS Code Explorer**  
-> `[Insert screenshot of project tree]`
 
 ---
 
@@ -117,8 +106,6 @@ npm run build
 | `@types/powerapps-component-framework` | PCF API types |
 | ESLint packages | Linting |
 
-> **Image placeholder — Build success**  
-> `[Insert screenshot of successful npm run build]`
 
 ---
 
@@ -137,14 +124,12 @@ npm run build
 | Path | Description |
 |------|-------------|
 | `ControlManifest.Input.xml` | `templatesJson`, `sectionsJson`, `fieldMapsJson` |
-| `index.ts` | `ALMLogSheetFormPCFType3V4` — structure, columns, records, outputs |
+| `index.ts` | `ALMLogSheetFormPCFType3V4` â€” structure, columns, records, outputs |
 | `components/types.ts` | `Field`, `FieldMap`, `FieldValue` with **`columnId`** |
 | `components/renderer.ts` | Table UI, `addColumn`, `removeColumn`, column rename |
 | `components/utils.ts` | `fieldValueHasValue`, fonts, attachments |
 | `generated/ManifestTypes.ts` | Auto-generated types |
 
-> **Image placeholder — Source highlight**  
-> `[Insert screenshot highlighting renderer.ts and types.ts]`
 
 ---
 
@@ -153,14 +138,12 @@ npm run build
 | Command | Description |
 |---------|-------------|
 | `npm install` | Install dependencies |
-| `npm run build` | Build → `out/controls` |
+| `npm run build` | Build â†’ `out/controls` |
 | `npm run start` | Test harness |
 | `npm run start:watch` | Harness + watch |
 | `npm run rebuild` | Clean build |
 | `npm run lint` | ESLint |
 
-> **Image placeholder — Hourly checklist UI**  
-> `[Insert screenshot of Type 3 table with time columns]`
 
 ---
 
@@ -172,13 +155,13 @@ npm run build
 |----------|------|-------------|
 | `templatesJson` | Text | Template metadata (**required**) |
 | `sectionsJson` | Text | Hierarchical sections (**required**) |
-| `fieldMapsJson` | Text | Section–field maps **and** field definitions (**required**) |
+| `fieldMapsJson` | Text | Sectionâ€“field maps **and** field definitions (**required**) |
 | `displayMode` | Text | `"edit"`, `"view"`, or `"readonly"` |
 | `valuesJson` | Text | Records with `columns`, `sectionColumns`, and per-column values |
 | `masterItems` | Text | Attachment / lookup data |
 | `showRequiredBorders` | TwoOptions | Highlight missing required cells |
 | `isOnline` | TwoOptions | Online/offline attachment behavior |
-| `fontSize` | Text | 6–72 px (default 10) |
+| `fontSize` | Text | 6â€“72 px (default 10) |
 
 All three JSON inputs (`templatesJson`, `sectionsJson`, `fieldMapsJson`) are required to load the form.
 
@@ -192,8 +175,6 @@ All three JSON inputs (`templatesJson`, `sectionsJson`, `fieldMapsJson`) are req
 | `allRequiredFieldsFilled` | TwoOptions | Required validation |
 | `requiredControlHeight` | Whole number | Layout height for host |
 
-> **Image placeholder — Properties panel**  
-> `[Insert screenshot of Type 3 PCF properties in maker portal]`
 
 ---
 
@@ -251,10 +232,8 @@ Column headers are editable `<input>` elements (rename column id). Min widths ar
 
 ### 8.5 `components/utils.ts`
 
-`fieldValueHasValue`, `loadInterFont`, attachment helpers, text limits — aligned with other form types.
+`fieldValueHasValue`, `loadInterFont`, attachment helpers, text limits â€” aligned with other form types.
 
-> **Image placeholder — Add column**  
-> `[Insert screenshot showing Add Column button and new time slot column]`
 
 ---
 
@@ -332,10 +311,8 @@ Record shape:
 
 ### 9.5 Output JSON
 
-`outputData` preserves `columns`, `sectionColumns`, and each value’s `columnId` for round-tripping to Dataverse or Canvas variables.
+`outputData` preserves `columns`, `sectionColumns`, and each valueâ€™s `columnId` for round-tripping to Dataverse or Canvas variables.
 
-> **Image placeholder — Filled hourly grid**  
-> `[Insert screenshot with multiple time columns and field rows]`
 
 ---
 
@@ -345,7 +322,7 @@ Record shape:
 |---------|-------------|
 | **Global `columns`** | Optional list of all column ids on the record |
 | **`sectionColumns`** | Per-section list of column ids (preferred for section-scoped tables) |
-| **`columnId`** | On each `FieldValue` — which time slot the value belongs to |
+| **`columnId`** | On each `FieldValue` â€” which time slot the value belongs to |
 | **Add column** | UI adds a new column name to section; creates empty values for every field in that section |
 | **Rename column** | Header input renames id; updates all matching values and `sectionColumns` |
 | **Remove column** | Deletes column and values for that section |
@@ -360,15 +337,15 @@ From `renderer.ts` switch on `fieldType`:
 
 | fieldtype | Aliases | Notes |
 |-----------|---------|-------|
-| `text` | — | Single-line |
+| `text` | â€” | Single-line |
 | `multilinetext` | `textarea` | Multi-line |
-| `number` | — | Numeric |
-| `continuous` | — | Numeric |
-| `date` | — | Date picker |
-| `time` | — | Time input |
-| `yesno` | — | Yes/No |
+| `number` | â€” | Numeric |
+| `continuous` | â€” | Numeric |
+| `date` | â€” | Date picker |
+| `time` | â€” | Time input |
+| `yesno` | â€” | Yes/No |
 | `dropdown` | `choice` | Options string |
-| `checkbox` | — | Checkbox |
+| `checkbox` | â€” | Checkbox |
 | `attachment` | `file` | Per-column attachment; uses `masterItems` |
 
 ---
@@ -394,8 +371,6 @@ Under `examples/`:
 3. Optionally load `example_values.json` into `valuesJson`.
 4. In edit mode, use **Add Column** on a section table and enter values per time slot.
 
-> **Image placeholder — Harness**  
-> `[Insert screenshot of harness with three JSON inputs filled]`
 
 ---
 
@@ -408,8 +383,6 @@ Under `examples/`:
    - `values` array keyed by `fieldid` + `columnid`
 4. Use `allRequiredFieldsFilled` before allowing save.
 
-> **Image placeholder — Production app**  
-> `[Insert screenshot of Type 3 in live Canvas app]`
 
 ---
 
@@ -417,7 +390,7 @@ Under `examples/`:
 
 | Feature | Type 1 | Type 2 | **Type 3** | Type 4 |
 |---------|--------|--------|------------|--------|
-| Layout | Vertical form | Row×column matrix | **Time-column grid** | Paged form |
+| Layout | Vertical form | RowÃ—column matrix | **Time-column grid** | Paged form |
 | Column definition | N/A | Fixed in `cellsJson` | **Dynamic in UI** | N/A |
 | Value key | section + field label | cell + rowCellId | **field + columnId** | section + field label |
 | Schema | fieldmaps | cells | fieldMaps (combined) | fieldmaps + pages |
@@ -430,4 +403,3 @@ Under `examples/`:
 |---------|------|-------|
 | 1.0 | _[Add date]_ | Initial Type 3 technical documentation |
 
-**Suggested image folder:** `LogSheetFormPCF_Type3/docs/images/`

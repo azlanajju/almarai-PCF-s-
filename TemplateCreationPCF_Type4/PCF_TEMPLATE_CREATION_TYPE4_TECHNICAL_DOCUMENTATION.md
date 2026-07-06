@@ -1,4 +1,4 @@
-# PCF Template Creation Type 4 — Technical Documentation
+﻿# PCF Template Creation Type 4 — Technical Documentation
 
 **Control name:** `ALMTemplateCreationPCFType4V3`  
 **Namespace:** `alm.Controls`  
@@ -25,8 +25,10 @@ Template Creation Type 4 designs **multi-page** survey-style templates: pages, h
 12. [valuesOutput Generation](#12-valuesoutput-generation)
 13. [Supported Field Types](#13-supported-field-types)
 14. [Example JSON Files](#14-example-json-files)
-15. [Local Testing and Deployment](#15-local-testing-and-deployment)
-16. [Pairing with Log Sheet Form Type 4](#16-pairing-with-log-sheet-form-type-4)
+15. [Local Testing (Test Harness)](#15-local-testing-test-harness)
+16. [Deploying to Power Apps](#16-deploying-to-power-apps)
+17. [Pairing with Log Sheet Form Type 4](#17-pairing-with-log-sheet-form-type-4)
+18. [Comparison with Other Template Creation Types](#18-comparison-with-other-template-creation-types)
 
 ---
 
@@ -43,26 +45,38 @@ Template Creation Type 4 designs **multi-page** survey-style templates: pages, h
 
 Type 4 field maps use a narrower type set including **`selections`** (multi-option UI on the form).
 
+**Key difference from Type 1:** Type 4 adds a **pages** layer and generates a **values scaffold** automatically.
+
+**Key difference from Type 3:** Type 3 targets time-column grids; Type 4 targets **multi-page wizards** with one field value per row (no dynamic columns).
+
 ---
 
 ## 2. Prerequisites
 
-Node.js LTS, npm, Power Platform CLI, .NET 4.6.2+ for Visual Studio builds.
-
-> **Image placeholder — Prerequisites**  
-> `[Insert screenshot: node -v, npm -v, pac --version]`
+| Tool | Recommended version | Purpose |
+|------|---------------------|---------|
+| **Node.js** | LTS (18.x or 20.x) | npm / PCF toolchain |
+| **npm** | Bundled with Node.js | Dependencies |
+| **Power Platform CLI** | Latest | Build and deploy |
+| **Visual Studio / VS Code** | Optional | Development |
+| **.NET Framework** | 4.6.2+ | MSBuild (`.pcfproj`) |
 
 ---
 
 ## 3. Extracting the Project from ZIP
 
-1. Extract `TemplateCreationPCF_Type4.zip`.
-2. Root: **`TemplateCreationPCF_Type4`**.
+1. Obtain `TemplateCreationPCF_Type4.zip`.
+2. Extract to your workspace.
+3. Confirm root folder **`TemplateCreationPCF_Type4`**.
+
+### Expected layout
 
 ```
 TemplateCreationPCF_Type4/
 ├── TemplateCreationPCF_Type4.pcfproj
 ├── package.json
+├── pcfconfig.json
+├── tsconfig.json
 ├── TemplateCreationPCFType4/
 │   ├── ControlManifest.Input.xml
 │   ├── index.ts              # Control + main UI (~4k+ lines)
@@ -72,9 +86,6 @@ TemplateCreationPCF_Type4/
 │       └── utils.ts
 └── examples/
 ```
-
-> **Image placeholder — Extracted folder**  
-> `[Insert screenshot of project tree]`
 
 ---
 
@@ -86,8 +97,11 @@ npm install
 npm run build
 ```
 
-> **Image placeholder — Build**  
-> `[Insert screenshot of successful build]`
+| Package | Role |
+|---------|------|
+| `pcf-scripts` / `pcf-start` | Build and test harness |
+| `typescript` | Compilation |
+| `@types/powerapps-component-framework` | PCF typings |
 
 ---
 
@@ -108,9 +122,11 @@ Primary brand color in UI: `#002581`.
 
 | Command | Description |
 |---------|-------------|
+| `npm install` | Install dependencies |
 | `npm run build` | Build to `out/controls` |
 | `npm run start` | Test harness |
 | `npm run start:watch` | Watch mode |
+| `npm run rebuild` | Clean + build |
 | `npm run lint` | ESLint |
 
 ---
@@ -144,9 +160,6 @@ Primary brand color in UI: `#002581`.
 | `footerFieldsOutput` | Footer object |
 | `masterItemsOutput` | Master categories CSV |
 
-> **Image placeholder — Outputs in harness**  
-> `[Insert screenshot showing pagesOutput and valuesOutput]`
-
 ---
 
 ## 8. UI Tabs and Workflow
@@ -160,11 +173,8 @@ Primary brand color in UI: `#002581`.
 
 Section editor assigns each section to a **page** via `pageid`. Expanded section state tracked in `expandedSections` Set.
 
-> **Image placeholder — Pages tab**  
-> `[Insert screenshot of page list with add/edit]`
-
-> **Image placeholder — Sections on Page 1**  
-> `[Insert screenshot of sections linked to page-001]`
+**Create mode:** All inputs empty → blank template; user builds pages, sections, and fields in UI.  
+**Edit mode:** Paste JSON into inputs → form pre-populates; all fields remain editable.
 
 ---
 
@@ -251,8 +261,7 @@ flowchart TD
 
 Deleting a page should remove or reassign dependent sections in the UI before save.
 
-> **Image placeholder — Page / section / field hierarchy**  
-> `[Insert diagram: Template → Pages → Sections → Fields]`
+Hierarchy: **Template → Pages → Sections → Field maps**
 
 ---
 
@@ -283,9 +292,6 @@ For each field map, the generator adds:
 
 Use this scaffold as a starting point for `valuesJson` on the form PCF or for documentation of expected value keys.
 
-> **Image placeholder — valuesOutput in harness**  
-> `[Insert screenshot of valuesOutput JSON preview]`
-
 ---
 
 ## 13. Supported Field Types
@@ -313,20 +319,25 @@ Form PCF Type 4 implements the same types for end users.
 
 ---
 
-## 15. Local Testing and Deployment
+## 15. Local Testing (Test Harness)
 
-1. `npm run start`
-2. **Create:** empty inputs → add pages, sections, fields in UI.
-3. **Edit:** load all example JSON files including optional `valuesJson`.
-4. Confirm `pagesOutput` and `valuesOutput` on save.
-5. Deploy; wire save flow to Dataverse custom tables or API.
-
-> **Image placeholder — Admin builder**  
-> `[Insert screenshot of Template Creation Type 4 in Canvas app]`
+1. `npm install` && `npm run start`
+2. **Create mode:** empty inputs → add pages, sections, fields in UI.
+3. **Edit mode:** load all example JSON files including optional `valuesJson`.
+4. Confirm `pagesOutput` and `valuesOutput` update in the harness output panel.
 
 ---
 
-## 16. Pairing with Log Sheet Form Type 4
+## 16. Deploying to Power Apps
+
+1. `npm run build` → import solution component.
+2. Place on an admin / template management screen.
+3. On save, read all output properties including `pagesOutput` and `valuesOutput`.
+4. Persist to Dataverse custom tables or your API; pass structure JSON to the Type 4 form PCF when users fill logs.
+
+---
+
+## 17. Pairing with Log Sheet Form Type 4
 
 | Template Creation output | Form input |
 |--------------------------|------------|
@@ -338,7 +349,28 @@ Form PCF Type 4 implements the same types for end users.
 | `masterItemsOutput` | `masterItems` |
 | `headerFieldsOutput` / `footerFieldsOutput` | Header/Footer PCFs |
 
-See: `LogSheetFormPCF_Type4/PCF_FORM_TYPE4_TECHNICAL_DOCUMENTATION.md`
+See also: `LogSheetFormPCF_Type4/PCF_FORM_TYPE4_TECHNICAL_DOCUMENTATION.md`
+
+---
+
+## 18. Comparison with Other Template Creation Types
+
+| Feature | Type 1 | Type 2 | Type 3 | **Type 4** |
+|---------|--------|--------|--------|------------|
+| Form layout | Vertical fields | Row × column matrix | Time-column grid | **Multi-page wizard** |
+| Field schema | `fieldmapsJson` | `cellsJson` | `fieldMapsJson` (embedded) | **`fieldMapsJson` + `pagesJson`** |
+| Pages layer | No | No | No | **Yes (`pagesJson`)** |
+| Values scaffold | No | No | No | **`valuesOutput`** |
+| Field types | Full set | Cell field types | Full set | **Subset (+ selections)** |
+| Tabs | 3 | 4 | 4 | **4 (Pages tab)** |
+
+**Related documentation:**
+
+| Type | Document |
+|------|----------|
+| Template Creation Type 1 | `TemplateCreationPCF_Type1/PCF_TEMPLATE_CREATION_TYPE1_TECHNICAL_DOCUMENTATION.md` |
+| Template Creation Type 2 | `TemplateCreationPCF_Type2/PCF_TEMPLATE_CREATION_TYPE2_TECHNICAL_DOCUMENTATION.md` |
+| Template Creation Type 3 | `TemplateCreationPCF_Type3/PCF_TEMPLATE_CREATION_TYPE3_TECHNICAL_DOCUMENTATION.md` |
 
 ---
 
@@ -346,6 +378,4 @@ See: `LogSheetFormPCF_Type4/PCF_FORM_TYPE4_TECHNICAL_DOCUMENTATION.md`
 
 | Version | Date | Notes |
 |---------|------|-------|
-| 1.0 | _[Add date]_ | Initial Template Creation Type 4 documentation |
-
-**Suggested images:** `TemplateCreationPCF_Type4/docs/images/`
+| 1.0 | May 2026 | Initial Template Creation Type 4 documentation |

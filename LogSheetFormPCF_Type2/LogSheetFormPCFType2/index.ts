@@ -8,7 +8,7 @@ import {
 } from "./components/utils";
 import { renderForm, showError } from "./components/renderer";
 
-export class ALMLogSheetFormPCFType2V4 implements ComponentFramework.StandardControl<IInputs, IOutputs> {
+export class ALMLogSheetFormPCFType2V42 implements ComponentFramework.StandardControl<IInputs, IOutputs> {
     private context!: ComponentFramework.Context<IInputs>;
     private notifyOutputChanged!: () => void;
     private container!: HTMLDivElement;

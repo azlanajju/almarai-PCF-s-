@@ -1,4 +1,4 @@
-# PCF Form Type 4 — Technical Documentation
+﻿# PCF Form Type 4 â€” Technical Documentation
 
 **Control name:** `ALMLogSheetFormPCFType4V4`  
 **Namespace:** `LogSheet`  
@@ -62,8 +62,6 @@ This document describes how to set up, build, and understand the **Log Sheet For
 | **Visual Studio / VS Code** | Optional | IDE |
 | **.NET Framework** | 4.6.2+ | MSBuild |
 
-> **Image placeholder — Prerequisites**  
-> `[Insert screenshot: node -v, npm -v, pac --version]`
 
 ---
 
@@ -75,36 +73,27 @@ This document describes how to set up, build, and understand the **Log Sheet For
 2. Extract to workspace.
 3. Confirm folder **`LogSheetFormPCF_Type4`**.
 
-> **Image placeholder — ZIP**  
-> `[Insert screenshot of archive]`
-
-> **Image placeholder — Extract**  
-> `[Insert screenshot of Extract All]`
 
 ### 3.2 Expected root layout
 
 ```
 LogSheetFormPCF_Type4/
-├── LogSheetFormPCF_Type4.pcfproj
-├── package.json
-├── pcfconfig.json
-├── tsconfig.json
-├── eslint.config.mjs
-├── LogSheetFormPCFType4/
-│   ├── components/
-│   └── assets/          # Inter font, icons (attachment, file)
-└── examples/
+â”œâ”€â”€ LogSheetFormPCF_Type4.pcfproj
+â”œâ”€â”€ package.json
+â”œâ”€â”€ pcfconfig.json
+â”œâ”€â”€ tsconfig.json
+â”œâ”€â”€ eslint.config.mjs
+â”œâ”€â”€ LogSheetFormPCFType4/
+â”‚   â”œâ”€â”€ components/
+â”‚   â””â”€â”€ assets/          # Inter font, icons (attachment, file)
+â””â”€â”€ examples/
 ```
 
-> **Image placeholder — Extracted tree**  
-> `[Insert screenshot of LogSheetFormPCF_Type4 in Explorer]`
 
 ### 3.3 Open in IDE
 
 Open folder or `LogSheetFormPCF_Type4.pcfproj`.
 
-> **Image placeholder — VS Code**  
-> `[Insert screenshot of project Explorer]`
 
 ---
 
@@ -118,8 +107,6 @@ npm run build
 
 Same devDependency stack as other types (`pcf-scripts`, `pcf-start`, `typescript`, ESLint).
 
-> **Image placeholder — Build**  
-> `[Insert screenshot of successful build]`
 
 ---
 
@@ -137,15 +124,13 @@ Same devDependency stack as other types (`pcf-scripts`, `pcf-start`, `typescript
 | Path | Description |
 |------|-------------|
 | `ControlManifest.Input.xml` | Includes **`pagesJson`**, theme colors |
-| `index.ts` | `ALMLogSheetFormPCFType4V4` — single `record`, `selectedPageId` |
+| `index.ts` | `ALMLogSheetFormPCFType4V4` â€” single `record`, `selectedPageId` |
 | `components/types.ts` | `Page`, nested `Section`, `Field`, `FieldValue` |
 | `components/renderer.ts` | Page bar, section cards, field widgets, navigation buttons |
 | `components/utils.ts` | Validation, `selections` defaults, attachments, icons |
 | `assets/icons/` | `attachment.svg`, `file.svg` |
 | `assets/Inter/` | Font license files |
 
-> **Image placeholder — Assets and components**  
-> `[Insert screenshot highlighting assets/ and components/]`
 
 ---
 
@@ -160,8 +145,6 @@ Same devDependency stack as other types (`pcf-scripts`, `pcf-start`, `typescript
 | `npm run rebuild` | Clean + build |
 | `npm run lint` | ESLint |
 
-> **Image placeholder — Multi-page UI**  
-> `[Insert screenshot showing page selector and form sections]`
 
 ---
 
@@ -182,7 +165,7 @@ Same devDependency stack as other types (`pcf-scripts`, `pcf-start`, `typescript
 | **`sectionBackgroundColor`** | Text | Section header background (default `#004687`) |
 | `showRequiredBorders` | TwoOptions | Required field highlighting |
 | `isOnline` | TwoOptions | Attachment behavior |
-| `fontSize` | Text | 6–72 px (default 10) |
+| `fontSize` | Text | 6â€“72 px (default 10) |
 
 ### 7.2 Output properties
 
@@ -194,8 +177,6 @@ Same devDependency stack as other types (`pcf-scripts`, `pcf-start`, `typescript
 | `allRequiredFieldsFilled` | TwoOptions | All required fields on all pages |
 | `requiredControlHeight` | Whole number | Host layout height |
 
-> **Image placeholder — Theme properties**  
-> `[Insert screenshot of primaryButtonColor and sectionBackgroundColor in app]`
 
 ---
 
@@ -247,7 +228,7 @@ flowchart TD
 | Function | Role |
 |----------|------|
 | `showLoading` / `showError` | Load and error states |
-| `renderForm` | Page selector, “Page X of Y”, section cards, navigation footer |
+| `renderForm` | Page selector, â€œPage X of Yâ€, section cards, navigation footer |
 | `filterSectionsByPage` | Shows only sections for `selectedPageId` (includes child sections on page) |
 | `renderRecordSections` | Recursive section/field layout |
 
@@ -257,8 +238,6 @@ Navigation footer shows **Previous** / **Next** when multiple pages exist; butto
 
 Shared helpers plus `selections`-specific default value (`""`). SVG icons for file/attachment fields.
 
-> **Image placeholder — Page navigation**  
-> `[Insert screenshot of Page 2 of 3 with Previous/Next buttons]`
 
 ---
 
@@ -347,8 +326,6 @@ Single record object (not an array requirement, but array of one is accepted):
 }
 ```
 
-> **Image placeholder — Selections field**  
-> `[Insert screenshot of selections field with multiple selectable chips/options]`
 
 ---
 
@@ -364,8 +341,6 @@ Single record object (not an array requirement, but array of one is accepted):
 
 When only one page exists, navigation controls are simplified.
 
-> **Image placeholder — Page dropdown**  
-> `[Insert screenshot of page selector open with three pages]`
 
 ---
 
@@ -377,15 +352,15 @@ From `renderer.ts`:
 |-----------|---------|-------------|
 | `text` | `textinput` | Single-line text |
 | `multilinetext` | `textarea` | Multi-line |
-| `number` | — | Numeric |
-| `continuous` | — | Numeric |
-| `date` | — | Date |
-| `time` | — | Time |
+| `number` | â€” | Numeric |
+| `continuous` | â€” | Numeric |
+| `date` | â€” | Date |
+| `time` | â€” | Time |
 | `dropdown` | `choice` | Select list |
-| `yesno` | — | Yes/No toggle |
-| **`selections`** | — | Multi-option selection UI (options from `options` string) |
-| `checkbox` | — | Checkbox |
-| `master` | — | Master list lookup |
+| `yesno` | â€” | Yes/No toggle |
+| **`selections`** | â€” | Multi-option selection UI (options from `options` string) |
+| `checkbox` | â€” | Checkbox |
+| `master` | â€” | Master list lookup |
 | `attachment` | `file` | File upload |
 
 `selections` uses a custom div-based UI; labels and required styling differ slightly from standard inputs in view mode.
@@ -415,8 +390,6 @@ Under `examples/`:
 4. Optionally set `valuesJson`, `primaryButtonColor`, `sectionBackgroundColor`.
 5. Step through pages with Prev/Next and verify `outputData` on change.
 
-> **Image placeholder — Harness with pages**  
-> `[Insert screenshot of harness showing pagesJson input]`
 
 ---
 
@@ -426,11 +399,9 @@ Under `examples/`:
 2. Import into solution and add to Canvas app.
 3. Wire four JSON inputs from your template API.
 4. Use `outputData` for save pipelines (single record).
-5. Use `allRequiredFieldsFilled` before final submit — remember it validates **all pages**.
+5. Use `allRequiredFieldsFilled` before final submit â€” remember it validates **all pages**.
 6. Set `requiredControlHeight` on the host container if the app uses dynamic height.
 
-> **Image placeholder — Deployed survey**  
-> `[Insert screenshot of Type 4 survey in production Canvas app]`
 
 ---
 
@@ -441,8 +412,8 @@ Under `examples/`:
 | Pages | No | No | No | **Yes** |
 | Records | Multiple | Multiple | Multiple | **Single** |
 | Layout | Vertical | Matrix | Time columns | **Paged vertical** |
-| Extra inputs | sectionBackgroundColor | — | — | **pagesJson**, **primaryButtonColor** |
-| Special fields | — | — | — | **`selections`** |
+| Extra inputs | sectionBackgroundColor | â€” | â€” | **pagesJson**, **primaryButtonColor** |
+| Special fields | â€” | â€” | â€” | **`selections`** |
 
 For values JSON examples similar to Type 1, refer to `LogSheetFormPCF_Type1/VALUES_EXAMPLES.md` (display mode behavior is analogous).
 
@@ -454,4 +425,3 @@ For values JSON examples similar to Type 1, refer to `LogSheetFormPCF_Type1/VALU
 |---------|------|-------|
 | 1.0 | _[Add date]_ | Initial Type 4 technical documentation |
 
-**Suggested image folder:** `LogSheetFormPCF_Type4/docs/images/`
