@@ -1,0 +1,10 @@
+{
+  "productionDate": "2024-01-15",
+  "shift": "Morning",
+  "department": "Operations",
+  "location": "Plant A",
+  "supervisorName": "John Doe",
+  "isApproved": true,
+  "referenceNumber": "REF-001",
+  "priority": "High"
+}

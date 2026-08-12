@@ -1,0 +1,29 @@
+[
+  {
+    "key": 1,
+    "customer no": 1001,
+    "by whom": "Azlan",
+    "verifier": "Afariz Abdul",
+    "by when": "31/07/2026",
+    "remarks": "Initial review completed",
+    "status": "Assigned"
+  },
+  {
+    "key": 2,
+    "customer no": 1002,
+    "by whom": "Rahul",
+    "verifier": "Afariz Abdul",
+    "by when": "01/08/2026",
+    "remarks": "Pending clarification",
+    "status": "In Progress"
+  },
+  {
+    "key": 3,
+    "customer no": 1003,
+    "by whom": "Sara",
+    "verifier": "Muhammad Ajlan",
+    "by when": "02/08/2026",
+    "remarks": "Follow-up required",
+    "status": "Assigned"
+  }
+]

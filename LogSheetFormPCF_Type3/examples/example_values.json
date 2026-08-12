@@ -4,15 +4,7 @@
     "templatename": "Hourly & 4-Hour Checklist",
     "submittedat": "2024-01-15T10:00:00Z",
     "submittedby": "User1",
-    "columns": [
-      "09:00 AM",
-      "09:10 AM",
-      "04:26 PM",
-      "04:36 PM",
-      "08:00 AM",
-      "12:00 PM",
-      "04:00 PM"
-    ],
+    "columns": [    ],
     "sectioncolumns": {
       "section-product-details-hourly": [
         "09:00 AM",

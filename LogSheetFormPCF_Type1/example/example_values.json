@@ -7,19 +7,24 @@
     "remarks": "All production targets met",
     "values": [
       {
-        "sectionname": "Production Details",
+        "sectionname": "Production DetailsDPRFRDHI",
         "fieldlabel": "Production Date",
         "value": "2024-01-15"
       },
       {
-        "sectionname": "Production Details",
+        "sectionname": "Production DetailsDPRFRDHI",
         "fieldlabel": "Shift",
         "value": "Morning"
       },
       {
-        "sectionname": "Production Details",
+        "sectionname": "Production DetailsDPRFRDHI",
         "fieldlabel": "Production Quantity",
         "value": "1500"
+      },
+      {
+        "sectionname": "Production DetailsDPRFRDHI",
+        "fieldlabel": "Start Time",
+        "value": "06:00"
       },
       {
         "sectionname": "Temperature Readings",
@@ -48,8 +53,68 @@
       },
       {
         "sectionname": "Quality Check",
+        "fieldlabel": "Departments",
+        "value": "Operations"
+      },
+      {
+        "sectionname": "Quality Check",
         "fieldlabel": "Remarks",
         "value": "All quality checks passed successfully"
+      },
+      {
+        "sectionname": "Material Details",
+        "fieldlabel": "Material Weight",
+        "value": "820"
+      },
+      {
+        "sectionname": "Material Details",
+        "fieldlabel": "Temperature 1",
+        "value": "24.0"
+      },
+      {
+        "sectionname": "Machine Settings",
+        "fieldlabel": "Machine ID",
+        "value": "MCH-A12"
+      },
+      {
+        "sectionname": "Machine Settings",
+        "fieldlabel": "Speed Setting",
+        "value": "1450"
+      },
+      {
+        "sectionname": "Operator Details",
+        "fieldlabel": "Operator Name",
+        "value": "John Doe"
+      },
+      {
+        "sectionname": "Operator Details",
+        "fieldlabel": "Operator Experience",
+        "value": "8"
+      },
+      {
+        "sectionname": "Operator Details",
+        "fieldlabel": "People",
+        "value": "Muhammad Ajlan"
+      },
+      {
+        "sectionname": "Maintenance Check",
+        "fieldlabel": "Last Maintenance Date",
+        "value": "2024-01-10"
+      },
+      {
+        "sectionname": "Maintenance Check",
+        "fieldlabel": "Maintenance Status",
+        "value": "Completed"
+      },
+      {
+        "sectionname": "Energy Consumption",
+        "fieldlabel": "Power Consumption",
+        "value": "1250"
+      },
+      {
+        "sectionname": "Energy Consumption",
+        "fieldlabel": "Voltage Level",
+        "value": "220"
       }
     ]
   },
@@ -61,19 +126,24 @@
     "remarks": "Minor issues with temperature control",
     "values": [
       {
-        "sectionname": "Production Details",
+        "sectionname": "Production DetailsDPRFRDHI",
         "fieldlabel": "Production Date",
         "value": "2024-01-16"
       },
       {
-        "sectionname": "Production Details",
+        "sectionname": "Production DetailsDPRFRDHI",
         "fieldlabel": "Shift",
         "value": "Afternoon"
       },
       {
-        "sectionname": "Production Details",
+        "sectionname": "Production DetailsDPRFRDHI",
         "fieldlabel": "Production Quantity",
         "value": "1450"
+      },
+      {
+        "sectionname": "Production DetailsDPRFRDHI",
+        "fieldlabel": "Start Time",
+        "value": "14:00"
       },
       {
         "sectionname": "Temperature Readings",
@@ -102,8 +172,68 @@
       },
       {
         "sectionname": "Quality Check",
+        "fieldlabel": "Departments",
+        "value": "Engineering"
+      },
+      {
+        "sectionname": "Quality Check",
         "fieldlabel": "Remarks",
         "value": "Temperature slightly above normal, monitoring required"
+      },
+      {
+        "sectionname": "Material Details",
+        "fieldlabel": "Material Weight",
+        "value": "790"
+      },
+      {
+        "sectionname": "Material Details",
+        "fieldlabel": "Temperature 1",
+        "value": "26.5"
+      },
+      {
+        "sectionname": "Machine Settings",
+        "fieldlabel": "Machine ID",
+        "value": "MCH-B07"
+      },
+      {
+        "sectionname": "Machine Settings",
+        "fieldlabel": "Speed Setting",
+        "value": "1380"
+      },
+      {
+        "sectionname": "Operator Details",
+        "fieldlabel": "Operator Name",
+        "value": "John Doe"
+      },
+      {
+        "sectionname": "Operator Details",
+        "fieldlabel": "Operator Experience",
+        "value": "8"
+      },
+      {
+        "sectionname": "Operator Details",
+        "fieldlabel": "People",
+        "value": "VijayChethan"
+      },
+      {
+        "sectionname": "Maintenance Check",
+        "fieldlabel": "Last Maintenance Date",
+        "value": "2024-01-12"
+      },
+      {
+        "sectionname": "Maintenance Check",
+        "fieldlabel": "Maintenance Status",
+        "value": "Due Soon"
+      },
+      {
+        "sectionname": "Energy Consumption",
+        "fieldlabel": "Power Consumption",
+        "value": "1320"
+      },
+      {
+        "sectionname": "Energy Consumption",
+        "fieldlabel": "Voltage Level",
+        "value": "218"
       }
     ]
   },
@@ -112,22 +242,27 @@
     "templatename": "Daily Production Log",
     "submittedat": "2024-01-17T09:15:00Z",
     "submittedby": "Jane Smith",
-    "remarks": "New record with attachment example",
+    "remarks": "Night shift completed with full field coverage",
     "values": [
       {
-        "sectionname": "Production Details",
+        "sectionname": "Production DetailsDPRFRDHI",
         "fieldlabel": "Production Date",
         "value": "2024-01-17"
       },
       {
-        "sectionname": "Production Details",
+        "sectionname": "Production DetailsDPRFRDHI",
         "fieldlabel": "Shift",
         "value": "Night"
       },
       {
-        "sectionname": "Production Details",
+        "sectionname": "Production DetailsDPRFRDHI",
         "fieldlabel": "Production Quantity",
         "value": "1600"
+      },
+      {
+        "sectionname": "Production DetailsDPRFRDHI",
+        "fieldlabel": "Start Time",
+        "value": "22:00"
       },
       {
         "sectionname": "Temperature Readings",
@@ -152,12 +287,72 @@
       {
         "sectionname": "Quality Check",
         "fieldlabel": "Inspector Name",
-        "value": null
+        "value": "6ba7b811-9dad-11d1-80b4-00c04fd430c8"
+      },
+      {
+        "sectionname": "Quality Check",
+        "fieldlabel": "Departments",
+        "value": "HR"
       },
       {
         "sectionname": "Quality Check",
         "fieldlabel": "Remarks",
-        "value": "Example record showing null attachment value"
+        "value": "All fields filled including master, attachment, and energy readings"
+      },
+      {
+        "sectionname": "Material Details",
+        "fieldlabel": "Material Weight",
+        "value": "875"
+      },
+      {
+        "sectionname": "Material Details",
+        "fieldlabel": "Temperature 1",
+        "value": "23.9"
+      },
+      {
+        "sectionname": "Machine Settings",
+        "fieldlabel": "Machine ID",
+        "value": "MCH-C03"
+      },
+      {
+        "sectionname": "Machine Settings",
+        "fieldlabel": "Speed Setting",
+        "value": "1500"
+      },
+      {
+        "sectionname": "Operator Details",
+        "fieldlabel": "Operator Name",
+        "value": "Jane Smith"
+      },
+      {
+        "sectionname": "Operator Details",
+        "fieldlabel": "Operator Experience",
+        "value": "5"
+      },
+      {
+        "sectionname": "Operator Details",
+        "fieldlabel": "People",
+        "value": "Shravyashree"
+      },
+      {
+        "sectionname": "Maintenance Check",
+        "fieldlabel": "Last Maintenance Date",
+        "value": "2024-01-14"
+      },
+      {
+        "sectionname": "Maintenance Check",
+        "fieldlabel": "Maintenance Status",
+        "value": "Pending"
+      },
+      {
+        "sectionname": "Energy Consumption",
+        "fieldlabel": "Power Consumption",
+        "value": "1410"
+      },
+      {
+        "sectionname": "Energy Consumption",
+        "fieldlabel": "Voltage Level",
+        "value": "230"
       }
     ]
   }

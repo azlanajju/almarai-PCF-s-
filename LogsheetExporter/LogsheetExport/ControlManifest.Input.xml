@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<manifest>
+  <control namespace="ALMQD.Controls" constructor="LogsheetExportv4" version="0.0.1" display-name-key="LogsheetExportv4" description-key="Download log sheet as PDF with form-like layout" control-type="standard" >
+    <external-service-usage enabled="false">
+    </external-service-usage>
+    <!-- Same structural inputs as LogsheetJSONData -->
+    <property name="formType" display-name-key="FormType_Display" description-key="type1 | type2 | type3 | type4 (optional; inferred from templatesJson if blank)" of-type="SingleLine.Text" usage="input" required="false" />
+    <property name="templatesJson" display-name-key="TemplatesJson_Display" description-key="Template JSON" of-type="SingleLine.Text" usage="input" required="false" />
+    <property name="pagesJson" display-name-key="PagesJson_Display" description-key="Pages JSON (Type 4)" of-type="SingleLine.Text" usage="input" required="false" />
+    <property name="sectionsJson" display-name-key="SectionsJson_Display" description-key="Sections JSON" of-type="SingleLine.Text" usage="input" required="false" />
+    <property name="fieldMapsJson" display-name-key="FieldMapsJson_Display" description-key="Field maps JSON (Type 1 / 3 / 4)" of-type="SingleLine.Text" usage="input" required="false" />
+    <property name="cellsJson" display-name-key="CellsJson_Display" description-key="Cells JSON (Type 2)" of-type="SingleLine.Text" usage="input" required="false" />
+    <property name="valuesJson" display-name-key="ValuesJson_Display" description-key="Filled values JSON (array of records)" of-type="SingleLine.Text" usage="input" required="false" />
+    <property name="masterItemsJson" display-name-key="MasterItemsJson_Display" description-key="Master items JSON (optional)" of-type="SingleLine.Text" usage="input" required="false" />
+    <!-- Shared general metadata printed above header -->
+    <property name="generalInput" display-name-key="GeneralInput_Display" description-key="General metadata JSON object (e.g. LogsheetID, TaskID, TaskDate, CompletedDate)" of-type="SingleLine.Text" usage="input" required="false" />
+    <!-- Header / Footer (same schema as Form Header / Form Footer PCFs) -->
+    <property name="headerFieldsJson" display-name-key="HeaderFieldsJson_Display" description-key="Header field schema JSON object (type + data)" of-type="SingleLine.Text" usage="input" required="false" />
+    <property name="headerValuesJson" display-name-key="HeaderValuesJson_Display" description-key="Header filled values JSON object (fieldName → value)" of-type="SingleLine.Text" usage="input" required="false" />
+    <property name="footerFieldsJson" display-name-key="FooterFieldsJson_Display" description-key="Footer field schema JSON object (type + data)" of-type="SingleLine.Text" usage="input" required="false" />
+    <property name="footerValuesJson" display-name-key="FooterValuesJson_Display" description-key="Footer filled values JSON object or array of rows" of-type="SingleLine.Text" usage="input" required="false" />
+    <property name="keyfindingsValues" display-name-key="KeyFindingsValues_Display" description-key="Key findings JSON array of row objects (keys = columns, each object = row). Rendered below footer." of-type="SingleLine.Text" usage="input" required="false" />
+    <property name="buttonText" display-name-key="ButtonText_Display" description-key="Download button label" of-type="SingleLine.Text" usage="input" required="false" />
+    <property name="themeColor" display-name-key="ThemeColor_Display" description-key="Primary color hex (default #004687)" of-type="SingleLine.Text" usage="input" required="false" />
+    <property name="exportStatus" display-name-key="ExportStatus_Display" description-key="Status message after export" of-type="SingleLine.Text" usage="output" required="false" />
+    <property name="recordCount" display-name-key="RecordCount_Display" description-key="Number of records in valuesJson" of-type="Whole.None" usage="output" required="false" />
+    <resources>
+      <code path="index.ts" order="1"/>
+      <img path="almrai_logo.svg" />
+    </resources>
+  </control>
+</manifest>
