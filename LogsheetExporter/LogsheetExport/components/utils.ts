@@ -1,4 +1,4 @@
-import { ChromeField, ChromeFields, Dict, FormType, ParsedInputs } from "./types";
+import { ChromeField, ChromeFields, Dict, FormType, MasterLookup, ParsedInputs } from "./types";
 
 export function toSafeString(value: unknown): string {
     return typeof value === "string" ? value : value == null ? "" : String(value);
@@ -109,6 +109,67 @@ export function valueToDisplay(value: unknown): string {
     }
 }
 
+const GUID_RE =
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Build id → name map from masterItemsJson (Attachments + any keyed items). */
+export function buildMasterLookup(masterItemsJson: string): MasterLookup {
+    const lookup: MasterLookup = {};
+    if (!masterItemsJson.trim()) return lookup;
+    try {
+        const parsed = JSON.parse(masterItemsJson) as unknown;
+        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return lookup;
+
+        for (const category of Object.values(parsed as Record<string, unknown>)) {
+            if (!category || typeof category !== "object") continue;
+            const items = (category as { Items?: unknown }).Items;
+            if (!Array.isArray(items)) continue;
+
+            for (const item of items) {
+                if (!item || typeof item !== "object" || Array.isArray(item)) continue;
+                const row = item as Dict;
+                const key = toSafeString(row.key ?? row.id ?? row.Id ?? row.Key);
+                if (!key) continue;
+                const name = toSafeString(
+                    row.name ?? row.Name ?? row.label ?? row.Label ?? row.title ?? row.Title
+                );
+                if (name) lookup[key] = name;
+            }
+        }
+    } catch {
+        // ignore invalid master JSON
+    }
+    return lookup;
+}
+
+/**
+ * Display value for PDF — resolves attachment/master GUIDs via masterLookup.
+ * Falls back to the raw value when no match (same as form when master data missing).
+ */
+export function resolveDisplayValue(value: unknown, masterLookup?: MasterLookup | null): string {
+    if (Array.isArray(value)) {
+        return value.map((v) => resolveDisplayValue(v, masterLookup)).filter(Boolean).join(", ");
+    }
+
+    const raw = valueToDisplay(value);
+    if (!raw || !masterLookup) return raw;
+
+    // Single GUID
+    if (GUID_RE.test(raw.trim()) && masterLookup[raw.trim()]) {
+        return masterLookup[raw.trim()];
+    }
+
+    // Comma / semicolon separated GUIDs
+    if (raw.includes(",") || raw.includes(";")) {
+        const parts = raw.split(/[,;]/).map((p) => p.trim()).filter(Boolean);
+        if (parts.length > 1 && parts.every((p) => GUID_RE.test(p))) {
+            return parts.map((p) => masterLookup[p] || p).join(", ");
+        }
+    }
+
+    return raw;
+}
+
 export function escapeHtml(value: string): string {
     return value
         .replace(/&/g, "&amp;")
@@ -217,6 +278,7 @@ export function parseInputs(
         cells: parseArray(cellsJson),
         values: parseArray(valuesJson),
         masterItemsJson,
+        masterLookup: buildMasterLookup(masterItemsJson),
         themeColor: themeColor.trim() || "#004687",
         generalInput: parseObject(generalInputJson),
         headerFields: parseChromeFields(headerFieldsJson),

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <manifest>
-  <control namespace="ALMQD.Controls" constructor="LogsheetExportv4" version="0.0.1" display-name-key="LogsheetExportv4" description-key="Download log sheet as PDF with form-like layout" control-type="standard" >
+  <control namespace="ALMQD.Controls" constructor="LogsheetExportv5" version="0.0.1" display-name-key="LogsheetExportv5" description-key="Download log sheet as PDF with form-like layout" control-type="standard" >
     <external-service-usage enabled="false">
     </external-service-usage>
     <!-- Same structural inputs as LogsheetJSONData -->

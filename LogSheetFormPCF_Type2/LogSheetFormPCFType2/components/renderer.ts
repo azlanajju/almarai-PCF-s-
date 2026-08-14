@@ -661,11 +661,13 @@ function renderCellInput(
                     cellFieldType: cell.cellFieldType,
                     value: getInputValue(input, fieldType),
                     rowCellId: rowCell.cellId,
+                    rowCellName: rowCell.cellName,
                 };
                 record.values.push(newValue);
             } else {
                 cellValue.value = getInputValue(input, fieldType);
                 if (!cellValue.rowCellId) cellValue.rowCellId = rowCell.cellId;
+                if (!cellValue.rowCellName) cellValue.rowCellName = rowCell.cellName;
             }
             const hv = cellHasValue(cell, cellValue);
             const outOfRangeNow = (fieldType === "number" || fieldType === "continuous") && isNumberOutOfRange(cell, cellValue);
@@ -1026,6 +1028,7 @@ function createAttachmentInput(
                         cellFieldType: cell.cellFieldType,
                         value: newFileId,
                         rowCellId: rowCell.cellId,
+                        rowCellName: rowCell.cellName,
                         _fileData: fileData,
                     };
                     record.values.push(newValue);
@@ -1033,6 +1036,7 @@ function createAttachmentInput(
                     cellValue.value = newFileId;
                     cellValue._fileData = fileData;
                     if (!cellValue.rowCellId) cellValue.rowCellId = rowCell.cellId;
+                    if (!cellValue.rowCellName) cellValue.rowCellName = rowCell.cellName;
                 }
                 fileInput.disabled = true;
                 displayArea.style.cursor = "default";
@@ -1247,12 +1251,14 @@ function createMasterDropdown(
                                 cellFieldType: cell.cellFieldType,
                                 value: item,
                                 rowCellId: rowCell.cellId,
+                                rowCellName: rowCell.cellName,
                             };
                             record.values.push(newValue);
                             updatedCellValue = newValue;
                         } else {
                             cellValue.value = item;
                             if (!cellValue.rowCellId) cellValue.rowCellId = rowCell.cellId;
+                            if (!cellValue.rowCellName) cellValue.rowCellName = rowCell.cellName;
                             updatedCellValue = cellValue;
                         }
                         const hv = cellHasValue(cell, updatedCellValue);
@@ -1342,11 +1348,13 @@ function createMasterDropdown(
                                 cellFieldType: cell.cellFieldType,
                                 value: typedValue,
                                 rowCellId: rowCell.cellId,
+                                rowCellName: rowCell.cellName,
                             };
                             record.values.push(newValue);
                         } else {
                             storedCellValue.value = typedValue;
                             if (!storedCellValue.rowCellId) storedCellValue.rowCellId = rowCell.cellId;
+                            if (!storedCellValue.rowCellName) storedCellValue.rowCellName = rowCell.cellName;
                         }
                         record.isDirty = true;
                         ctx.updateOutput();

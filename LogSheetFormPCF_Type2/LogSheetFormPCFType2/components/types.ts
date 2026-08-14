@@ -37,6 +37,7 @@ export interface CellValue {
     cellFieldType: string;
     value: string | number | boolean | null;
     rowCellId?: string;
+    rowCellName?: string;
     _fileData?: {
         fileId: string;
         fileName: string;

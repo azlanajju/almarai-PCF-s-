@@ -10,6 +10,9 @@ export interface ChromeField {
 
 export type ChromeFields = Record<string, ChromeField>;
 
+/** id → display name from masterItemsJson (attachments / keyed master items). */
+export type MasterLookup = Record<string, string>;
+
 export interface ParsedInputs {
     formType: FormType;
     templates: Dict[];
@@ -19,6 +22,8 @@ export interface ParsedInputs {
     cells: Dict[];
     values: Dict[];
     masterItemsJson: string;
+    /** Resolved attachment/master id → name lookup for PDF display. */
+    masterLookup: MasterLookup;
     themeColor: string;
     /** Flat general metadata (LogsheetID, TaskID, …) printed above header. */
     generalInput: Dict;

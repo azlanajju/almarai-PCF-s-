@@ -7,14 +7,18 @@ import {
     formatGeneralKey,
     formatGeneralValue,
     formatKeyFindingsColumn,
-    getTemplateInstructions,
     getTemplateName,
-    toSafeString,
-    valueToDisplay
+    resolveDisplayValue,
+    toSafeString
 } from "./utils";
 
 function sortByOrder(a: Dict, b: Dict): number {
     return (Number(a.sortorder) || 0) - (Number(b.sortorder) || 0);
+}
+
+/** Resolve values for PDF — maps attachment/master GUIDs to names when masterItemsJson is provided. */
+function displayVal(data: ParsedInputs, value: unknown): string {
+    return resolveDisplayValue(value, data.masterLookup);
 }
 
 function sectionHeader(name: string, themeColor: string): string {
@@ -227,14 +231,15 @@ function buildSectionTree(sections: Dict[]): SectionNode[] {
 function getValueForField(
     bySectionName: Map<string, Dict[]>,
     sectionName: string,
-    fieldLabel: string
+    fieldLabel: string,
+    masterLookup?: ParsedInputs["masterLookup"]
 ): string {
     const items = bySectionName.get(sectionName) || [];
     const match = items.find(
         (i) =>
             toSafeString(prop(i, "fieldlabel", "fieldLabel", "FieldLabel")) === fieldLabel
     );
-    return match ? valueToDisplay(match.value) : "";
+    return match ? resolveDisplayValue(match.value, masterLookup) : "";
 }
 
 function fieldMapsForSection(fieldMaps: Dict[], sectionId: string): Dict[] {
@@ -243,7 +248,12 @@ function fieldMapsForSection(fieldMaps: Dict[], sectionId: string): Dict[] {
         .sort((a, b) => (Number(prop(a, "sortorder", "sortOrder")) || 0) - (Number(prop(b, "sortorder", "sortOrder")) || 0));
 }
 
-function renderType1FieldsTable(fieldMaps: Dict[], sectionName: string, bySectionName: Map<string, Dict[]>): string {
+function renderType1FieldsTable(
+    fieldMaps: Dict[],
+    sectionName: string,
+    bySectionName: Map<string, Dict[]>,
+    masterLookup?: ParsedInputs["masterLookup"]
+): string {
     const items = bySectionName.get(sectionName) || [];
     const usedLabels = new Set<string>();
     const rowsFromMaps = fieldMaps
@@ -252,7 +262,7 @@ function renderType1FieldsTable(fieldMaps: Dict[], sectionName: string, bySectio
             const unit = toSafeString(prop(fm, "unit", "Unit"));
             const displayLabel = unit ? `${label} (${unit})` : label;
             usedLabels.add(label);
-            const value = getValueForField(bySectionName, sectionName, label);
+            const value = getValueForField(bySectionName, sectionName, label, masterLookup);
             return `<tr class="field-row">
         <td class="field-label">${escapeHtml(displayLabel)}</td>
         <td class="field-value">${escapeHtml(value) || "&nbsp;"}</td>
@@ -271,7 +281,7 @@ function renderType1FieldsTable(fieldMaps: Dict[], sectionName: string, bySectio
             usedLabels.add(label);
             return `<tr class="field-row">
         <td class="field-label">${escapeHtml(label)}</td>
-        <td class="field-value">${escapeHtml(valueToDisplay(item.value)) || "&nbsp;"}</td>
+        <td class="field-value">${escapeHtml(resolveDisplayValue(item.value, masterLookup)) || "&nbsp;"}</td>
       </tr>`;
         })
         .join("");
@@ -286,14 +296,17 @@ function renderType1SectionNode(
     level: number,
     theme: string,
     fieldMaps: Dict[],
-    bySectionName: Map<string, Dict[]>
+    bySectionName: Map<string, Dict[]>,
+    masterLookup?: ParsedInputs["masterLookup"]
 ): string {
     const indent = level * 20;
     const headerClass = level === 0 ? "" : level === 1 ? " section-header-level-1" : " section-header-level-2";
     const maps = fieldMapsForSection(fieldMaps, node.sectionid);
-    const fieldsHtml = renderType1FieldsTable(maps, node.sectionname, bySectionName);
+    const fieldsHtml = renderType1FieldsTable(maps, node.sectionname, bySectionName, masterLookup);
     const childrenHtml = node.children
-        .map((child) => renderType1SectionNode(child, level + 1, theme, fieldMaps, bySectionName))
+        .map((child) =>
+            renderType1SectionNode(child, level + 1, theme, fieldMaps, bySectionName, masterLookup)
+        )
         .join("");
 
     // Skip empty shells: need fields, values, or visible children (not just empty child nodes)
@@ -324,7 +337,9 @@ function buildType1Html(data: ParsedInputs, entry: Dict): string {
     let bodyHtml = "";
     if (tree.length > 0) {
         bodyHtml = `<div class="section-tree">${tree
-            .map((node) => renderType1SectionNode(node, 0, theme, data.fieldMaps, bySectionName))
+            .map((node) =>
+                renderType1SectionNode(node, 0, theme, data.fieldMaps, bySectionName, data.masterLookup)
+            )
             .join("")}</div>`;
     } else {
         const ordered = Array.from(bySectionName.keys());
@@ -334,7 +349,7 @@ function buildType1Html(data: ParsedInputs, entry: Dict): string {
                 const rows = items
                     .map((item) => {
                         const label = toSafeString(item.fieldlabel);
-                        const value = valueToDisplay(item.value);
+                        const value = displayVal(data, item.value);
                         return `<tr class="field-row"><td class="field-label">${escapeHtml(label)}</td><td class="field-value">${escapeHtml(value) || "&nbsp;"}</td></tr>`;
                     })
                     .join("");
@@ -354,52 +369,84 @@ function buildType2Html(data: ParsedInputs, entry: Dict): string {
     const entryValues = Array.isArray(entry.values) ? (entry.values as Dict[]) : [];
     const cells = data.cells || [];
 
+    const normId = (id: string): string => id.trim().toLowerCase().replace(/[{}]/g, "");
     const cellTypeOf = (c: Dict): string =>
         toSafeString(prop(c, "celltype", "cellType", "CellType")).toLowerCase();
     const cellIdOf = (c: Dict): string => toSafeString(prop(c, "cellid", "cellId", "CellId"));
     const cellNameOf = (c: Dict): string => toSafeString(prop(c, "cellname", "cellName", "CellName"));
     const cellSectionOf = (c: Dict): string =>
         toSafeString(prop(c, "sectionid", "sectionId", "SectionId"));
-    const isRowCell = (c: Dict): boolean => cellTypeOf(c) === "row";
-    const isColCell = (c: Dict): boolean => cellTypeOf(c) === "column";
+    const isRowCell = (c: Dict): boolean => {
+        const t = cellTypeOf(c);
+        return t === "row" || t === "parameter" || t === "parameters";
+    };
+    const isColCell = (c: Dict): boolean => {
+        const t = cellTypeOf(c);
+        return t === "column" || t === "col" || (!t && !isRowCell(c));
+    };
 
+    // id -> name (case/brace insensitive). Prefer explicit row cells for parameter labels.
     const rowNameById = new Map<string, string>();
     const colNameById = new Map<string, string>();
+    const anyNameById = new Map<string, string>();
     for (const c of cells) {
         const id = cellIdOf(c);
         const name = cellNameOf(c);
-        if (!id) continue;
-        if (isRowCell(c) && name) rowNameById.set(id, name);
-        if (isColCell(c) && name) colNameById.set(id, name);
+        if (!id || !name) continue;
+        const key = normId(id);
+        anyNameById.set(key, name);
+        if (isRowCell(c)) rowNameById.set(key, name);
+        if (isColCell(c)) colNameById.set(key, name);
+        if (!cellTypeOf(c)) colNameById.set(key, name);
     }
+
+    const resolveCellName = (
+        id: string,
+        prefer: "row" | "col",
+        explicitName?: string
+    ): string => {
+        const hint = (explicitName || "").trim();
+        if (hint && !/^[0-9a-f-]{32,36}$/i.test(hint)) return hint;
+        if (!id || id === "_") return hint || "";
+        const key = normId(id);
+        if (prefer === "row") {
+            return rowNameById.get(key) || anyNameById.get(key) || hint || id;
+        }
+        return colNameById.get(key) || anyNameById.get(key) || hint || id;
+    };
 
     type SectionBucket = { sectionId: string; sectionName: string; items: Dict[] };
     const bySection = new Map<string, SectionBucket>();
+    const normalizedSections = (data.sections || []).map(normalizeSection);
     for (const item of entryValues) {
         const sectionId =
             toSafeString(prop(item, "sectionid", "sectionId")) ||
             toSafeString(prop(item, "sectionname", "sectionName")) ||
             "General";
-        const sectionName =
-            toSafeString(prop(item, "sectionname", "sectionName")) || sectionId;
-        if (!bySection.has(sectionId)) {
-            bySection.set(sectionId, { sectionId, sectionName, items: [] });
+        const rawSectionName = toSafeString(prop(item, "sectionname", "sectionName"));
+        const fromSchema = normalizedSections.find((s) => normId(s.sectionid) === normId(sectionId));
+        const sectionName = fromSchema?.sectionname || rawSectionName || sectionId;
+        const bucketKey = fromSchema?.sectionid || sectionId;
+        if (!bySection.has(bucketKey)) {
+            bySection.set(bucketKey, { sectionId: bucketKey, sectionName, items: [] });
         }
-        bySection.get(sectionId)!.items.push(item);
+        bySection.get(bucketKey)!.items.push(item);
     }
 
     const orderedBuckets: SectionBucket[] = [];
     const seen = new Set<string>();
-    const normalizedSections = (data.sections || []).map(normalizeSection);
     for (const s of [...normalizedSections].sort((a, b) => a.sortorder - b.sortorder)) {
-        if (!s.sectionid || !bySection.has(s.sectionid)) continue;
-        // Type2 form only renders top-level categories
+        if (!s.sectionid) continue;
+        const bucket =
+            bySection.get(s.sectionid) ||
+            [...bySection.values()].find((b) => normId(b.sectionId) === normId(s.sectionid));
+        if (!bucket) continue;
         if (!isRootParentId(s.parentsectionid)) continue;
-        orderedBuckets.push(bySection.get(s.sectionid)!);
-        seen.add(s.sectionid);
+        orderedBuckets.push({ ...bucket, sectionName: s.sectionname || bucket.sectionName });
+        seen.add(normId(bucket.sectionId));
     }
     for (const [id, bucket] of bySection) {
-        if (!seen.has(id)) orderedBuckets.push(bucket);
+        if (!seen.has(normId(id))) orderedBuckets.push(bucket);
     }
 
     if (orderedBuckets.length === 0 && cells.length > 0) {
@@ -409,7 +456,7 @@ function buildType2Html(data: ParsedInputs, entry: Dict): string {
             if (sid) sectionIds.add(sid);
         }
         for (const sid of sectionIds) {
-            const sec = normalizedSections.find((s) => s.sectionid === sid);
+            const sec = normalizedSections.find((s) => normId(s.sectionid) === normId(sid));
             orderedBuckets.push({
                 sectionId: sid,
                 sectionName: sec?.sectionname || sid,
@@ -421,36 +468,48 @@ function buildType2Html(data: ParsedInputs, entry: Dict): string {
     const sectionsHtml = orderedBuckets
         .map((bucket) => {
             const { sectionId, sectionName, items } = bucket;
+            const sectionKey = normId(sectionId);
 
             const sectionRowCells = cells
-                .filter((c) => isRowCell(c) && cellSectionOf(c) === sectionId)
+                .filter((c) => isRowCell(c) && normId(cellSectionOf(c)) === sectionKey)
                 .sort(sortByOrder);
+            const rowCellsFallback =
+                sectionRowCells.length > 0
+                    ? sectionRowCells
+                    : cells.filter(
+                          (c) =>
+                              normId(cellSectionOf(c)) === sectionKey &&
+                              !isColCell(c) &&
+                              !!cellNameOf(c)
+                      );
             const sectionColCells = cells
-                .filter((c) => isColCell(c) && cellSectionOf(c) === sectionId)
+                .filter((c) => isColCell(c) && normId(cellSectionOf(c)) === sectionKey)
                 .sort(sortByOrder);
 
             const rowIds: string[] = [];
             const rowLabels = new Map<string, string>();
             const colIds: string[] = [];
             const colLabels = new Map<string, string>();
-            const cellMap = new Map<string, string>(); // `${rowId}||${colId}` -> value
+            const cellMap = new Map<string, string>();
 
-            for (const rc of sectionRowCells) {
+            for (const rc of rowCellsFallback) {
                 const id = cellIdOf(rc);
                 if (!id || rowIds.includes(id)) continue;
                 rowIds.push(id);
-                rowLabels.set(id, cellNameOf(rc) || id);
+                rowLabels.set(id, resolveCellName(id, "row", cellNameOf(rc)));
             }
             for (const cc of sectionColCells) {
                 const id = cellIdOf(cc);
                 if (!id || colIds.includes(id)) continue;
                 colIds.push(id);
-                colLabels.set(id, cellNameOf(cc) || id);
+                colLabels.set(id, resolveCellName(id, "col", cellNameOf(cc)));
             }
 
             for (const item of items) {
                 const rowId = toSafeString(prop(item, "rowcellid", "rowCellId")) || "_";
-                // Form keys values by column cellid — prefer cellid, fall back to name lookup
+                const rowNameHint = toSafeString(
+                    prop(item, "rowcellname", "rowCellName", "rowname", "parametername", "parameterName")
+                );
                 let colId = toSafeString(prop(item, "cellid", "cellId"));
                 const colName = toSafeString(prop(item, "cellname", "cellName"));
                 if (!colId && colName) {
@@ -459,34 +518,33 @@ function buildType2Html(data: ParsedInputs, entry: Dict): string {
                 }
                 if (!colId) colId = "Value";
 
-                if (!rowIds.includes(rowId)) {
-                    rowIds.push(rowId);
-                    rowLabels.set(
-                        rowId,
-                        rowNameById.get(rowId) ||
-                            toSafeString(prop(item, "rowcellname", "rowCellName", "rowname")) ||
-                            rowId
-                    );
-                } else if (rowLabels.get(rowId) === rowId && rowNameById.has(rowId)) {
-                    rowLabels.set(rowId, rowNameById.get(rowId)!);
+                if (!rowIds.includes(rowId)) rowIds.push(rowId);
+                const resolvedRow = resolveCellName(rowId, "row", rowNameHint);
+                const current = rowLabels.get(rowId);
+                if (!current || current === rowId || /^[0-9a-f-]{32,36}$/i.test(current)) {
+                    rowLabels.set(rowId, resolvedRow);
                 }
 
-                if (!colIds.includes(colId)) {
-                    colIds.push(colId);
-                    colLabels.set(
-                        colId,
-                        colNameById.get(colId) || colName || colId
-                    );
-                } else if (colLabels.get(colId) === colId) {
-                    colLabels.set(colId, colNameById.get(colId) || colName || colId);
+                if (!colIds.includes(colId)) colIds.push(colId);
+                const resolvedCol = resolveCellName(colId, "col", colName);
+                const currentCol = colLabels.get(colId);
+                if (!currentCol || currentCol === colId || /^[0-9a-f-]{32,36}$/i.test(currentCol)) {
+                    colLabels.set(colId, resolvedCol);
                 }
 
-                cellMap.set(`${rowId}||${colId}`, valueToDisplay(item.value));
+                cellMap.set(`${rowId}||${colId}`, displayVal(data, item.value));
             }
 
             for (const rid of rowIds) {
-                if (rowLabels.get(rid) === rid && rowNameById.has(rid)) {
-                    rowLabels.set(rid, rowNameById.get(rid)!);
+                const label = rowLabels.get(rid) || rid;
+                if (label === rid || /^[0-9a-f-]{32,36}$/i.test(label)) {
+                    rowLabels.set(rid, resolveCellName(rid, "row"));
+                }
+            }
+            for (const cid of colIds) {
+                const label = colLabels.get(cid) || cid;
+                if (label === cid || /^[0-9a-f-]{32,36}$/i.test(label)) {
+                    colLabels.set(cid, resolveCellName(cid, "col"));
                 }
             }
 
@@ -499,7 +557,7 @@ function buildType2Html(data: ParsedInputs, entry: Dict): string {
                     .map((i) =>
                         fieldRow(
                             toSafeString(prop(i, "cellname", "cellName")),
-                            valueToDisplay(i.value)
+                            displayVal(data, i.value)
                         )
                     )
                     .join("");
@@ -610,7 +668,7 @@ function buildType3Html(data: ParsedInputs, entry: Dict): string {
             toSafeString(prop(item, "fieldid", "fieldId"));
         const col = toSafeString(prop(item, "columnid", "columnId")) || "Value";
         if (!sid || !field) continue;
-        valueLookup.set(`${sid}||${field}||${col}`, valueToDisplay(item.value));
+        valueLookup.set(`${sid}||${field}||${col}`, displayVal(data, item.value));
     }
 
     const renderType3Table = (fieldRows: FieldRow[], columns: string[], parentName?: string): string => {
@@ -822,7 +880,7 @@ function buildType4Html(data: ParsedInputs, entry: Dict): string {
                     .map((item) =>
                         fieldRow(
                             toSafeString(prop(item, "fieldlabel", "fieldLabel")),
-                            valueToDisplay(item.value)
+                            displayVal(data, item.value)
                         )
                     )
                     .join("");
@@ -835,7 +893,9 @@ function buildType4Html(data: ParsedInputs, entry: Dict): string {
         const tree = buildSectionTree(pageSections);
         if (tree.length === 0) return "";
         return `<div class="section-tree">${tree
-            .map((node) => renderType1SectionNode(node, 0, theme, data.fieldMaps, bySectionName))
+            .map((node) =>
+                renderType1SectionNode(node, 0, theme, data.fieldMaps, bySectionName, data.masterLookup)
+            )
             .join("")}</div>`;
     };
 
@@ -924,14 +984,18 @@ function buildType4Html(data: ParsedInputs, entry: Dict): string {
     return body || "<p>No pages, sections, or values found. Provide pagesJson, sectionsJson, fieldMapsJson, and valuesJson.</p>";
 }
 
-function renderChromeFieldsGrid(fields: ChromeFields, values: Dict): string {
+function renderChromeFieldsGrid(
+    fields: ChromeFields,
+    values: Dict,
+    masterLookup?: ParsedInputs["masterLookup"]
+): string {
     const keys = Object.keys(fields);
     if (keys.length === 0) return "";
     const cells = keys
         .map((key) => {
             const field = fields[key];
             const label = formatFieldName(key);
-            const display = chromeFieldDisplayValue(field, values[key]);
+            const display = resolveDisplayValue(chromeFieldDisplayValue(field, values[key]), masterLookup);
             return `<div class="chrome-field">
         <div class="chrome-label">${escapeHtml(label)}</div>
         <div class="chrome-value">${escapeHtml(display) || "&nbsp;"}</div>
@@ -967,7 +1031,7 @@ function renderHeaderBlock(data: ParsedInputs): string {
     if (keys.length === 0) return "";
     return `<div class="chrome-card">
   <div class="chrome-title">Header</div>
-  ${renderChromeFieldsGrid(data.headerFields, data.headerValues)}
+  ${renderChromeFieldsGrid(data.headerFields, data.headerValues, data.masterLookup)}
 </div>`;
 }
 
@@ -982,7 +1046,7 @@ function renderFooterBlock(data: ParsedInputs): string {
                 rows.length > 1
                     ? `<div class="footer-row-title">Row ${idx + 1}</div>`
                     : "";
-            return `${title}${renderChromeFieldsGrid(data.footerFields, row)}`;
+            return `${title}${renderChromeFieldsGrid(data.footerFields, row, data.masterLookup)}`;
         })
         .join("");
 
@@ -1018,7 +1082,7 @@ function renderKeyFindingsBlock(data: ParsedInputs): string {
             const colsHtml = columns
                 .map((col) => {
                     const label = formatKeyFindingsColumn(col);
-                    const value = valueToDisplay(row[col]);
+                    const value = displayVal(data, row[col]);
                     return `<div class="kf-col">
         <div class="kf-label">${escapeHtml(label)}</div>
         <div class="kf-value">${escapeHtml(value) || "&nbsp;"}</div>
@@ -1067,5 +1131,5 @@ export function buildLogsheetHtml(data: ParsedInputs): string {
         .join("");
 
     const body = `${generalHtml}${headerHtml}${recordsHtml}${footerHtml}${keyFindingsHtml}`;
-    return wrapDocument(templateName, data.themeColor, body, getTemplateInstructions(data.templates));
+    return wrapDocument(templateName, data.themeColor, body, "");
 }

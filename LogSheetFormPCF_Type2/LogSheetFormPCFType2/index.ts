@@ -148,6 +148,7 @@ export class ALMLogSheetFormPCFType2V42 implements ComponentFramework.StandardCo
                     value: outputValue,
                 };
                 if (v.rowCellId) valueObj.rowcellid = v.rowCellId;
+                if (v.rowCellName) valueObj.rowcellname = v.rowCellName;
                 return valueObj;
             }),
         }));
@@ -348,6 +349,7 @@ export class ALMLogSheetFormPCFType2V42 implements ComponentFramework.StandardCo
                                 cellFieldType: String(v.cellfieldtype || "text"),
                                 value: v.value,
                                 rowCellId: v.rowcellid || v.rowCellId || undefined,
+                                rowCellName: v.rowcellname || v.rowCellName || undefined,
                             };
                             if (
                                 cellValue.cellFieldType.toLowerCase() === "attachment" ||
@@ -426,6 +428,7 @@ export class ALMLogSheetFormPCFType2V42 implements ComponentFramework.StandardCo
                         cellFieldType: cellForValue.cellFieldType,
                         value: getDefaultValue(cellForValue.cellFieldType),
                         rowCellId: rowCell.cellId,
+                        rowCellName: rowCell.cellName,
                     });
                 }
             });

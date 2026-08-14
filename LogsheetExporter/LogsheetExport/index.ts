@@ -6,7 +6,7 @@ import { getTemplateName, parseInputs, toSafeString } from "./components/utils";
 const SPINNER_STYLE_ID = "logsheet-export-spinner-style";
 const POPUP_STYLE_ID = "logsheet-export-popup-style";
 
-export class LogsheetExportv4 implements ComponentFramework.StandardControl<IInputs, IOutputs> {
+export class LogsheetExportv5 implements ComponentFramework.StandardControl<IInputs, IOutputs> {
     private notifyOutputChanged!: () => void;
     private container!: HTMLDivElement;
     private downloadButton!: HTMLButtonElement;
@@ -291,7 +291,7 @@ export class LogsheetExportv4 implements ComponentFramework.StandardControl<IInp
             const message = err instanceof Error ? err.message : String(err);
             this.exportStatus = `PDF export failed: ${message}`;
             this.showPopup(this.exportStatus, "error");
-            console.error("LogsheetExportv4 PDF error:", err);
+            console.error("LogsheetExportv5 PDF error:", err);
         } finally {
             this.isExporting = false;
             this.applyLoadingState(false);
