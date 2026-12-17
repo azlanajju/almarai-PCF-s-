@@ -11,7 +11,7 @@ import {
 import { fieldValueHasValue, generateGuid, loadInterFont } from "./components/utils";
 import { renderForm as rendererRenderForm, showError as rendererShowError } from "./components/renderer";
 
-export class ALMLogSheetFormPCFType3V4 implements ComponentFramework.StandardControl<IInputs, IOutputs> {
+export class ALMLogSheetFormPCFType3V5 implements ComponentFramework.StandardControl<IInputs, IOutputs> {
     private context!: ComponentFramework.Context<IInputs>;
     private notifyOutputChanged!: () => void;
     private container!: HTMLDivElement;

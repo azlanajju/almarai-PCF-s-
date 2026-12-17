@@ -67,7 +67,7 @@ const FIELD_TYPES = [
     "master"
 ];
 
-export class ALMTemplateCreationPCFType3V3 implements ComponentFramework.StandardControl<IInputs, IOutputs> {
+export class ALMTemplateCreationPCFType3V4 implements ComponentFramework.StandardControl<IInputs, IOutputs> {
     private context!: ComponentFramework.Context<IInputs>;
     private notifyOutputChanged!: () => void;
     private container!: HTMLDivElement;
@@ -2419,7 +2419,7 @@ export class ALMTemplateCreationPCFType3V3 implements ComponentFramework.Standar
         
         // Additional fields for new field creation
         const additionalFields = [
-            { key: "options", label: "Options (comma-separated for dropdown)", type: "text", showFor: ["dropdown"] },
+            { key: "options", label: "Options (comma-separated for dropdown) *", type: "text", showFor: ["dropdown"] },
             { key: "placeholdertext", label: "Placeholder Text", type: "text", showFor: ["all"] },
             { key: "unit", label: "Unit", type: "text", showFor: ["number"] },
             { key: "minvalue", label: "Min Value", type: "text", showFor: ["number"] },
@@ -2827,6 +2827,15 @@ export class ALMTemplateCreationPCFType3V3 implements ComponentFramework.Standar
                         await this.showAlert("Please select a master item");
                         return false;
                     }
+                } else if (fieldType === "dropdown") {
+                    // Ignore blank entries so input such as ", ," does not count as an option
+                    const dropdownOptions = (optionsInput?.value ?? "").split(",").map(o => o.trim()).filter(o => o.length > 0);
+                    if (dropdownOptions.length === 0) {
+                        await this.showAlert("At least one dropdown option is required");
+                        optionsInput?.focus();
+                        return false;
+                    }
+                    options = dropdownOptions.join(",");
                 } else if (optionsInput && optionsInput.value.trim()) {
                     options = optionsInput.value.trim();
                 }
@@ -2879,6 +2888,11 @@ export class ALMTemplateCreationPCFType3V3 implements ComponentFramework.Standar
                 minvalue = selectedField.minvalue || null;
                 maxvalue = selectedField.maxvalue || null;
                 isrequired = selectedField.isrequired;
+                
+                if (fieldType === "dropdown" && !(options ?? "").split(",").some(o => o.trim().length > 0)) {
+                    await this.showAlert("The selected dropdown field has no options. Edit that field and add at least one option first.");
+                    return false;
+                }
                 
                 // If fieldtype is "master", get the selected master item from the dropdown (if changed)
                 if (selectedField.fieldtype === "master") {

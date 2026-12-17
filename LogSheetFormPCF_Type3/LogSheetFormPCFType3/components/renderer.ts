@@ -100,6 +100,64 @@ function showInfoModal(messageText: string, fontSize: number): void {
     document.body.appendChild(overlay);
 }
 
+function showConfirmModal(messageText: string, fontSize: number, onConfirm: () => void): void {
+    const overlay = document.createElement("div");
+    overlay.style.cssText = `
+        position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+        background: rgba(0, 0, 0, 0.5);
+        display: flex; align-items: center; justify-content: center;
+        z-index: 10000; font-family: 'Inter', sans-serif;
+    `;
+
+    const modal = document.createElement("div");
+    modal.style.cssText = `
+        background: white; border-radius: 12px; padding: 24px;
+        max-width: 420px; width: 90%;
+        box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+    `;
+
+    const message = document.createElement("div");
+    message.textContent = messageText;
+    message.style.cssText = `font-size: ${fontSize}px; color: #1F2937; margin-bottom: 20px; font-weight: 500;`;
+
+    const close = () => { overlay.remove(); };
+
+    const cancelButton = document.createElement("button");
+    cancelButton.type = "button";
+    cancelButton.textContent = "Cancel";
+    cancelButton.style.cssText = `
+        padding: 10px 20px; background: white; color: #1F2937;
+        border: 1px solid #E5E7EB; border-radius: 12px; cursor: pointer;
+        font-size: ${fontSize}px; font-weight: 500; font-family: 'Inter', sans-serif;
+    `;
+    cancelButton.onclick = close;
+
+    const deleteButton = document.createElement("button");
+    deleteButton.type = "button";
+    deleteButton.textContent = "Delete";
+    deleteButton.style.cssText = `
+        padding: 10px 20px; background: ${DANGER_COLOR}; color: white;
+        border: none; border-radius: 12px; cursor: pointer;
+        font-size: ${fontSize}px; font-weight: 500; font-family: 'Inter', sans-serif;
+    `;
+    deleteButton.onclick = () => {
+        close();
+        onConfirm();
+    };
+
+    const buttonContainer = document.createElement("div");
+    buttonContainer.style.cssText = "display: flex; justify-content: flex-end; gap: 12px;";
+    buttonContainer.appendChild(cancelButton);
+    buttonContainer.appendChild(deleteButton);
+
+    modal.appendChild(message);
+    modal.appendChild(buttonContainer);
+    overlay.appendChild(modal);
+    overlay.onclick = (e) => { if (e.target === overlay) close(); };
+    document.body.appendChild(overlay);
+    cancelButton.focus();
+}
+
 export function renderForm(container: HTMLElement, ctx: RenderContext): void {
     if (!ctx.formStructure) return;
 
@@ -258,8 +316,6 @@ function getColumnsForSection(record: FormRecord, sectionId: string, formStructu
 
 function buildColumnHeader(
     columnId: string,
-    columnIndex: number,
-    columns: string[],
     mainSectionId: string,
     record: FormRecord,
     ctx: RenderContext
@@ -276,47 +332,13 @@ function buildColumnHeader(
     columnNameInput.value = columnId;
     columnNameInput.style.cssText = `
         width: 100%; padding: 4px 8px; border: 1px solid #E5E7EB; border-radius: 4px;
-        background: white; color: #1F2937; font-weight: 600;
+        background: #f5f5f7; color: #1F2937; font-weight: 600;
         font-size: ${ctx.fontSize}px; line-height: 1.4; font-family: 'Inter', sans-serif;
-        box-sizing: border-box; outline: none;
+        box-sizing: border-box; outline: none; cursor: default;
     `;
-    columnNameInput.placeholder = "Column name";
 
-    if (!ctx.isViewMode) {
-        columnNameInput.onfocus = () => {
-            columnNameInput.style.background = "white";
-            columnNameInput.style.borderColor = "#9CA3AF";
-        };
-        columnNameInput.onblur = () => {
-            columnNameInput.style.background = "white";
-            columnNameInput.style.borderColor = "#E5E7EB";
-            const newColumnName = columnNameInput.value.trim();
-            if (newColumnName && newColumnName !== columnId) {
-                if (columns.includes(newColumnName) && newColumnName !== columnId) {
-                    showInfoModal("Column with this name already exists!", ctx.fontSize);
-                    columnNameInput.value = columnId;
-                    return;
-                }
-                const oldColumnId = columns[columnIndex];
-                columns[columnIndex] = newColumnName;
-                record.values.forEach((v) => {
-                    if (v.sectionId === mainSectionId && v.columnId === oldColumnId) {
-                        v.columnId = newColumnName;
-                    }
-                });
-                if (record.sectionColumns) {
-                    record.sectionColumns[mainSectionId] = [...columns];
-                }
-                record.isDirty = true;
-                ctx.updateOutput();
-            } else if (!newColumnName) {
-                columnNameInput.value = columnId;
-            }
-        };
-    } else {
-        columnNameInput.readOnly = true;
-        columnNameInput.style.cursor = "default";
-    }
+    // The time is stamped when the column is added and must not be edited afterwards
+    columnNameInput.readOnly = true;
     columnHeader.appendChild(columnNameInput);
 
     if (!ctx.isViewMode) {
@@ -341,10 +363,15 @@ function buildColumnHeader(
         columnHeader.onmouseleave = () => { deleteColBtn.style.opacity = "0"; };
         deleteColBtn.onclick = (e) => {
             e.stopPropagation();
-            const currentColumnId = columns[columnIndex];
-            removeColumn(record, mainSectionId, currentColumnId, ctx.formStructure);
-            ctx.updateOutput();
-            ctx.renderForm();
+            showConfirmModal(
+                `Delete column "${columnId}"? All values entered in this column will be removed.`,
+                ctx.fontSize,
+                () => {
+                    removeColumn(record, mainSectionId, columnId, ctx.formStructure);
+                    ctx.updateOutput();
+                    ctx.renderForm();
+                }
+            );
         };
         columnHeader.appendChild(deleteColBtn);
     }
@@ -395,9 +422,9 @@ function renderMainSectionTable(
     addStaticTh(headerRow, "Section Name", ctx.fontSize, MIN_SECTION_NAME_COL_WIDTH);
     addStaticTh(headerRow, "Check Item Description", ctx.fontSize, MIN_FIELD_LABEL_COL_WIDTH);
 
-    columns.forEach((columnId, idx) => {
+    columns.forEach((columnId) => {
         headerRow.appendChild(
-            buildColumnHeader(columnId, idx, columns, mainSection.sectionId, record, ctx)
+            buildColumnHeader(columnId, mainSection.sectionId, record, ctx)
         );
     });
 
@@ -493,9 +520,9 @@ function renderFieldsTable(
     addStaticTh(headerRow, "Section Name", ctx.fontSize, MIN_SECTION_NAME_COL_WIDTH);
     addStaticTh(headerRow, "Check Item Description", ctx.fontSize, MIN_FIELD_LABEL_COL_WIDTH);
 
-    columns.forEach((columnId, idx) => {
+    columns.forEach((columnId) => {
         headerRow.appendChild(
-            buildColumnHeader(columnId, idx, columns, section.sectionId, record, ctx)
+            buildColumnHeader(columnId, section.sectionId, record, ctx)
         );
     });
 

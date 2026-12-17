@@ -33,11 +33,11 @@ This repo holds **custom PCF controls** used in Almarai Power Apps (Canvas / mod
 |----------|----------------|----------------------------------|---------|
 | Log sheet form | `LogSheetFormPCF_Type1` | `ALMLogSheetFormPCFType1V4` | Section-based dynamic form (hierarchical sections + fields) |
 | Log sheet form | `LogSheetFormPCF_Type2` | `ALMLogSheetFormPCFType2V42` | Row / cell-based form layout |
-| Log sheet form | `LogSheetFormPCF_Type3` | `ALMLogSheetFormPCFType3V4` | Dynamic columns (one label, multiple inputs) |
+| Log sheet form | `LogSheetFormPCF_Type3` | `ALMLogSheetFormPCFType3V5` | Dynamic columns (one label, multiple inputs) |
 | Log sheet form | `LogSheetFormPCF_Type4` | `ALMLogSheetFormPCFType4V4` | Page + section + field form |
 | Template builder | `TemplateCreationPCF_Type1` | `ALMTemplateCreationPCFType1V3` | Create/edit Type 1 templates |
 | Template builder | `TemplateCreationPCF_Type2` | `ALMTemplateCreationPCFType2V3` | Create/edit Type 2 templates |
-| Template builder | `TemplateCreationPCF_Type3` | `ALMTemplateCreationPCFType3V3` | Create/edit Type 3 templates |
+| Template builder | `TemplateCreationPCF_Type3` | `ALMTemplateCreationPCFType3V4` | Create/edit Type 3 templates |
 | Template builder | `TemplateCreationPCF_Type4` | `ALMTemplateCreationPCFType4V3` | Create/edit Type 4 templates |
 | Form chrome | `LogsheetFormHeader` | `ALMFormHeaderV11` | Dynamic form header fields |
 | Form chrome | `LogsheetFormFooter` | `ALMLSFormFooterV12` | Dynamic form footer fields |
